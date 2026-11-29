@@ -1,6 +1,6 @@
 # SocialTask SCRM · REST API v1
 
-接口前缀：`/api/v1`。均按 JSON 返回（附件 GET 除外）。登录返回随机 token，后续原生 API 使用 `Authorization: Bearer <token>`；Next.js 客户端使用同源 `/api/proxy/*`，**不在浏览器 JavaScript 中读取 Bearer token**。`GET /api/v1/ready` 检查 Supabase 与私有桶；`GET /api/v1/health` 仅检查进程。时间入参使用 ISO-8601 UTC，例如 `2026-11-25T10:00:00Z`。
+接口前缀：`/api/v1`。均按 JSON 返回（附件 GET 除外）。登录返回随机 token，后续原生 API 使用 `Authorization: Bearer <token>`；Next.js 客户端使用同源 `/api/proxy/*`，**不在浏览器 JavaScript 中读取 Bearer token**。`GET /api/v1/ready` 按需检查 Supabase 与私有桶，可能唤醒工作区，不用作周期探针；`GET /api/v1/health` 仅检查进程。时间入参使用 ISO-8601 UTC，例如 `2026-11-25T10:00:00Z`。
 
 ## 路由与角色
 

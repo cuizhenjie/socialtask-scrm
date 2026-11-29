@@ -18,7 +18,7 @@ checks = {
     'no legacy server directory': not (root / 'services/api').exists(),
     'no legacy HTTP endpoint in deployment': '8080' not in nginx and 'API_INTERNAL_URL' not in compose,
     'callback routes to Next': '/api/v1/wecom/callback' in nginx and '127.0.0.1:3000' in nginx,
-    'same service uses external Supabase config': 'env_file: .env' in compose and 'PGRST_DB_URI' not in compose,
+    'same service uses external Supabase config': 'env_file: ${SOCIALTASK_ENV_FILE:-.env}' in compose and 'PGRST_DB_URI' not in compose,
     'private bucket migration': "'socialtask-attachments',false" in read('supabase/storage.sql'),
     'service credential is only read from a private env name': 'NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY' not in read('apps/web/src/lib/api/supabase.ts'),
     'CI runs Next runtime integration': 'test-next-runtime.mjs' in ci and 'setup-java' not in ci,

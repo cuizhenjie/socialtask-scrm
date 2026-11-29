@@ -54,8 +54,9 @@ npm run typecheck
 npm run build
 
 # 服务联调（当前交付环境未执行）
-docker compose --env-file infra/.env -f infra/compose.yaml up -d --build
-curl -fsS http://127.0.0.1:8080/actuator/health
+make up
+make health
+# 仅验附件上传时，改用 docs/RELEASE.md 的 make upload-qa-up
 ```
 
 **最小验收门槛：** A01–A22、A24–A29 必须全部经过真实环境执行与证据记录，A23 在企业微信开通对应授权前不宣称完成。A30 属业务合规上线前必过项。任何不能覆盖的内容需记录负责人、原因、回滚方案和手工替代路线。

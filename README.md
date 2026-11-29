@@ -7,9 +7,11 @@
 **Next.js 15 / React 19 / TypeScript + 火山方舟 Agent Plan Supabase**。工作台和机器接口均由 Next.js Route Handlers 处理。业务查询经服务器端 HTTPS PostgREST RPC，附件经 Supabase 私有 Storage；不需要单独后端进程、数据库连接串或应用本地上传目录。
 
 1. 按 [数据和附件迁移](docs/migration.md) 准备托管工作区。
-2. 复制 `.env.example` 到 `infra/.env`，配置 Supabase 和首次管理员账号；需要调度时另配 `CRON_SECRET`。
-3. `make up && make health`。工作台 `http://127.0.0.1:3000/admin`，执行端 `/m`，登录 `/login`。生产使用 HTTPS。
+2. 复制 `.env.example` 到 `infra/.env`，配置 Supabase 和首次管理员账号；常规部署默认启动调度，需配置 `CRON_SECRET`。
+3. `make up`（自动检查一次 Supabase 和私有桶，再启动调度）。工作台 `http://127.0.0.1:3000/admin`，执行端 `/m`，登录 `/login`。生产使用 HTTPS。
 4. 无 Docker：复制环境文件到 `apps/web/.env.local`，在 `apps/web` 运行 `npm ci && npm run dev`；需要调度时另按 [部署指南](docs/RELEASE.md) 接入。
+
+只验附件上传：用 [隔离上传联调模式](docs/RELEASE.md#隔离上传联调)，不启动调度器，不使用生产工作区。
 
 ```
 apps/web/      前端、Route Handlers、数据库和 Storage 适配

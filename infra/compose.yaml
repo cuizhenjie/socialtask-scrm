@@ -1,22 +1,24 @@
 name: socialtask
 services:
   web:
-    image: socialtask-web:local
+    image: ${SOCIALTASK_IMAGE:-socialtask-web:local}
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     init: true
-    env_file: .env
+    env_file: ${SOCIALTASK_ENV_FILE:-.env}
+    environment:
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${SOCIALTASK_WEB_PORT:-3000}:3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/ready',{signal:AbortSignal.timeout(20000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
-      timeout: 25s
+      timeout: 8s
       start_period: 15s
   scheduler:
-    image: socialtask-web:local
+    image: ${SOCIALTASK_IMAGE:-socialtask-web:local}
     restart: unless-stopped
     init: true
     command: ["node", "run-scheduler.mjs"]

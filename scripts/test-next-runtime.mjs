@@ -25,6 +25,7 @@ const objects = new Map();
 const rpcErrors = [];
 let gateway, child, appLog = "", brokenStorage = false, failFinish = "", statusReport = 0;
 const forward = /^\/rest\/v1\/rpc\/(api_query|api_exec)$/;
+const gatewayRequests = [];
 const bucket = "socialtask-attachments";
 const reply = (res, status, data) => {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -50,6 +51,7 @@ try {
   statusReport++;
 
   gateway = createServer(async (req, res) => {
+    gatewayRequests.push(req.url);
     try {
       if (req.headers.apikey !== service || req.headers.authorization !== `Bearer ${service}`) return reply(res, 401, {});
       const { pathname: path } = new URL(req.url, "http://127.0.0.1");
@@ -101,23 +103,27 @@ try {
   const port = await start(reserve);
   await new Promise(resolve => reserve.close(resolve));
   const base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ["server.js"], {
-    cwd: fileURLToPath(new URL("../apps/web/.next/standalone/", import.meta.url)),
-    env: {
-      PATH: process.env.PATH, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1",
-      HOSTNAME: "127.0.0.1", PORT: String(port),
-      SUPABASE_URL: `http://127.0.0.1:${mockPort}`, SUPABASE_SERVICE_ROLE_KEY: service,
-      BOOTSTRAP_ADMIN_USERNAME: "fixture-admin", BOOTSTRAP_ADMIN_PASSWORD: password,
-      CRON_SECRET: cron, WECOM_ENABLED: "false", WECOM_CALLBACK_ENABLED: "true", WECOM_CORP_ID: corp,
-      WECOM_CALLBACK_TOKEN: cbToken, WECOM_ENCODING_AES_KEY: aes.toString("base64").replace(/=$/, ""),
-    },
-  });
-  child.stdout.on("data", data => { appLog += data; });
-  child.stderr.on("data", data => { appLog += data; });
-  for (let i = 0; i < 100; i++) {
-    if (await fetch(base + "/api/v1/health").then(r => r.ok).catch(() => false)) break;
-    await delay(100);
+  async function startApp(schedulerEnabled) {
+    child = spawn(process.execPath, ["server.js"], {
+      cwd: fileURLToPath(new URL("../apps/web/.next/standalone/", import.meta.url)),
+      env: {
+        PATH: process.env.PATH, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1",
+        HOSTNAME: "127.0.0.1", PORT: String(port),
+        SUPABASE_URL: `http://127.0.0.1:${mockPort}`, SUPABASE_SERVICE_ROLE_KEY: service,
+        BOOTSTRAP_ADMIN_USERNAME: "fixture-admin", BOOTSTRAP_ADMIN_PASSWORD: password,
+        CRON_SECRET: cron, SCHEDULER_ENABLED: schedulerEnabled, WECOM_ENABLED: "false", WECOM_CALLBACK_ENABLED: "true", WECOM_CORP_ID: corp,
+        WECOM_CALLBACK_TOKEN: cbToken, WECOM_ENCODING_AES_KEY: aes.toString("base64").replace(/=$/, ""),
+      },
+    });
+    child.stdout.on("data", data => { appLog += data; });
+    child.stderr.on("data", data => { appLog += data; });
+    for (let i = 0; i < 100; i++) {
+      if (await fetch(base + "/api/v1/health").then(r => r.ok).catch(() => false)) return;
+      await delay(100);
+    }
+    throw new Error("Next.js did not become live");
   }
+  await startApp("true");
   async function call(path, { expected = 200, method = "GET", token, body, headers = {}, output = "json" } = {}) {
     const response = await fetch(base + path, {
       method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers,
@@ -135,9 +141,14 @@ try {
   const post = (path, token, body, expected) => api(path, { token, body, expected, method: "POST" });
   const auth = (username, value = password, expected) => post("auth/login", null, { username, password: value }, expected);
 
+  assert.deepEqual(gatewayRequests, [], "startup liveness must not call Supabase");
   await api("ready");
+  assert.deepEqual(gatewayRequests, ["/rest/v1/rpc/api_query", `/storage/v1/bucket/${bucket}`]);
   brokenStorage = true;
   await api("ready", { expected: 503 });
+  const afterFailedReady = gatewayRequests.length;
+  for (let i = 0; i < 3; i++) assert.equal((await api("health")).ok, true);
+  assert.equal(gatewayRequests.length, afterFailedReady, "repeated liveness must not call Supabase");
   brokenStorage = false;
   const [one, two] = await Promise.all([auth("fixture-admin"), auth("fixture-admin")]);
   const admin = one.access_token;
@@ -274,6 +285,17 @@ try {
   await upload("CONTENT", admin, { key: abandonedKey, expected: 409 });
   assert.equal((await runCron()).attachments.abandoned, 0);
   statusReport++;
+  const stopped = once(child, "exit");
+  child.kill();
+  await stopped;
+  const beforeUploadQa = gatewayRequests.length;
+  await startApp("false");
+  await runCron(503); // a valid cron secret cannot re-enable scheduling in upload QA
+  assert.equal(gatewayRequests.length, beforeUploadQa, "disabled scheduler must not call Supabase");
+  await api("ready");
+  const qaFile = await upload("CONTENT", admin);
+  assert.deepEqual(await api(`attachments/${qaFile.id}`, { token: admin, output: "bytes" }), png);
+  console.log("PASS liveness is independent of Supabase; upload and download work with scheduling disabled");
   console.log(`PASS ${statusReport}/6 Next.js scenarios: schema permissions, bootstrap/readiness, Storage ACL and validation, callback→ticket→review, cron/retention, retry and abandoned upload cleanup.`);
 } catch (e) {
   console.error(appLog, rpcErrors);
