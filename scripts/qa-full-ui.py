@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Capture every rendered SocialTask page in the disposable Next/DB fixture.
+
+Use SOCIALTASK_FULL_UI_QA=1 with scripts/test-next-runtime.mjs, never a live URL.
+Existing interaction assertions remain in browser-acceptance.py.
+"""
+import json
+import os
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+
+WIDTHS = {"desktop": (1440, 960), "mobile": (390, 844)}
+ADMIN = [
+    ("overview", "/admin", "协同运营工作台|运营总览"),
+    ("messages", "/admin/messages", "私信工作台|聚合消息工作台"),
+    ("kf", "/admin/kf", "微信客服会话"),
+    ("tasks", "/admin/tasks", "工单中心"),
+    ("people", "/admin/people", "人员.*分组.*标签"),
+    ("customers", "/admin/customers", "客户档案"),
+    ("content", "/admin/content", "内容素材"),
+    ("batches", "/admin/batches", "发布批次"),
+    ("works", "/admin/works", "作品管理"),
+    ("comments", "/admin/comments", "评论.*互动"),
+    ("templates", "/admin/ticket-templates", "工单模板"),
+    ("sla", "/admin/sla", "SLA"),
+    ("reports", "/admin/reports", "工单.*统计|工作统计|运营.*统计"),
+    ("audit", "/admin/audit", "审计"),
+    ("settings", "/admin/settings", "设置"),
+]
+
+
+def main():
+    if os.environ.get("QA_CONFIRM_DISPOSABLE") != "YES":
+        raise SystemExit("Use only with a disposable synthetic database")
+    base = os.environ["QA_WEB_URL"].rstrip("/")
+    url = urlsplit(base)
+    if url.scheme != "http" or url.hostname != "127.0.0.1" or not url.port or url.path or url.username or url.password or url.query or url.fragment:
+        raise SystemExit("UI evidence requires the isolated 127.0.0.1 fixture URL")
+    out = Path(os.environ.get("QA_FULL_UI_DIR", "/tmp/socialtask-full-ui")).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    worker_path = "/m/tasks/" + str(int(os.environ["QA_WORKER_TICKET_ID"]))
+    pending_path = "/m/tasks/" + str(int(os.environ["QA_WORKER_PENDING_ID"]))
+    evidence = []
+    failures = []
+
+    def guard(route):
+        parsed = urlsplit(route.request.url)
+        if parsed.scheme == "http" and parsed.netloc == url.netloc:
+            route.continue_()
+        else:
+            route.abort()
+
+    def login(page, role, home):
+        page.get_by_placeholder("请输入账号").fill(os.environ[f"QA_{role}_USERNAME"])
+        page.get_by_placeholder("请输入密码").fill(os.environ[f"QA_{role}_PASSWORD"])
+        page.get_by_role("button", name="登录系统").click()
+        expect(page).to_have_url(base + home, timeout=12_000)
+
+    with sync_playwright() as browser_api:
+        browser = browser_api.chromium.launch(
+            headless=True, executable_path=os.environ.get("QA_CHROMIUM") or None
+        )
+        for kind, (width, height) in WIDTHS.items():
+            context = browser.new_context(
+                viewport={"width": width, "height": height}, device_scale_factor=1,
+                is_mobile=kind == "mobile", has_touch=kind == "mobile",
+                locale="zh-CN", timezone_id="Asia/Shanghai", reduced_motion="reduce",
+                service_workers="block",
+            )
+            context.route("**/*", guard)
+            es = []
+
+            def instrument(page):
+                page.on("pageerror", lambda error: es.append("pageerror: " + str(error)))
+                page.on("console", lambda msg: es.append("console: " + msg.text) if msg.type == "error" else None)
+                page.on("response", lambda response: es.append(
+                    f"HTTP {response.status} {urlsplit(response.url).path}"
+                ) if response.status >= 400 and response.url.startswith(base + "/") else None)
+
+            def capture(page, name, path, title, *, navigate=True):
+                es.clear()
+                file = out / f"{kind}-{name}.png"
+                entry = {"viewport": kind, "width": width, "height": height, "route": path, "name": name}
+                try:
+                    if navigate:
+                        response = page.goto(base + path, wait_until="domcontentloaded", timeout=12_000)
+                        assert response and response.status == 200, "expected HTTP 200 document"
+                        expect(page).to_have_url(base + path)
+                    if name == "conversation":
+                        expect(page.get_by_role("region", name="会话内容")).to_be_visible(timeout=10_000)
+                    else:
+                        expect(page.get_by_role("heading", name=re.compile(title)).first).to_be_visible(timeout=10_000)
+                    page.wait_for_load_state("networkidle", timeout=12_000)
+                    page.evaluate("document.fonts.ready")
+                    # A loading placeholder may be replaced by an intentional empty-state.
+                    spinner = page.locator('[role="status"]:visible').filter(has_text=re.compile(r"^(正在|加载中|读取中)"))
+                    expect(spinner).to_have_count(0, timeout=8_000)
+                    if name == "conversation":
+                        expect(page.locator(".inbox-stream .chat-bubble").first).to_be_visible()
+                    expect(page.locator(".form-alert.error:visible")).to_have_count(0)
+                    if name == "worker-submit":
+                        expect(page.get_by_role("button", name=re.compile("提交结果"))).to_be_visible()
+                        expect(page.get_by_text("回传图片", exact=False).first).to_be_visible()
+                        expect(page.locator('input[type="file"]')).to_have_count(1)
+                    doc = page.evaluate("({viewport: innerWidth, scroll: document.documentElement.scrollWidth})")
+                    entry["document"] = doc
+                    assert doc["scroll"] <= width + 1 and doc["viewport"] <= width + 1, f"page-level horizontal overflow: {doc}"
+                    assert not es, "; ".join(dict.fromkeys(es))
+                except Exception as error:
+                    entry["failure"] = str(error)
+                    failures.append(f"{kind}/{name}: {error}")
+                finally:
+                    if page.url.startswith(base + "/") and (page.url == base + path or name == "conversation"):
+                        try:
+                            page.screenshot(path=str(file), full_page=True, animations="disabled", timeout=12_000)
+                            entry["screenshot"] = file.name
+                            print("SCREENSHOT", file.name, flush=True)
+                        except Exception as error:
+                            failures.append(f"{kind}/{name} screenshot: {error}")
+                    evidence.append(entry)
+
+            page = context.new_page()
+            instrument(page)
+            capture(page, "login", "/login", "登录工作空间|登录.*工作台|登录")
+            login(page, "ADMIN", "/admin")
+            for name, path, title in ADMIN:
+                capture(page, name, path, title)
+                if name == "messages":
+                    item = page.locator(".inbox-item").first
+                    try:
+                        expect(item).to_be_visible(timeout=10_000)
+                        item.click()
+                        capture(page, "conversation", path, title, navigate=False)
+                    except Exception as error:
+                        failures.append(f"{kind}/conversation selection: {error}")
+            context.close()
+
+            context = browser.new_context(
+                viewport={"width": width, "height": height}, device_scale_factor=1,
+                is_mobile=kind == "mobile", has_touch=kind == "mobile",
+                locale="zh-CN", timezone_id="Asia/Shanghai", reduced_motion="reduce",
+                service_workers="block",
+            )
+            context.route("**/*", guard)
+            worker = context.new_page()
+            instrument(worker)
+            worker.goto(base + "/login")
+            login(worker, "WORKER", "/m")
+            capture(worker, "worker-home", "/m", "我的任务")
+            capture(worker, "worker-ticket", worker_path, "隔离工单")
+            capture(worker, "worker-submit", pending_path, "待提交验收工单")
+            context.close()
+        browser.close()
+
+    (out / "manifest.json").write_text(
+        json.dumps({"synthetic": True, "results": evidence, "failures": failures}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    if failures:
+        raise SystemExit("\n".join(failures))
+    print(f"PASS {len(evidence)}/{len(evidence)} real-route browser screenshots, headings, loading, global overflow, and console checks", flush=True)
+
+
+if __name__ == "__main__":
+    main()

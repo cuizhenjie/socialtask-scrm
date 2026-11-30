@@ -1,10 +1,11 @@
 "use client";
 import {useEffect,useState,type FormEvent,type ReactNode} from "react";
-import {RefreshCcw,Search,Check,RotateCcw,ArrowRightLeft,Ban,ExternalLink,Plus} from "lucide-react";
+import {RefreshCcw,Search,Check,RotateCcw,ArrowRightLeft,Ban,ExternalLink,Plus,SlidersHorizontal,ListTodo} from "lucide-react";
 import {api,jsonPost,formatDate,display,typeMap,dateInputFuture,type RecordRow} from "@/lib/api";
 import {TicketFields,DispatchSnapshot,type TicketTemplate,type TicketSnapshot} from "@/components/TicketFields";
+import {PageFrame} from "@/components/DesignSystem";
 import {useRows,useAction} from "@/lib/hooks";
-import {PageHeading,Modal,Field,Feedback,Status,Table,DateCell,SubmitButton} from "@/components/Ui";
+import {PageHeading,Modal,Field,Feedback,Status,Table,DateCell,SubmitButton,Empty} from "@/components/Ui";
 function SubmissionBody({raw,labels}:{raw:unknown;labels:Record<string,string>}){
  let data:RecordRow|null=null;
  try{data=typeof raw==="string"?JSON.parse(raw) as RecordRow:raw as RecordRow;}catch{data=null;}
@@ -26,6 +27,10 @@ function SubmissionBody({raw,labels}:{raw:unknown;labels:Record<string,string>})
   return <div className="detail-field" key={key}><label>{labels[key]||key}</label>{child}</div>;
  })}</div>;
 }
+const QUEUES=[
+ {value:"",label:"全部工单"},{value:"PENDING",label:"待处理"},{value:"SUBMITTED",label:"待审核"},
+ {value:"REWORK",label:"需返工"},{value:"COMPLETED",label:"已完成"}
+];
 export default function Tasks(){
  const[q,setQ]=useState(""),[state,setState]=useState(""),[type,setType]=useState(""),[group,setGroup]=useState(""),[tag,setTag]=useState(""),[priority,setPriority]=useState(""),[slaState,setSlaState]=useState("");
  const query=new URLSearchParams();if(q)query.set("q",q);if(state)query.set("status",state);if(type)query.set("type",type);if(group)query.set("group",group);if(tag)query.set("tagId",tag);if(priority)query.set("priority",priority);if(slaState)query.set("sla",slaState);
@@ -42,7 +47,7 @@ export default function Tasks(){
  }
  useEffect(()=>{api<RecordRow[]>("people/assignees").then(setPeople).catch(()=>{});api<RecordRow[]>("people/groups").then(setGroups).catch(()=>{});api<RecordRow[]>("people/tags").then(setTags).catch(()=>{});},[]);
  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("task");if(id)api<RecordRow>(`tasks/${id}`).then(x=>{setDetail(x);setChosenPriority(String(x.priority));}).catch(()=>{});},[]);
- async function open(row:RecordRow){action.reset();setReason("");setTransferTo("");const t=await action.run(()=>api<RecordRow>(`tasks/${row.id}`),"");if(t){setDetail(t);setChosenPriority(String(t.priority));}}
+ async function open(row:RecordRow){action.reset();setReason("");setTransferTo("");setPauseReason("");const t=await action.run(()=>api<RecordRow>(`tasks/${row.id}`),"");if(t){setDetail(t);setChosenPriority(String(t.priority));}}
  async function act(path:string,data?:unknown){if(!detail)return;const result=await action.run(()=>data===undefined?api(path,{method:"POST"}):jsonPost(path,data),"工单已更新");if(result){const refreshed=await api<RecordRow>(`tasks/${detail.id}`);setDetail(refreshed);setChosenPriority(String(refreshed.priority));reload();}}
  async function create(e:FormEvent){e.preventDefault();const created=await action.run(()=>jsonPost<RecordRow>("tickets",{title:ticket.title,description:ticket.description,assigneeId:Number(ticket.assigneeId),deadline:new Date(ticket.deadline).toISOString(),priority:ticket.priority,...(template?{templateKey:template.key,templateVersion:template.version,fieldValues}:{})}),"服务工单已创建");if(created){setNewTicket(false);reload();setDetail(created);setChosenPriority(String(created.priority));}}
  let payload:RecordRow|null=null;try{if(detail?.payload_json)payload=typeof detail.payload_json==="string"?JSON.parse(String(detail.payload_json)):detail.payload_json as RecordRow;}catch{}
@@ -50,18 +55,39 @@ export default function Tasks(){
  for(const field of ((payload?.template_snapshot as TicketSnapshot|undefined)?.template.fields??[]))fieldLabels[field.key]=field.label;
  const sla=detail?.sla as RecordRow|undefined;
  const [pauseReason,setPauseReason]=useState("");
- return <><PageHeading eyebrow="TICKETS / TASKS" title="统一任务工单中心" description="任务下发、审核、SLA、转派和分组标签统一追踪；普通服务工单也可以直接创建。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button><button className="btn btn-primary" onClick={openCreate}><Plus size={15}/> 新建服务工单</button></div>}/>
- <div className="table-toolbar"><div className="filters"><div className="search-inline"><Search size={15}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="任务编号 / 标题 / 执行人"/></div>
- <select className="filter-select" value={state} onChange={e=>setState(e.target.value)}><option value="">全部状态</option>{["PENDING","SUBMITTED","REWORK","COMPLETED","STOPPED","PAUSED","CANCELLED"].map(x=><option key={x} value={x}>{display(x)}</option>)}</select>
- <select className="filter-select" value={type} onChange={e=>setType(e.target.value)}><option value="">全部类型</option>{["PUBLISH","OFFICIAL_COMMENT","CONTACT_AUTHOR","CONTACT_ASSISTANT","FOLLOWUP","SERVICE_TICKET"].map(x=><option key={x} value={x}>{display(x,typeMap)}</option>)}</select>
- <select className="filter-select" value={group} onChange={e=>setGroup(e.target.value)}><option value="">所有分组</option>{groups.map(g=><option key={String(g.id)}>{String(g.name)}</option>)}</select>
- <select className="filter-select" value={tag} onChange={e=>setTag(e.target.value)}><option value="">所有标签</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select>
- <select className="filter-select" value={priority} onChange={e=>setPriority(e.target.value)}><option value="">全部优先级</option><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select>
- <select className="filter-select" value={slaState} onChange={e=>setSlaState(e.target.value)}><option value="">全部 SLA</option><option value="BREACHED">已违约</option><option value="AT_RISK">临近时限</option><option value="ON_TRACK">正常</option><option value="MET">已关闭</option><option value="CLOCK_PAUSED">SLA 已暂停</option></select>
- </div></div>
- <Feedback error={error}/>{loading?<p className="muted">正在查询工单…</p>:<Table head={["工单号","标题/类型","负责人/分组","优先级","状态","SLA","截止时间","操作"]} rows={rows.map(t=>[
-  <span className="code" key="id">{String(t.task_no)}</span>,<div key="title"><b>{String(t.title)}</b><div className="muted small">{display(t.type,typeMap)}</div></div>,<div key="person">{String(t.assignee_name)}<div className="muted small">{String(t.group_name)}</div></div>,<span key="pr" className={`tiny-tag priority-${String(t.priority).toLowerCase()}`}>{display(t.priority)}</span>,<Status key="status" value={t.status}/>,<Status key="sla" value={t.sla_state}/>,<DateCell key="due" value={t.due_at}/>,<button className="btn btn-sm" key="open" onClick={()=>open(t)}>查看/处理</button>
- ])}/>}
+ const [advanced,setAdvanced]=useState(false);
+ const isFiltered=Boolean(q||state||type||group||tag||priority||slaState);
+ const clearFilters=()=>{setQ("");setState("");setType("");setGroup("");setTag("");setPriority("");setSlaState("");};
+ return <div className="st-ticket-workspace"><PageHeading eyebrow="3COOL / 工单队列" title="工单中心" description="在同一队列跟进任务、服务工单与 SLA。业务截止时间和 SLA 分开记录。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload} disabled={loading}><RefreshCcw size={15}/> 刷新</button><button className="btn btn-primary" onClick={openCreate}><Plus size={15}/> 新建服务工单</button></div>}/>
+ <PageFrame kind="workbench" label="工单队列"><div className="st-ticket-queue">
+ <nav className="st-queue-tabs" aria-label="工单状态快捷筛选">{QUEUES.map(queue=><button type="button" key={queue.value} aria-pressed={state===queue.value} onClick={()=>setState(queue.value)}>{queue.label}</button>)}</nav>
+ <div className="st-queue-toolbar">
+  <div className="search-inline"><Search size={16} aria-hidden="true"/><input aria-label="搜索工单" type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="任务编号 / 标题 / 执行人"/></div>
+  <select aria-label="工单状态" className="filter-select" value={state} onChange={e=>setState(e.target.value)}><option value="">全部状态</option>{["PENDING","SUBMITTED","REWORK","COMPLETED","STOPPED","PAUSED","CANCELLED"].map(x=><option key={x} value={x}>{display(x)}</option>)}</select>
+  <select aria-label="工单类型" className="filter-select" value={type} onChange={e=>setType(e.target.value)}><option value="">全部类型</option>{["PUBLISH","OFFICIAL_COMMENT","CONTACT_AUTHOR","CONTACT_ASSISTANT","FOLLOWUP","SERVICE_TICKET"].map(x=><option key={x} value={x}>{display(x,typeMap)}</option>)}</select>
+  <button type="button" className="btn st-filter-toggle" aria-expanded={advanced} aria-controls="ticket-extra-filters" onClick={()=>setAdvanced(v=>!v)}><SlidersHorizontal size={15}/> 更多筛选{!advanced&&(group||tag||priority||slaState)?" · 已启用":""}</button>
+  {isFiltered&&<button type="button" className="btn btn-link" onClick={clearFilters}>清除筛选</button>}
+ </div>
+ <div className="st-queue-toolbar st-extra-filters" id="ticket-extra-filters" hidden={!advanced}>
+  <select aria-label="工单分组" className="filter-select" value={group} onChange={e=>setGroup(e.target.value)}><option value="">所有分组</option>{groups.map(g=><option key={String(g.id)}>{String(g.name)}</option>)}</select>
+  <select aria-label="人员标签" className="filter-select" value={tag} onChange={e=>setTag(e.target.value)}><option value="">所有标签</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select>
+  <select aria-label="工单优先级" className="filter-select" value={priority} onChange={e=>setPriority(e.target.value)}><option value="">全部优先级</option><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select>
+  <select aria-label="SLA 状态" className="filter-select" value={slaState} onChange={e=>setSlaState(e.target.value)}><option value="">全部 SLA</option><option value="BREACHED">已违约</option><option value="AT_RISK">临近时限</option><option value="ON_TRACK">正常</option><option value="MET">已关闭</option><option value="CLOCK_PAUSED">SLA 已暂停</option></select>
+ </div>
+ <div className="st-queue-results" aria-busy={loading}>
+ {loading?<p className="st-queue-note muted" role="status">正在查询工单…</p>:error?<div className="st-queue-note"><Feedback error={error}/><button className="btn" type="button" onClick={reload}>重新查询</button></div>:rows.length===0?<Empty message={isFiltered?"没有符合当前筛选的工单。":"还没有工单，可新建服务工单或从应用消息建单。"}/>:<>
+ <Table head={["工单","负责人 / 分组","优先级","状态","SLA","业务截止","操作"]} rows={rows.map(t=>[
+  <div className="st-ticket-name" key="title"><b>{String(t.title)}</b><div className="muted small"><span className="code">{String(t.task_no)}</span> · {display(t.type,typeMap)}</div></div>,
+  <div key="person">{String(t.assignee_name??"未分配")}<div className="muted small">{String(t.group_name??"未分组")}</div></div>,
+  <span key="pr" className={`tiny-tag priority-${String(t.priority).toLowerCase()}`}>{t.priority?display(t.priority):"—"}</span>,<Status key="status" value={t.status}/>,<Status key="sla" value={t.sla_state}/>,<DateCell key="due" value={t.due_at}/>,<button className="btn btn-sm" key="open" onClick={()=>open(t)}>查看/处理</button>
+ ])}/>
+ <ul className="st-mobile-tickets" aria-label="工单列表">{rows.map(t=><li key={String(t.id)}>
+  <div className="st-mobile-ticket-top"><span className="code">{String(t.task_no)}</span><span className="st-mobile-ticket-states"><Status value={t.status}/><Status value={t.sla_state}/></span></div>
+  <b>{String(t.title)}</b><span className="muted">{display(t.type,typeMap)} · {t.priority?display(t.priority):"—"} · {String(t.assignee_name??"未分配")}</span>
+  <div className="st-mobile-ticket-foot"><span>截止：<DateCell value={t.due_at}/></span><button type="button" className="btn btn-sm" onClick={()=>open(t)}>查看/处理</button></div>
+ </li>)}</ul><p className="st-mobile-count muted" role="status"><ListTodo size={15}/> 共 {rows.length} 条当前结果</p>
+ </>}
+ </div></div></PageFrame>
  {newTicket&&<Modal title="新建服务工单" onClose={()=>setNewTicket(false)}><form onSubmit={create}>
  <Field label="工单标题"><input required maxLength={240} value={ticket.title} onChange={e=>setTicket(v=>({...v,title:e.target.value}))}/></Field>
  <Field label="详细内容"><textarea required maxLength={3000} rows={4} value={ticket.description} onChange={e=>setTicket(v=>({...v,description:e.target.value}))}/></Field>
@@ -89,5 +115,5 @@ export default function Tasks(){
  {["PENDING","REWORK"].includes(String(detail.status))&&<><h3 className="section-label">变更优先级与 SLA</h3><div className="inline-actions"><select className="filter-select" value={chosenPriority} onChange={e=>setChosenPriority(e.target.value)}><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select><button className="btn" disabled={action.busy||chosenPriority===String(detail.priority)||Boolean(sla?.pause_count)} onClick={()=>act(`tasks/${detail.id}/priority`,{priority:chosenPriority})}>更新 SLA</button></div></>}
  {["PENDING","REWORK","PAUSED"].includes(String(detail.status))&&<><h3 className="section-label">转派或取消</h3><Field label="新执行人员"><select value={transferTo} onChange={e=>setTransferTo(e.target.value)}><option value="">请选择</option>{people.map(p=><option key={String(p.id)} value={String(p.id)}>{String(p.name)} · {display(p.person_type,typeMap)}</option>)}</select></Field><Field label="转派原因"><input value={reason} onChange={e=>setReason(e.target.value)} placeholder="说明变更原因"/></Field><div className="inline-actions"><button className="btn" disabled={action.busy||!transferTo||reason.length<2} onClick={()=>act(`tasks/${detail.id}/transfer`,{assigneeId:Number(transferTo),reason})}><ArrowRightLeft size={15}/> 转派</button><button className="btn btn-danger" disabled={action.busy} onClick={()=>{if(confirm("确认取消？"))act(`tasks/${detail.id}/cancel`);}}><Ban size={15}/> 取消</button></div></>}
  </Modal>}
- </>;
+ </div>;
 }

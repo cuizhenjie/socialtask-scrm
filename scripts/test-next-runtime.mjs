@@ -17,7 +17,7 @@ const pg = new PGlite();
 const service = "fixture-service-role";
 const cron = "fixture-cron-token-is-not-a-real-secret";
 const corp = "ww-qa-only";
-const cbToken = "fixture-callback";
+const cbToken = process.env.SOCIALTASK_UI_QA === "1" ? "socialtask-qa-callback-only" : "fixture-callback";
 const aes = Buffer.from(Array.from({ length: 32 }, (_, i) => i + 1));
 const password = "isolated-password-01";
 const standby = "backup-test-password";
@@ -321,6 +321,33 @@ try {
   assert.deepEqual(await api(`attachments/${qaFile.id}`, { token: admin, output: "bytes" }), png);
   console.log("PASS liveness is independent of Supabase; upload and download work with scheduling disabled");
   console.log(`PASS ${statusReport}/7 Next.js scenarios: schema permissions, bootstrap/readiness, Storage ACL and validation, callback→ticket→review, cron/retention, retry and abandoned upload cleanup, ticket media fields.`);
+  if (process.env.SOCIALTASK_UI_QA === "1") {
+    const browser = spawn("python3", ["scripts/browser-acceptance.py"], {
+      stdio: "inherit",
+      env: { ...process.env, QA_WEB_URL: base, QA_CONFIRM_DISPOSABLE: "YES",
+        QA_ADMIN_USERNAME: "fixture-admin", QA_ADMIN_PASSWORD: password },
+    });
+    const [exitCode] = await once(browser, "exit");
+    assert.equal(exitCode, 0, "Browser acceptance with isolated Next/DB fixtures");
+  }
+  if (process.env.SOCIALTASK_FULL_UI_QA === "1") {
+    const qaTicket = await post("tickets", admin, {
+      title: "待提交验收工单", description: "演示动态回填与附件入口，所有数据为测试样例。",
+      assigneeId: worker.id, templateKey: "media", templateVersion: 1,
+      priority: "HIGH", deadline: new Date(Date.now() + 86_400_000).toISOString(),
+      fieldValues: { photo: photo.id },
+    });
+    assert.equal(qaTicket.status, "PENDING");
+    const browser = spawn("python3", ["scripts/qa-full-ui.py"], {
+      stdio: "inherit",
+      env: { ...process.env, QA_WEB_URL: base, QA_CONFIRM_DISPOSABLE: "YES",
+        QA_ADMIN_USERNAME: "fixture-admin", QA_ADMIN_PASSWORD: password,
+        QA_WORKER_USERNAME: "fixture-worker", QA_WORKER_PASSWORD: standby,
+        QA_WORKER_TICKET_ID: String(ticket.id), QA_WORKER_PENDING_ID: String(qaTicket.id) },
+    });
+    const [exitCode] = await once(browser, "exit");
+    assert.equal(exitCode, 0, "Full-route browser evidence with isolated Next/DB fixtures");
+  }
 } catch (e) {
   console.error(appLog, rpcErrors);
   throw e;

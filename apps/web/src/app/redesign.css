@@ -277,3 +277,63 @@ button:disabled { opacity:.62; }
 .inbox-reply select,.inbox-reply input[type=file]{min-width:0;max-width:100%;width:100%;font-size:12px}.chat-bubble .btn{margin-top:6px}
 
 .kf-grid{grid-template-columns:minmax(235px,.7fr) minmax(0,1.8fr)}.kf-grid .panel{min-width:0}.kf-grid .inbox-item{border-radius:8px}.kf-grid .wrap-cell{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:920px){.kf-grid{grid-template-columns:1fr}}
+
+/* SocialTask operations desk: a connected work surface, not three unrelated cards. */
+.channel-entry { text-decoration:none; color:#2956a5; background:#eef4ff; }
+.channel-entry:hover { border-color:#aac3ee; }
+.channel-entry:focus-visible { outline-offset:2px; }
+.context-heading-link { margin-left:auto; display:grid; place-items:center; min-width:30px; min-height:30px; border-radius:7px; }
+.context-heading-link:hover { background:#edf3ff; }
+@media(min-width:1181px) {
+ .inbox-grid.inbox-redesign { gap:0; align-items:stretch; border:1px solid var(--light); border-radius:14px; overflow:hidden; background:white; box-shadow:var(--shadow); grid-template-columns:minmax(225px,.82fr) minmax(0,1.72fr) minmax(220px,.8fr); }
+ .inbox-grid.inbox-redesign>.inbox-list,.inbox-grid.inbox-redesign>.inbox-conversation { border:0; border-right:1px solid var(--light); border-radius:0; box-shadow:none; }
+ .inbox-grid.inbox-redesign>.inbox-context { gap:0; background:#fbfcff; }
+ .inbox-grid.inbox-redesign .context-card { border:0; border-bottom:1px solid var(--light); border-radius:0; box-shadow:none; padding:15px; background:transparent; }
+ .inbox-grid.inbox-redesign .context-card:last-child { border-bottom:0; }
+}
+.st-ticket-queue { background:#fff; border:1px solid var(--light); border-radius:14px; box-shadow:var(--shadow); min-width:0; }
+.st-queue-tabs { display:flex; overflow-x:auto; padding:0 14px; border-bottom:1px solid var(--light); gap:4px; }
+.st-queue-tabs button { min-height:47px; border:0; border-bottom:2px solid transparent; padding:0 13px; white-space:nowrap; background:none; color:#506582; font-weight:650; font-size:13px; }
+.st-queue-tabs button:hover { color:var(--primary); background:#f7f9ff; }
+.st-queue-tabs button[aria-pressed=true] { color:#184fc9; border-bottom-color:var(--primary); }
+.st-queue-tabs button:focus-visible { outline-offset:-3px; }
+.st-queue-toolbar { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:13px 15px; border-bottom:1px solid var(--light); }
+.st-queue-toolbar .search-inline { flex:1 1 235px; }
+.st-queue-toolbar .search-inline input { background:transparent; }
+.st-extra-filters { background:#f8faff; }
+.st-extra-filters[hidden] { display:none; }
+.st-queue-note { padding:14px 16px; }
+.st-queue-results .table-panel { border:0; border-radius:0 0 13px 13px; box-shadow:none; }
+.st-queue-results .table-panel table { min-width:740px; }
+.st-ticket-name { min-width:125px; color:#1c2e49; overflow-wrap:anywhere; }
+.st-ticket-name .small { margin-top:3px; }
+.st-queue-results [data-priority=URGENT] { color:#9b2340; background:#ffeff2; border-color:#f6d6de; }
+.st-queue-results [data-priority=HIGH] { color:#8c4a17; background:#fff3de; border-color:#efdfbd; }
+.st-mobile-tickets,.st-mobile-count { display:none; }
+@media(max-width:620px) {
+ .st-queue-tabs { padding:0 5px; gap:0; }
+ .st-queue-tabs button { padding:0 9px; font-size:12px; }
+ .st-queue-toolbar { padding:10px; gap:7px; }
+ .st-queue-toolbar .search-inline { flex-basis:100%; }
+ .st-queue-toolbar .search-inline input { font-size:16px; }
+ .st-ticket-queue .table-panel { display:none; }
+ .st-mobile-tickets { display:flex; flex-direction:column; margin:0; list-style:none; padding:0 10px; }
+ .st-mobile-tickets li { display:grid; gap:5px; padding:13px 2px; border-bottom:1px solid var(--light); overflow-wrap:anywhere; }
+ .st-mobile-ticket-top,.st-mobile-ticket-foot { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:#526681; }
+ .st-mobile-ticket-foot button { min-height:38px; flex-shrink:0; }
+ .st-mobile-tickets li>.muted { font-size:12px; }
+ .st-mobile-count { display:flex; align-items:center; gap:6px; margin:0; padding:11px 12px; font-size:12px; }
+}
+
+/* Workstream Synapse tokens from the two Stitch concepts, scoped to these routes.
+   Keep the app's system font stack so Chinese text still renders offline. */
+.message-workbench,.st-ticket-workspace {
+ --primary:#004fbb; --primary-dark:#00419d; --focus:#0066ec;
+ --st-work-surface:#f8f9ff; --st-work-selected:#e5eeff; --st-work-ink:#0b1c30;
+}
+.message-workbench .page-heading h1,.st-ticket-workspace .page-heading h1 { color:var(--st-work-ink); }
+.message-workbench .inbox-redesign .inbox-stream,
+.st-ticket-queue .st-extra-filters { background:var(--st-work-surface); }
+.message-workbench .inbox-redesign .inbox-item.active { background:var(--st-work-selected); }
+.st-queue-tabs button[aria-pressed=true] { color:var(--primary); }
+.st-mobile-ticket-states { display:flex; justify-content:flex-end; gap:4px; flex-wrap:wrap; white-space:nowrap; }

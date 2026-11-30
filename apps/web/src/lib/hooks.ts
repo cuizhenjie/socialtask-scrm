@@ -1,10 +1,25 @@
 "use client";
-import {useEffect,useState,useCallback} from "react";
+import {useEffect,useState,useCallback,useRef} from "react";
 import {api,type RecordRow} from "./api";
 export function useRows(path:string){
-  const [rows,setRows]=useState<RecordRow[]>([]);const[loading,setLoading]=useState(true);const[error,setError]=useState("");
-  const reload=useCallback(async()=>{setLoading(true);setError("");try{setRows(await api<RecordRow[]>(path));}catch(e){setError((e as Error).message);}finally{setLoading(false);}},[path]);
-  useEffect(()=>{reload()},[reload]);return {rows,loading,error,reload};
+  const [result,setResult]=useState<{path:string;rows:RecordRow[];error:string}|null>(null);
+  const [loading,setLoading]=useState(true);
+  const request=useRef(0);
+  const reload=useCallback(async()=>{
+    const version=++request.current;
+    setLoading(true);
+    try {
+      const rows=await api<RecordRow[]>(path);
+      if(version===request.current)setResult({path,rows,error:""});
+    } catch(e) {
+      if(version===request.current)setResult({path,rows:[],error:(e as Error).message});
+    } finally {
+      if(version===request.current)setLoading(false);
+    }
+  },[path]);
+  useEffect(()=>{void reload();return ()=>{request.current++;};},[reload]);
+  const current=result?.path===path?result:null;
+  return {rows:current?.rows??[],loading:!current||loading,error:loading?"":current?.error??"",reload};
 }
 export function useAction(){
   const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[message,setMessage]=useState("");

@@ -1,4 +1,5 @@
 "use client";
+import {PageFrame,SummaryBand} from "@/components/DesignSystem";
 import {useEffect,useState,type FormEvent} from "react";
 import {Plus,Search,RefreshCcw,UserRoundCheck,ShieldOff,MessageCircle,ExternalLink,Tags,UsersRound} from "lucide-react";
 import {api,jsonPost,type RecordRow,formatDate,display,typeMap,dateInputFuture} from "@/lib/api";
@@ -22,12 +23,13 @@ export default function Customers(){
  async function createTaxonomy(e:FormEvent){e.preventDefault();const result=await action.run(()=>jsonPost(show==="segmentNew"?"customers/segments":"customers/tags",show==="segmentNew"?{name:newLabel,description:newDescription}:{name:newLabel}),"客户分类字典已创建");if(result){setShow(null);setNewLabel("");setNewDescription("");loadTaxonomy();}}
  async function stopContact(){if(!focus || !confirm(`确认停止联系 ${focus.nickname}？后续未执行任务将自动终止。`))return;const reason=prompt("请输入明确停止联系原因");if(!reason)return;const res=await action.run(()=>jsonPost(`customers/${focus.id}/do-not-contact`,{reason}),"停止联系成功");if(res){setShow(null);reload();}}
  const filtered=rows;
- return <><PageHeading eyebrow="CUSTOMER PIPELINE" title="客户档案管理" description="同一客户唯一档案，按客户分组、业务标签与联系状态筛选；不按昵称自动合并。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={()=>{action.reset();setNewLabel("");setShow("segmentNew")}}><UsersRound size={14}/> 客户分组</button><button className="btn" onClick={()=>{action.reset();setNewLabel("");setShow("tagNew")}}><Tags size={14}/> 客户标签</button><button className="btn btn-primary" onClick={()=>{action.reset();setShow("create")}}><Plus size={15}/> 新建客户</button></div>}/>
- <div className="table-toolbar"><div className="filters"><div className="search-inline"><Search size={16}/><input placeholder="搜索客户编号或昵称" value={filter} onChange={e=>setFilter(e.target.value)}/></div>
- <select className="filter-select" value={segmentId} onChange={e=>setSegmentId(e.target.value)}><option value="">全部客户分组</option>{segments.map(s=><option value={String(s.id)} key={String(s.id)}>{String(s.name)} ({String(s.customer_count||0)})</option>)}</select>
- <select className="filter-select" value={tagId} onChange={e=>setTagId(e.target.value)}><option value="">全部客户标签</option>{tags.map(t=><option value={String(t.id)} key={String(t.id)}>{String(t.name)}</option>)}</select>
- <select className="filter-select" value={customerStatus} onChange={e=>setCustomerStatus(e.target.value)}><option value="">全部状态</option><option value="NEW">新线索</option><option value="RESPONDED">已回复</option><option value="REFUSED">拒绝联系</option><option value="FOLLOWUP_PENDING">待回访</option></select></div><button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button></div>
- <Feedback error={error||action.error} message={action.message}/>{loading?<p className="muted">加载中…</p>:<Table head={["客户编号","昵称","客户分组","客户标签","来源作品","跟进状态","操作"]} rows={filtered.map(c=>[
+ return <PageFrame kind="table" label="客户档案管理"><PageHeading eyebrow="CUSTOMER PIPELINE" title="客户档案管理" description="同一客户唯一档案，按客户分组、业务标签与联系状态筛选；不按昵称自动合并。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={()=>{action.reset();setNewLabel("");setShow("segmentNew")}}><UsersRound size={14}/> 客户分组</button><button className="btn" onClick={()=>{action.reset();setNewLabel("");setShow("tagNew")}}><Tags size={14}/> 客户标签</button><button className="btn btn-primary" onClick={()=>{action.reset();setShow("create")}}><Plus size={15}/> 新建客户</button></div>}/>
+ {!loading&&!error&&<SummaryBand items={[{label:"当前结果",value:filtered.length},{label:"当前新线索",value:filtered.filter(c=>c.status==="NEW").length},{label:"当前待回访",value:filtered.filter(c=>c.status==="FOLLOWUP_PENDING").length}]}/>}
+ <div className="table-toolbar"><div className="filters" role="group" aria-label="客户筛选"><div className="search-inline"><Search size={16}/><input aria-label="搜索客户编号或昵称" placeholder="搜索客户编号或昵称" value={filter} onChange={e=>setFilter(e.target.value)}/></div>
+ <select className="filter-select" aria-label="客户分组筛选" value={segmentId} onChange={e=>setSegmentId(e.target.value)}><option value="">全部客户分组</option>{segments.map(s=><option value={String(s.id)} key={String(s.id)}>{String(s.name)} ({String(s.customer_count||0)})</option>)}</select>
+ <select className="filter-select" aria-label="客户标签筛选" value={tagId} onChange={e=>setTagId(e.target.value)}><option value="">全部客户标签</option>{tags.map(t=><option value={String(t.id)} key={String(t.id)}>{String(t.name)}</option>)}</select>
+ <select className="filter-select" aria-label="客户状态筛选" value={customerStatus} onChange={e=>setCustomerStatus(e.target.value)}><option value="">全部状态</option><option value="NEW">新线索</option><option value="RESPONDED">已回复</option><option value="REFUSED">拒绝联系</option><option value="FOLLOWUP_PENDING">待回访</option></select></div><button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button></div>
+ <Feedback error={error||action.error} message={action.message}/>{loading?<p className="muted" role="status">加载中…</p>:<Table head={["客户编号","昵称","客户分组","客户标签","来源作品","跟进状态","操作"]} rows={filtered.map(c=>[
  <span className="code" key="code">{String(c.customer_no)}</span>,<b key="nick">{String(c.nickname)}</b>,String(c.segment_name||"未分组"),<div key="tags" className="tag-list">{String(c.tag_names||"").split(",").filter(Boolean).map(t=><span key={t} className="tiny-tag">{t}</span>)}{!c.tag_names&&<span className="muted small">无标签</span>}</div>,String(c.source_count||0),<Status value={c.status} key="status"/>,<button key="action" className="btn btn-sm" onClick={()=>open(c)}>档案 / 跟进</button>
  ])}/>}
  {show==="create"&&<Modal title="创建或匹配唯一客户档案" onClose={()=>setShow(null)}><form onSubmit={create}>
@@ -36,7 +38,7 @@ export default function Customers(){
  <label className="check-line"><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> 已人工核验 UID / 主页身份，可以用于客户去重</label>
  <Field label="来源作品"><select value={sourceWork} onChange={e=>setSourceWork(e.target.value)}><option value="">暂不关联</option>{works.map(w=><option key={String(w.id)} value={String(w.id)}>W{String(w.id)} · {String(w.author_name)}</option>)}</select></Field>
  <label className="check-line"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/> 客户存在真实有效的联系依据</label>
- {allowed&&<Field label="联系依据（必填）"><textarea value={consent} onChange={e=>setConsent(e.target.value)} placeholder="如：客户主动留言咨询并允许通过平台私信进一步答复；请说明平台允许的联系方式"/></Field>}
+ {allowed&&<Field label="联系依据（必填）"><textarea required value={consent} onChange={e=>setConsent(e.target.value)} placeholder="如：客户主动留言咨询并允许通过平台私信进一步答复；请说明平台允许的联系方式"/></Field>}
  <div className="info-note">未核验身份仅建立独立档案；昵称相同不会合并。尚未取得联系许可的客户不得下发外联任务。</div>
  <Feedback error={action.error}/><div className="form-actions"><button type="button" className="btn" onClick={()=>setShow(null)}>取消</button><SubmitButton busy={action.busy}>保存客户</SubmitButton></div>
  </form></Modal>}
@@ -63,5 +65,5 @@ export default function Customers(){
  <Field label="截止时间"><input type="datetime-local" required value={deadline} onChange={e=>setDeadline(e.target.value)}/></Field>
  <Feedback error={action.error}/><div className="form-actions"><button type="button" className="btn" onClick={()=>setShow("detail")}>取消</button><SubmitButton busy={action.busy}>创建两条任务</SubmitButton></div>
  </form></Modal>}
- </>;
+ </PageFrame>;
 }

@@ -167,7 +167,7 @@ def main():
     assert report['summary']['total']>=1
     print('PASS synthetic API setup, signed callback dedupe, grouping, ownership and report checks',flush=True)
     with sync_playwright() as p:
-        browser=p.chromium.launch(headless=True)
+        browser=p.chromium.launch(headless=True, executable_path=os.getenv('QA_CHROMIUM') or None)
         desk=browser.new_context(viewport={'width':1440,'height':1000},device_scale_factor=1)
         desk.route('**/*',browser_guard)
         page=desk.new_page()
@@ -177,7 +177,7 @@ def main():
             page.goto(WEB+'/login');login_browser(page,admin_user,admin_password)
             expect(page).to_have_url(WEB+'/admin')
             page.goto(WEB+'/admin/messages')
-            expect(page.get_by_text('企业微信聚合消息工作台',exact=True)).to_be_visible()
+            expect(page.get_by_role('heading', name='私信工作台', exact=True)).to_be_visible()
             row_a=page.locator('.inbox-item').filter(has_text=a['person']['name'])
             row_b=page.locator('.inbox-item').filter(has_text=b['person']['name'])
             expect(row_a).to_be_visible();expect(row_b).to_be_visible()
@@ -191,7 +191,7 @@ def main():
             expect(page.locator('.inbox-stream').get_by_text(a['marker'],exact=True)).to_have_count(0)
             expect(page.get_by_role('button',name='发送应用消息')).to_be_disabled()
             shot(page,'01-message-workbench')
-            page.get_by_role('button',name='创建工单',exact=True).click()
+            page.get_by_role('button',name='从消息建单',exact=True).click()
             expect(page.locator('textarea:visible').last).to_have_value(b['marker'])
             ui_title='QA工作台建单-'+SUFFIX
             modal_form=page.locator('form').filter(has=page.locator('select')).last
@@ -209,14 +209,29 @@ def main():
             expect(page.get_by_text('SENT 表示企业微信接口接受了消息',exact=False)).to_be_visible()
             shot(page,'03-outbox')
             for section,heading,name in [
-                ('tasks','统一任务工单中心','04-service-tickets'),
+                ('tasks','工单中心','04-service-tickets'),
                 ('sla','工单 SLA 策略','05-sla-policies'),
                 ('people','人员、分组与标签','06-people-groups-tags'),
                 ('customers','客户档案管理','07-customer-groups-tags'),
                 ('reports','工单运营与 SLA 统计','08-ticket-reports')]:
                 page.goto(WEB+'/admin/'+section)
-                expect(page.get_by_text(heading,exact=True)).to_be_visible()
-                if section=='tasks':expect(page.get_by_text(ticket_title,exact=True).first).to_be_visible()
+                expect(page.get_by_role('heading',name=heading,exact=True)).to_be_visible()
+                if section=='tasks':
+                    expect(page.get_by_role('table').get_by_text(ticket_title,exact=True)).to_be_visible()
+                    page.get_by_role('button',name='待审核',exact=True).click()
+                    expect(page.get_by_text('没有符合当前筛选的工单。')).to_be_visible()
+                    page.get_by_role('button',name='清除筛选').click()
+                    panel=page.get_by_role('button',name='更多筛选')
+                    panel.click()
+                    page.get_by_role('combobox',name='工单优先级').select_option('HIGH')
+                    expect(page.get_by_role('table').get_by_text(ticket_title,exact=True)).to_be_visible()
+                    page.get_by_role('button',name='清除筛选').click()
+                    expect(page.get_by_role('combobox',name='工单优先级')).to_have_value('')
+                    page.goto(WEB+f'/admin/tasks?task={ticket_id}')
+                    ticket_dialog=page.get_by_role('dialog')
+                    expect(ticket_dialog.get_by_text(ticket_title,exact=True)).to_be_visible()
+                    page.keyboard.press('Escape')
+                    expect(ticket_dialog).to_have_count(0)
                 if section=='people':expect(page.get_by_text(b['person']['name'],exact=True).first).to_be_visible()
                 if section=='customers':expect(page.get_by_text(customer['nickname'],exact=True).first).to_be_visible()
                 if section=='reports':
@@ -226,6 +241,27 @@ def main():
                     page.get_by_role('button',name='查询统计').click()
                     expect(page.locator('.kpi-value').first).to_have_text('2')
                 shot(page,name)
+            mobile=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,is_mobile=True,has_touch=True)
+            mobile.route('**/*',browser_guard)
+            mp=mobile.new_page();mp.on('pageerror',lambda e:errors.append(str(e)))
+            mp.goto(WEB+'/login');login_browser(mp,admin_user,admin_password)
+            expect(mp).to_have_url(WEB+'/admin')
+            mp.goto(WEB+'/admin/tasks')
+            mobile_ticket=mp.get_by_role('listitem').filter(has_text=ticket_title)
+            expect(mobile_ticket).to_be_visible()
+            expect(mobile_ticket.get_by_text('SLA 正常',exact=True)).to_be_visible()
+            assert mp.evaluate('document.documentElement.scrollWidth === innerWidth')
+            shot(mp,'12-mobile-ticket-queue')
+            mp.goto(WEB+'/admin/messages')
+            mobile_b=mp.locator('.inbox-item').filter(has_text=b['person']['name'])
+            mobile_b.click()
+            expect(mp.locator('.inbox-stream').get_by_text(b['marker'],exact=True)).to_be_visible()
+            shot(mp,'13-mobile-conversation')
+            back=mp.get_by_role('button',name='返回会话列表')
+            expect(back).to_be_focused()
+            back.click()
+            expect(mobile_b).to_be_focused()
+            mobile.close()
             mobile=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,is_mobile=True,has_touch=True)
             mobile.route('**/*',browser_guard)
             mp=mobile.new_page();mp.on('pageerror',lambda e:errors.append(str(e)))
@@ -243,7 +279,7 @@ def main():
             post(f'tasks/{ticket_id}/submissions',{'payload':{'notes':'QA synthetic result'}},worker)
             completed=post(f'tasks/{ticket_id}/review',{'decision':'APPROVE'},admin)
             assert completed['status']=='COMPLETED' and completed['sla']['resolved_at'] is not None
-            page.goto(WEB+'/admin/tasks');expect(page.get_by_text(ticket_title,exact=True)).to_be_visible()
+            page.goto(WEB+'/admin/tasks');expect(page.get_by_role('table').get_by_text(ticket_title,exact=True)).to_be_visible()
             shot(page,'11-completed-ticket')
             print('PASS service ticket submit/review/resolution via API',flush=True)
         except Exception:

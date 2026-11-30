@@ -3,6 +3,7 @@ import {useEffect,useState,type FormEvent} from "react";
 import {useRouter,useParams} from "next/navigation";
 import Link from "next/link";
 import {ArrowLeft,ArrowRight,ExternalLink,UploadCloud,Info,ShieldCheck,Clock3} from "lucide-react";
+import {PageFrame} from "@/components/DesignSystem";
 import {AuthGate} from "@/components/AuthGate";
 import {api,jsonPost,display,typeMap,formatDate,type RecordRow} from "@/lib/api";
 import {uploadAttachment} from "@/lib/upload-attachment";
@@ -55,8 +56,8 @@ export default function MobileTaskDetail(){
   router.replace("/m");router.refresh();
  }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <AuthGate><div className="mobile-shell"><div className="mobile-topbar"><Link href="/m" aria-label="返回任务列表"><ArrowLeft size={20}/></Link><span>任务详情</span><span className="code">#{id}</span></div>
- <div className="mobile-body" style={{marginTop:0,paddingTop:20}}>
- {error&&<div className="form-alert error">{error}</div>}{!task?<p className="muted">加载任务中…</p>:<>
+ <main className="mobile-body mobile-detail-body"><PageFrame kind="form" label="任务详情与提交">
+ {error&&<Feedback error={error}/>}{!task?(error?<div className="mobile-detail"><Link className="btn" href="/m">返回任务列表</Link></div>:<p className="muted" role="status">加载任务中…</p>):<>
  <div className="mobile-detail"><div className="between"><span className="code">{String(task.task_no)}</span><Status value={task.status}/></div>
  <h1 className="mobile-detail-title">{String(task.title)}</h1><div className="meta">{display(task.type,typeMap)} · {String(task.assignee_name)}</div>
  <div className="mobile-deadline"><Clock3 size={15}/> 截止：{formatDate(task.due_at)}</div>
@@ -80,5 +81,5 @@ export default function MobileTaskDetail(){
  <Feedback error={error}/><SubmitButton busy={busy}>提交结果，等待管理员核验 <ArrowRight size={16}/></SubmitButton>
  </form>:<div className="mobile-detail"><div className="mobile-security-note"><ShieldCheck size={18}/> {slaPaused?"SLA 时钟已暂停，请等待管理员恢复后再提交。":"该任务当前状态为“"+display(task.status)+"”，不能再次提交。审核结果以系统记录为准。"}</div><Link className="btn" href="/m">返回任务列表</Link></div>}
  </>}
- </div></div></AuthGate>;
+ </PageFrame></main></div></AuthGate>;
 }

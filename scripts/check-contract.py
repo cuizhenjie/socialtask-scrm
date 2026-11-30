@@ -10,11 +10,23 @@ def read(file):
 api = root / 'apps/web/src/lib/api'
 next_paths = [(m, re.sub(r':\w+', ':parameter', p)) for f in api.glob('routes*.ts')
               for m, p in re.findall(r'method: "(\w+)", path: "([^"]+)"', f.read_text())]
+expected = [
+    tuple(line.split(maxsplit=1))
+    for line in read('scripts/next-route-contract.txt').splitlines()
+    if line.strip() and not line.startswith('#')
+]
+missing = set(expected) - set(next_paths)
+extra = set(next_paths) - set(expected)
+for method, path in sorted(missing):
+    print(f'MISSING {method} {path}')
+for method, path in sorted(extra):
+    print(f'UNEXPECTED {method} {path}')
 compose = read('infra/compose.yaml')
 ci = read('.github/workflows/ci.yml')
 nginx = read('infra/nginx.example.conf')
 checks = {
-    'all 85 prior business routes and readiness, without duplicates': len(next_paths) == len(set(next_paths)) == 86,
+    'exact Next API route manifest, without duplicates': not missing and not extra
+        and len(next_paths) == len(set(next_paths)) == len(expected) == len(set(expected)),
     'no legacy server directory': not (root / 'services/api').exists(),
     'no legacy HTTP endpoint in deployment': '8080' not in nginx and 'API_INTERNAL_URL' not in compose,
     'callback routes to Next': '/api/v1/wecom/callback' in nginx and '127.0.0.1:3000' in nginx,
