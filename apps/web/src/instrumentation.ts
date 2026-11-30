@@ -4,7 +4,8 @@
  */
 export async function register() {
   try {
-    if (process.env.NEXT_RUNTIME !== "nodejs") return;
+    // Edge 运行时没有 Node API，直接跳过；next start 下该变量可能为空，按 Node 处理。
+    if (process.env.NEXT_RUNTIME && process.env.NEXT_RUNTIME !== "nodejs") return;
     if (process.env.NEXT_PHASE === "phase-production-build") return;
     if (process.env.SCHEDULER_ENABLED === "false") return;
     if (process.env.SCHEDULER_MODE === "external") return;
