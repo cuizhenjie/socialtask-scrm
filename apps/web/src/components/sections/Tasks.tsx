@@ -1,10 +1,25 @@
 "use client";
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useState,type FormEvent,type ReactNode} from "react";
 import {RefreshCcw,Search,Check,RotateCcw,ArrowRightLeft,Ban,ExternalLink,Plus} from "lucide-react";
 import {api,jsonPost,formatDate,display,typeMap,dateInputFuture,type RecordRow} from "@/lib/api";
 import {TicketFields,DispatchSnapshot,type TicketTemplate,type TicketSnapshot} from "@/components/TicketFields";
 import {useRows,useAction} from "@/lib/hooks";
 import {PageHeading,Modal,Field,Feedback,Status,Table,DateCell,SubmitButton} from "@/components/Ui";
+function SubmissionBody({raw}:{raw:unknown}){
+ let data:RecordRow|null=null;
+ try{data=typeof raw==="string"?JSON.parse(raw) as RecordRow:raw as RecordRow;}catch{data=null;}
+ if(!data||typeof data!=="object")return <p className="muted small">无回传内容</p>;
+ const values=(data.values&&typeof data.values==="object"?data.values:data) as RecordRow;
+ const entries=Object.entries(values).filter(([key,value])=>key!=="template_snapshot"&&value!==null&&value!==undefined&&value!=="");
+ if(entries.length===0)return <p className="muted small">无回传内容</p>;
+ return <div className="detail-list" style={{marginTop:10}}>{entries.map(([key,value])=>{
+  let child:ReactNode;
+  if(typeof value==="number")child=<a className="link-blue" href={`/api/proxy/attachments/${value}`} target="_blank" rel="noreferrer">查看附件 #{value}</a>;
+  else if(typeof value==="string"&&/^https:\/\//i.test(value))child=<a className="link-blue" href={value} target="_blank" rel="noreferrer">打开外部链接</a>;
+  else child=<strong>{String(value)}</strong>;
+  return <div className="detail-field" key={key}><label>{key}</label>{child}</div>;
+ })}</div>;
+}
 export default function Tasks(){
  const[q,setQ]=useState(""),[state,setState]=useState(""),[type,setType]=useState(""),[group,setGroup]=useState(""),[tag,setTag]=useState(""),[priority,setPriority]=useState(""),[slaState,setSlaState]=useState("");
  const query=new URLSearchParams();if(q)query.set("q",q);if(state)query.set("status",state);if(type)query.set("type",type);if(group)query.set("group",group);if(tag)query.set("tagId",tag);if(priority)query.set("priority",priority);if(slaState)query.set("sla",slaState);
@@ -56,10 +71,10 @@ export default function Tasks(){
  {sla&&<><h3 className="section-label">SLA 计时与处理情况</h3><div className="info-note"><b>{String(sla.policy_name)}</b> · {String(sla.calendar_mode)}<div className="detail-list" style={{marginTop:12}}>{[["响应应在",formatDate(sla.response_due_at)],["实际响应",formatDate(sla.first_response_at)],["解决应在",formatDate(sla.resolution_due_at)],["已解决",formatDate(sla.resolved_at)],["响应违约",sla.response_breached_at?"是":"否"],["解决违约",sla.resolution_breached_at?"是":"否"],["暂停次数",sla.pause_count??0],["响应升级级别",sla.response_escalation_level??0],["解决升级级别",sla.resolution_escalation_level??0]].map(([k,v])=><div className="detail-field" key={String(k)}><label>{String(k)}</label><strong>{String(v)}</strong></div>)}</div></div></>}
  {detail.content!=null&&<><h3 className="section-label">下发内容</h3><div className="info-note"><b>{String((detail.content as RecordRow).title)}</b><p>{String((detail.content as RecordRow).body)}</p></div></>}
  {payload?.template_snapshot!=null&&<DispatchSnapshot snapshot={payload.template_snapshot as TicketSnapshot}/>}
- {payload&&<><h3 className="section-label">任务要求</h3><pre className="json-block">{JSON.stringify(payload,null,2)}</pre></>}
+ {payload&&<><h3 className="section-label">工单说明与附加信息</h3><div className="info-note">{payload.description?<p>{String(payload.description)}</p>:<p className="muted">无补充说明</p>}{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot"].includes(key)&&value!==null&&value!==undefined&&value!=="").length>0&&<div className="detail-list" style={{marginTop:10}}>{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot"].includes(key)&&value!==null&&value!==undefined&&value!=="").map(([key,value])=><div className="detail-field" key={key}><label>{key}</label><strong>{typeof value==="object"?JSON.stringify(value):String(value)}</strong></div>)}</div>}</div></>}
  {detail.work!=null&&<a className="link-blue" href={String((detail.work as RecordRow).work_url)} target="_blank" rel="noopener noreferrer">人工核验作品 <ExternalLink size={13}/></a>}
  {detail.customer!=null&&<p className="muted">客户：{String((detail.customer as RecordRow).nickname)} · {display((detail.customer as RecordRow).status)}</p>}
- <h3 className="section-label">历史提交</h3>{(detail.submissions as RecordRow[]||[]).length===0?<p className="muted">暂无提交</p>:(detail.submissions as RecordRow[]).map(s=><div className="record-card" key={String(s.id)}><b>第 {String(s.revision)} 次</b> · {String(s.review_status)}<div className="meta">{formatDate(s.submitted_at)}</div><pre className="json-block">{String(s.payload_json)}</pre>{s.attachment_id!=null&&<a className="link-blue" href={`/api/proxy/attachments/${s.attachment_id}`} target="_blank">查看附件（管理权限）</a>}</div>)}
+ <h3 className="section-label">历史提交</h3>{(detail.submissions as RecordRow[]||[]).length===0?<p className="muted">暂无提交</p>:(detail.submissions as RecordRow[]).map(s=><div className="record-card" key={String(s.id)}><b>第 {String(s.revision)} 次</b> · {display(s.review_status)}<div className="meta">{formatDate(s.submitted_at)}</div><SubmissionBody raw={s.payload_json}/>{s.attachment_id!=null&&<a className="link-blue" href={`/api/proxy/attachments/${s.attachment_id}`} target="_blank" rel="noreferrer">查看附件（管理权限）</a>}</div>)}
  <Feedback error={action.error} message={action.message}/>
  {detail.status==="SUBMITTED"&&<><h3 className="section-label">审核处理</h3><Field label="退回原因"><textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="驳回时必填"/></Field><div className="inline-actions"><button className="btn btn-primary" onClick={()=>act(`tasks/${detail.id}/review`,{decision:"APPROVE"})} disabled={action.busy}><Check size={15}/> 审核通过</button><button className="btn btn-danger" onClick={()=>act(`tasks/${detail.id}/review`,{decision:"REJECT",reason})} disabled={action.busy||!reason.trim()}><RotateCcw size={15}/> 退回</button></div></>}
  {sla&&["PENDING","REWORK","SUBMITTED","PAUSED"].includes(String(detail.status))&&<><h3 className="section-label">SLA 暂停 / 恢复</h3>{sla.paused_at?<><div className="info-note"><b>当前已暂停</b> · {formatDate(sla.paused_at)}<p>{String(sla.pause_reason||"—")}</p></div><button type="button" className="btn btn-primary mt12" disabled={action.busy} onClick={()=>act("tasks/"+detail.id+"/sla/resume")}>恢复 SLA 时钟</button></>:<><Field label="暂停原因"><textarea maxLength={300} value={pauseReason} onChange={e=>setPauseReason(e.target.value)} placeholder="例如 等待必要资料"/></Field><button type="button" className="btn" disabled={action.busy||!pauseReason.trim()||Boolean(sla.response_breached_at||sla.resolution_breached_at)} onClick={()=>act("tasks/"+detail.id+"/sla/pause",{reason:pauseReason})}>暂停 SLA 时钟</button></>}<p className="muted small mt8">暂停期间不可提交或审核；业务截止时间不变，既有违约不可清除。</p></>}
