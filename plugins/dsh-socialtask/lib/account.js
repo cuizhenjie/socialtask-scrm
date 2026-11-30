@@ -2,7 +2,7 @@
 const LOOPBACK=new Set(["localhost","127.0.0.1","[::1]"]);
 export function accountEntry(configuredUrl) {
   const raw=typeof configuredUrl==="string"?configuredUrl.trim():"";
-  const common={authMethod:"account-password",loginUrl:null,
+  const common={authMethod:"account-password",loginUrl:null,workbenchUrl:null,
      instruction:"在 SocialTask 自己的登录页输入账号和密码。不要在 DSH 对话、插件或模型设置中输入密码。"};
   if (!raw) return {...common,status:"not-configured"};
   // Reject userinfo, query, fragments, control characters, and URL normalization of backslashes.
@@ -13,6 +13,9 @@ export function accountEntry(configuredUrl) {
       !(base.protocol==="https:"||base.protocol==="http:"&&LOOPBACK.has(base.hostname))) {
     return {...common,status:"invalid-address"};
   }
-  base.pathname=base.pathname.replace(/\/+$/,"").replace(/\/login$/,"")+"/login";
-  return {...common,status:"ready",loginUrl:base.toString()};
+  const path=base.pathname.replace(/\/+$/,"").replace(/\/(login|admin)$/,"");
+  base.pathname=path+"/";
+  const workbenchUrl=base.toString();
+  base.pathname=path+"/login";
+  return {...common,status:"ready",loginUrl:base.toString(),workbenchUrl};
 }

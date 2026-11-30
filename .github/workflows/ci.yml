@@ -17,6 +17,9 @@ jobs:
       - run: npm run typecheck && npm run build
         working-directory: apps/web
       - name: Verify Next.js runtime against isolated PostgreSQL and HTTP fixtures
+        env:
+          SOCIALTASK_WORKBENCH_QA: "1"
+          SOCIALTASK_REMINDERS_QA: "1"
         run: python3 scripts/check-contract.py && node scripts/test-next-runtime.mjs
       - name: Verify ticket card login return and OAuth security
         run: node --experimental-strip-types scripts/check-login-return.mjs && node --experimental-strip-types scripts/check-wecom-oauth.mjs

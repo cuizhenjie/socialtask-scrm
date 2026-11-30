@@ -43,11 +43,15 @@ try {
   await execSql("bootstrap.sql");
   await execSql("migrations/20261127_next_runtime.sql");
   await execSql("storage.sql");
+  await execSql("migrations/20261130_atomic_publish_batch.sql");
+  await execSql("migrations/20261130_atomic_publish_batch.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   assert.equal((await pg.query("SELECT has_function_privilege('service_role','public.socialtask_bootstrap_admin(text,text)','EXECUTE') AS allowed")).rows[0].allowed, false);
+  for (const role of ["anon","authenticated","service_role"])
+    assert.equal((await pg.query("SELECT has_function_privilege($1,'public.socialtask_publish_batch(bigint,bigint,text,timestamptz,timestamptz,timestamptz,integer,integer,text,jsonb,jsonb)','EXECUTE') AS allowed",[role])).rows[0].allowed,false);
   statusReport++;
 
   gateway = createServer(async (req, res) => {
@@ -112,6 +116,10 @@ try {
         SUPABASE_URL: `http://127.0.0.1:${mockPort}`, SUPABASE_SERVICE_ROLE_KEY: service,
         BOOTSTRAP_ADMIN_USERNAME: "fixture-admin", BOOTSTRAP_ADMIN_PASSWORD: password,
         CRON_SECRET: cron, SCHEDULER_ENABLED: schedulerEnabled, WECOM_ENABLED: "false", WECOM_CALLBACK_ENABLED: "true", WECOM_CORP_ID: corp,
+        ...(process.env.SOCIALTASK_WORKBENCH_QA==="1"?{
+          SOCIALTASK_CONFIG_KEY: Buffer.alloc(32,11).toString("base64"),
+          SOCIALTASK_LLM_ALLOWED_ORIGINS:"https://models.fixture.invalid",
+        }:{}),
         WECOM_CALLBACK_TOKEN: cbToken, WECOM_ENCODING_AES_KEY: aes.toString("base64").replace(/=$/, ""),
       },
     });
@@ -309,6 +317,24 @@ try {
   await upload("CONTENT", admin, { key: abandonedKey, expected: 409 });
   assert.equal((await runCron()).attachments.abandoned, 0);
   statusReport++;
+  if (process.env.SOCIALTASK_REMINDERS_QA === "1") {
+    // Old expired and fully processed tasks must not consume the actionable page.
+    await pg.query(`INSERT INTO tasks(task_no,title,type,assignee_id,due_at,payload_json,reminder_count,reminder_max,overdue_at)
+      SELECT 'QA-REMINDER-EXHAUSTED-'||n,'旧已催完','SERVICE_TICKET',$1,NOW()-INTERVAL '2 days','{}',1,1,NOW()-INTERVAL '1 day'
+      FROM generate_series(1,100) n`,[worker.id]);
+    const [target]=(await pg.query(`INSERT INTO tasks(task_no,title,type,assignee_id,due_at,payload_json,reminder_max,next_remind_at)
+      VALUES('QA-REMINDER-TARGET','仍需催办','SERVICE_TICKET',$1,NOW()-INTERVAL '1 hour','{}',1,NOW()-INTERVAL '1 minute')
+      RETURNING id`,[worker.id])).rows;
+    await runCron();
+    await runCron();
+    const [seen]=(await pg.query("SELECT reminder_count,overdue_at IS NOT NULL AS overdue FROM tasks WHERE id=$1",[target.id])).rows;
+    assert.deepEqual(seen,{reminder_count:1,overdue:true},"The 101st task must not starve");
+    const events=(await pg.query("SELECT event_type FROM notifications WHERE task_id=$1 AND event_type IN ('TASK_REMINDER','TASK_OVERDUE') ORDER BY event_type",[target.id])).rows;
+    assert.deepEqual(events,[{event_type:"TASK_OVERDUE"},{event_type:"TASK_REMINDER"}],"Both events must appear exactly once");
+    console.log("PASS workbench reminders: 100 exhausted tasks do not block task 101, deduplicated over two ticks");
+    await pg.query("DELETE FROM notifications WHERE task_id=$1",[target.id]);
+    await pg.exec("DELETE FROM tasks WHERE task_no LIKE 'QA-REMINDER-%'");
+  }
   const stopped = once(child, "exit");
   child.kill();
   await stopped;
@@ -329,6 +355,29 @@ try {
     });
     const [exitCode] = await once(browser, "exit");
     assert.equal(exitCode, 0, "Browser acceptance with isolated Next/DB fixtures");
+  }
+  if (process.env.SOCIALTASK_WORKBENCH_QA === "1") {
+    await pg.exec("ALTER FUNCTION public.socialtask_publish_batch(bigint,bigint,text,timestamptz,timestamptz,timestamptz,integer,integer,text,jsonb,jsonb) RENAME TO qa_hidden_batch");
+    try { await api("ready",{expected:503}); await api("health"); }
+    finally { await pg.exec("ALTER FUNCTION public.qa_hidden_batch(bigint,bigint,text,timestamptz,timestamptz,timestamptz,integer,integer,text,jsonb,jsonb) RENAME TO socialtask_publish_batch"); }
+    await api("ready");
+    console.log("PASS readiness rejects missing publish migration without marking the process unhealthy");
+    const {workbenchBusinessQa}=await import("./qa-dsh-business.mjs");
+    await workbenchBusinessQa({api,post,auth,admin,workerToken,worker,material,password,pg});
+  }
+  if (process.env.SOCIALTASK_DSH_QA === "1") {
+    const manager=await post("people",admin,{personNo:"DSH-MANAGER-01",name:"Synthetic Manager",personType:"support"});
+    await post(`people/${manager.id}/credentials`,admin,{username:"fixture-manager",password:standby});
+    await pg.query("UPDATE users SET role='manager' WHERE username=$1",["fixture-manager"]);
+    const browser = spawn("python3", ["scripts/qa-dsh-entry.py"], {
+      stdio: "inherit",
+      env: {...process.env, QA_WEB_URL: base, QA_CONFIRM_DISPOSABLE:"YES",
+        QA_ADMIN_USERNAME:"fixture-admin", QA_ADMIN_PASSWORD:password,
+        QA_MANAGER_USERNAME:"fixture-manager", QA_MANAGER_PASSWORD:standby,
+        QA_WORKER_USERNAME:"fixture-worker", QA_WORKER_PASSWORD:standby},
+    });
+    const [exitCode] = await once(browser, "exit");
+    assert.equal(exitCode, 0, "Official DSH Web entry and browser acceptance");
   }
   if (process.env.SOCIALTASK_FULL_UI_QA === "1") {
     const qaTicket = await post("tickets", admin, {

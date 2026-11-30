@@ -6,9 +6,11 @@ import { accountEntry } from "../lib/account.js";
 
 test("prefers account/password and builds login entry only from configured origin",()=>{
   assert.deepEqual({...accountEntry(undefined),instruction:undefined},
-    {authMethod:"account-password",status:"not-configured",loginUrl:null,instruction:undefined});
+    {authMethod:"account-password",status:"not-configured",loginUrl:null,workbenchUrl:null,instruction:undefined});
   assert.equal(accountEntry("https://app.example.test/").loginUrl,"https://app.example.test/login");
   assert.equal(accountEntry("https://app.example.test/crm/login").loginUrl,"https://app.example.test/crm/login");
+  assert.equal(accountEntry("https://app.example.test/crm/login").workbenchUrl,"https://app.example.test/crm/");
+  assert.equal(accountEntry("https://app.example.test/admin").workbenchUrl,"https://app.example.test/");
   assert.equal(accountEntry("http://127.0.0.1:3000").loginUrl,"http://127.0.0.1:3000/login");
 });
 

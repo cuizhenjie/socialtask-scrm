@@ -25,7 +25,7 @@ const [result]=JSON.parse(pack.stdout);
 const expectedFile=`${manifest.name}-${manifest.version}.tgz`;
 if (result.filename!==expectedFile) throw new Error("打包文件名与插件版本不一致");
 const paths=result.files.map(f=>f.path);
-const required=["package.json","README.md","icon.png","cordis.patch.yml","lib/index.js","lib/account.js","lib/cli.js",
+const required=["package.json","README.md","icon.png","cordis.patch.yml","lib/index.js","lib/client.js","lib/account.js","lib/cli.js",
   "skills/socialtask-account/SKILL.md","skills/socialtask-acceptance/SKILL.md","skills/socialtask-ticket-template/SKILL.md",
   "locale/en.json","locale/zh.json"];
 for (const entry of required) if(!paths.includes(entry)) throw new Error(`缺少打包文件：${entry}`);

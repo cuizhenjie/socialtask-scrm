@@ -451,6 +451,18 @@ async function findPolicy(type: string, priority: string): Promise<Row> {
   return policy;
 }
 
+export async function buildInitialSla(type: string, priority: string, started: Date) {
+  if (!PRIORITIES.has(priority)) throw new ApiError(400, "优先级不合法");
+  const policy = await findPolicy(type, priority);
+  return {
+    policyId:num(policy.id), policyUpdatedAt:stamp(at(policy.updated_at)),
+    responseDue:stamp(dueAt(started,policy,"response")), resolutionDue:stamp(dueAt(started,policy,"resolution")),
+    calendar:JSON.parse(calendarSnapshot(policy)),
+    responseWarning:policy.response_warning_minutes, resolutionWarning:policy.resolution_warning_minutes,
+    escalation:policy.escalation_minutes,
+  };
+}
+
 async function remainingBudget(
   row: Row,
   unit: Unit,

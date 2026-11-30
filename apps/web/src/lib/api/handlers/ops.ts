@@ -47,7 +47,10 @@ export async function remindDue(): Promise<Record<string, number>> {
   let reminded = 0;
   let overdue = 0;
   const waiting = await list(
-    "SELECT * FROM tasks WHERE status IN ('PENDING','REWORK') AND (next_remind_at<=CURRENT_TIMESTAMP OR due_at<CURRENT_TIMESTAMP) ORDER BY due_at LIMIT 100 FOR UPDATE SKIP LOCKED",
+    "SELECT * FROM tasks WHERE status IN ('PENDING','REWORK') "
+      + "AND ((due_at<CURRENT_TIMESTAMP AND overdue_at IS NULL) "
+      + "OR (next_remind_at<=CURRENT_TIMESTAMP AND reminder_count>=0 AND reminder_count<reminder_max)) "
+      + "ORDER BY due_at,id LIMIT 100 FOR UPDATE SKIP LOCKED",
   );
   const now = new Date();
   for (const task of waiting) {

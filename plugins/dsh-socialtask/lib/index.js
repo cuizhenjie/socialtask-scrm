@@ -7,7 +7,7 @@ import { assessEvidence, parseInput, reviewTemplate } from "./workflows.js";
 export const name = "socialtask";
 export const inject = ["skills", "tools"];
 const packagedSkills = [
-  ["socialtask-account", "查看 SocialTask SCRM 账号密码登录入口"],
+  ["socialtask-account", "查看 SocialTask SCRM 唯一工作台入口"],
   ["socialtask-ticket-template", "设计、审阅 SocialTask 的版本化工单模板与素材下发"],
   ["socialtask-acceptance", "区分 SocialTask 工单模板、企微模拟与真机验收证据"],
 ];
@@ -17,7 +17,24 @@ const skillEntries = packagedSkills.map(([name, description])=>{
     resourceBase:{kind:"directory",path:dirname(path)},invocation:{userInvocable:true,modelInvocable:true}};
 });
 
+// The shell serves only an entry descriptor, never CRM data or credentials.
+export const WORKBENCH_CONFIG_PATH = "/socialtask-workbench/entry";
+export function workbenchRoute(config = () => process.env.SOCIALTASK_APP_URL) {
+  return {kind:"exact",path:WORKBENCH_CONFIG_PATH,handler(req,res) {
+    const allowed=req.method==="GET"||req.method==="HEAD";
+    const data=allowed?accountEntry(config()):null;
+    const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store",
+      "x-content-type-options":"nosniff","cross-origin-resource-policy":"same-origin"};
+    if (!allowed) headers.allow="GET, HEAD";
+    res.writeHead(allowed?200:405,headers);
+    res.end(req.method==="HEAD"?undefined:JSON.stringify(data?{status:data.status,workbenchUrl:data.workbenchUrl}:{error:"method-not-allowed"}));
+  }};
+}
+
 export function apply(ctx) {
+  if (typeof ctx.inject==="function") ctx.inject(["webServer"],(webCtx)=>{
+    webCtx.effect(() => webCtx.webServer.register(workbenchRoute()));
+  });
   ctx.effect(() => ctx.skills.registerProvider(() => ({
     name: "socialtask",
     async list() { return skillEntries; },
@@ -34,7 +51,7 @@ export function apply(ctx) {
   const output = {schema:string,render:(_args,value)=>[{type:"text",text:value}]};
   ctx.tools.register({
     name:"socialtask_account_entry",
-    description:"返回 SocialTask SCRM 的账号密码登录方式和主机预设地址。不要传凭据，不会打开链接、登录或访问网络。",
+    description:"返回 SocialTask SCRM 唯一工作台地址；未登录会显示账号密码页。不要传凭据，不会打开链接、登录或访问网络。",
     parameters:{type:"object",additionalProperties:false,properties:{}},
     output,
     async execute() { return JSON.stringify(accountEntry(process.env.SOCIALTASK_APP_URL),null,2); },

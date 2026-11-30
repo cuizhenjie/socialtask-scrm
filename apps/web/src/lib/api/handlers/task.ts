@@ -19,7 +19,7 @@ import {
 import { ApiError, DbConflictError } from "../errors";
 import { isAdmin, ownsTask, requireAdmin, sha256, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { attachSla, markSlaResolved, markSlaResponded, reprioritizeSla, requireSlaRunning } from "./sla";
+import { attachSla, buildInitialSla, markSlaResolved, markSlaResponded, reprioritizeSla, requireSlaRunning } from "./sla";
 
 /**
  * 移植自 services/api 的 com.socialtask.task（TaskService / TaskController /
@@ -520,7 +520,7 @@ export async function createBatch(ctx: Ctx): Promise<Record<string, unknown>> {
   const assigneeIds: number[] = [];
   for (const value of rawIds) {
     const personId = Number(value);
-    if (!Number.isInteger(personId) || personId < 1) throw new ApiError(400, "单批次分派人员须为 1–500 人");
+    if (!Number.isSafeInteger(personId) || personId < 1) throw new ApiError(400, "单批次分派人员须为 1–500 人");
     assigneeIds.push(personId);
   }
   if (new Set(assigneeIds).size !== assigneeIds.length) throw new ApiError(400, "批次人员不能重复");
@@ -535,20 +535,18 @@ export async function createBatch(ctx: Ctx): Promise<Record<string, unknown>> {
       "发布人必须为在用作者/素人",
     );
   }
-  const batch = await insert(
-    "INSERT INTO publish_batches(title,content_id,deadline_at,created_by) VALUES(?,?,?,?)",
-    title,
-    contentId,
-    stamp(due),
-    actor.id,
-  );
   const priority = body.priority === undefined || body.priority === null ? "NORMAL" : String(body.priority);
-  for (const assignee of assigneeIds) {
-    const taskId = await newTask("PUBLISH", title, assignee, due, batch, null, null, null, { content_id: contentId }, interval, max, actor.id);
-    if (priority !== "NORMAL") await reprioritizeSla(taskId, priority, actor);
-  }
-  await recordAudit(actor.id, "publish_batch", batch, "CREATE", { count: assigneeIds.length });
-  return { id: batch, task_count: assigneeIds.length, title };
+  const started = new Date();
+  const sla = await buildInitialSla("PUBLISH", priority, started);
+  const next = due.getTime() - 30 * 60_000;
+  const nextReminder = new Date(next < started.getTime() ? started.getTime() + 60_000 : next);
+  const assignees = assigneeIds.map(person_id=>({person_id,task_no:taskNumber(typePrefix("PUBLISH"))}));
+  const batch = await optional(
+    "SELECT * FROM public.socialtask_publish_batch(?, ?, ?, ?::timestamptz, ?::timestamptz, ?::timestamptz, ?, ?, ?, ?::jsonb, ?::jsonb)",
+    actor.id,contentId,title,stamp(due),stamp(started),stamp(nextReminder),interval,max,priority,json(assignees),json(sla),
+  );
+  if (!batch) throw new ApiError(409, "素材、执行人或 SLA 策略已变化，请刷新后重试");
+  return { id:num(batch.id), task_count:num(batch.task_count), title };
 }
 
 export async function listTasks(ctx: Ctx): Promise<Row[]> {
