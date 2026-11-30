@@ -1,8 +1,15 @@
 import type { NextConfig } from "next";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const appRoot = dirname(fileURLToPath(import.meta.url));
+
 // NOTE: 托管平台按提交号缓存构建产物，发布前确保提交号变化。
 const config: NextConfig = {
-  // 容器镜像（Dockerfile）使用 standalone 产物；Coze 等只读运行时的托管平台用默认输出 + next start。
-  output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,
+  // 统一产出 standalone，静态资源在构建阶段就复制进去，运行时无需写盘。
+  output: "standalone",
+  // 固定追踪根为应用目录，避免产物被嵌套到上层目录。
+  outputFileTracingRoot: appRoot,
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
