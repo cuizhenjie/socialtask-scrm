@@ -34,7 +34,7 @@ export default function WecomGuide({setup,checks,flags}:{setup:Setup;checks:Chec
  return <section className="panel settings-panel">
   <div className="panel-head"><div><div className="panel-title"><ExternalLink size={18}/> 企业微信接入向导</div><div className="panel-subtitle">对照企微管理后台逐项开通；凭证只写入部署环境变量</div></div><span className={"pill "+(done("app_send")&&done("app_callback")?"pill-green":done("app_send")||done("app_callback")?"pill-orange":"pill-gray")}>{done("app_send")&&done("app_callback")?"发送与回调已就绪":done("app_send")?"仅发送就绪":"未开始"}</span></div>
   <div className="panel-body">
-   <p className="muted small">在 <a href={ADMIN_APPS} target="_blank" rel="noreferrer">企业微信管理后台 · 应用管理</a> 创建「自建应用」，按下表把值写入 Coze 项目环境变量（项目设置 → 环境变量），保存后重新部署生效。</p>
+   <p className="muted small">在 <a href={ADMIN_APPS} target="_blank" rel="noreferrer">企业微信管理后台 · 应用管理</a> 创建「自建应用」，按下表把值写入 Coze 项目环境变量（项目设置 → 环境变量），保存后重新部署生效。下方变量名可直接点击复制。</p>
    <div className="record-card">
     <b>第 1 步 · 创建自建应用并填写基础凭证</b>
     <p className="small">CorpID 在 <a href={ADMIN_CORP} target="_blank" rel="noreferrer">我的企业 → 企业信息</a>；AgentID 与 Secret 在应用详情页「查看 Secret」（Secret 只显示一次）。</p>

@@ -20,7 +20,7 @@ export default function SlaPolicies(){
  return <><PageHeading eyebrow="SLA / SERVICE LEVEL" title="工单 SLA 策略" description="按工单类型与优先级设定首次响应和解决时限。支持 7×24 与工作时段日历，已有工单保持创建时的策略快照。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button><button className="btn btn-primary" onClick={()=>edit()}><Plus size={15}/> 新建策略</button></div>}/>
  <div className="info-note" style={{marginBottom:15}}>首次响应 = 执行人第一次提交结果；解决完成 = 管理员审核通过。审核等待阶段默认计时；支持人工配置休息/调休日期、带原因暂停和多级工作台升级。节假日不自动同步，业务截止时间独立。优先匹配相同类型与优先级的策略，找不到时使用 ALL 通用策略。</div>
  <Feedback error={error}/>{loading?<p className="muted">载入 SLA 策略…</p>:<Table head={["策略","工单类型","优先级","首次响应","解决时限","计时方式","工作时间","启用","操作"]} rows={rows.map(p=>[
- <b key="name">{String(p.name)}</b>,display(p.task_type,typeMap),<span className="tiny-tag" key="pr">{display(p.priority)}</span>,`${p.response_minutes} 分钟`,`${p.resolution_minutes} 分钟`,String(p.calendar_mode)==="24X7"?"7×24":"工作时间",String(p.calendar_mode)==="24X7"?"全天":`${p.business_start}–${p.business_end} · ${p.working_days}`,
+ <b key="name">{String(p.name)}</b>,display(p.task_type,typeMap),<span className={`tiny-tag priority-${String(p.priority).toLowerCase()}`} key="pr">{display(p.priority)}</span>,`${p.response_minutes} 分钟`,`${p.resolution_minutes} 分钟`,String(p.calendar_mode)==="24X7"?"7×24":"工作时间",String(p.calendar_mode)==="24X7"?"全天":`${p.business_start}–${p.business_end} · ${p.working_days}`,
  <Status key="enabled" value={p.enabled?"ACTIVE":"INACTIVE"}/>,<button key="edit" className="btn btn-sm" onClick={()=>edit(p)}><Settings2 size={14}/> 配置</button>
  ])}/>}
  {open&&<Modal title={selected?"编辑 SLA 策略":"新增 SLA 策略"} onClose={()=>setOpen(false)}><form onSubmit={submit}>
