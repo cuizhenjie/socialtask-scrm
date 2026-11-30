@@ -783,6 +783,65 @@ export async function wecomConfig(ctx: Ctx): Promise<Record<string, unknown>> {
   };
 }
 
+/**
+ * 管理员主动触发的企业微信连通检测：调用 gettoken 与 agent/get，
+ * 只回传错误码与是否成功，绝不回显 access_token 或 Secret。
+ */
+export async function wecomDiagnose(ctx: Ctx): Promise<Record<string, unknown>> {
+  requireAdmin(caller(ctx));
+  const cfg = config();
+  const state: Record<string, unknown> = {
+    corp_id_configured: cfg.corpId.trim() !== "",
+    agent_id: cfg.agentId,
+    secret_configured: cfg.secret.trim() !== "",
+    callback_ready: cfg.callbackEnabled && cfg.callbackToken.trim() !== "" && cfg.aesKey.trim() !== "" && cfg.corpId.trim() !== "",
+    oauth_enabled: cfg.oauthEnabled,
+  };
+  if (cfg.corpId.trim() === "" || cfg.secret.trim() === "" || cfg.agentId <= 0) {
+    return { ...state, ok: false, state: "INCOMPLETE", message: "请先配置 WECOM_CORP_ID、WECOM_AGENT_ID、WECOM_AGENT_SECRET" };
+  }
+  const fetchJson = async (url: string): Promise<Record<string, unknown>> => {
+    const response = await fetch(url, { method: "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
+    const node = JSON.parse(await response.text()) as Record<string, unknown>;
+    if (typeof node !== "object" || node === null) throw new Error("bad payload");
+    return node;
+  };
+  try {
+    const token = await fetchJson(
+      `https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid=${encode(cfg.corpId)}&corpsecret=${encode(cfg.secret)}`,
+    );
+    const tokenCode = integer(token.errcode, -1);
+    if (tokenCode !== 0 || typeof token.access_token !== "string") {
+      return { ...state, ok: false, state: "TOKEN_REJECTED", errcode: tokenCode, message: errorHint(tokenCode, token.errmsg) };
+    }
+    const agent = await fetchJson(
+      `https://qyapi.weixin.qq.com/cgi-bin/agent/get?access_token=${encode(token.access_token)}&agentid=${cfg.agentId}`,
+    );
+    const agentCode = integer(agent.errcode, -1);
+    if (agentCode !== 0) {
+      return { ...state, ok: false, state: "AGENT_REJECTED", errcode: agentCode, message: errorHint(agentCode, agent.errmsg) };
+    }
+    return {
+      ...state,
+      ok: true,
+      state: "CONNECTED",
+      agent_name: typeof agent.name === "string" ? agent.name : "",
+      message: "凭证有效，已连通企业微信接口",
+    };
+  } catch {
+    return { ...state, ok: false, state: "UNREACHABLE", message: "无法连接企业微信接口：请检查出口 IP 是否加入应用可信 IP，或稍后重试" };
+  }
+}
+
+function errorHint(code: number, raw: unknown): string {
+  const detail = typeof raw === "string" ? raw : "";
+  if (code === 40001 || code === 40013 || code === 40014) return `凭证无效（errcode ${code}）：请核对 CorpID 与 Secret${detail ? "；" + detail : ""}`;
+  if (code === 60020) return "调用来源 IP 不在应用可信 IP 列表（errcode 60020），请在企微后台补充服务器出口 IP";
+  if (code === 60011) return "应用无接口权限（errcode 60011）：请确认 AgentID 与自建应用一致";
+  return `企业微信返回错误 ${code}${detail ? "：" + detail : ""}`;
+}
+
 export async function wecomThreads(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   const q = ctx.query.get("q");

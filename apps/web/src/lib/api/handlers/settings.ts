@@ -117,7 +117,9 @@ export function settingsView(ctx: Ctx) {
   const core = corp.trim() !== "" && agent > 0 && present(secret);
 
   const callback = callbackReady(process.env.WECOM_CALLBACK_TOKEN, process.env.WECOM_ENCODING_AES_KEY, corp);
-  const https = publicHttps(process.env.APP_PUBLIC_URL ?? "http://localhost:3000");
+  const publicUrl = process.env.APP_PUBLIC_URL ?? "http://localhost:3000";
+  const https = publicHttps(publicUrl);
+  const origin = https ? new URL(publicUrl).origin : "";
 
   const kfSecret = process.env.WECOM_KF_SECRET;
   const kfRetention = envInt("WECOM_KF_RETENTION_DAYS", 30);
@@ -176,6 +178,18 @@ export function settingsView(ctx: Ctx) {
       public_https: https,
       retention_days: retention,
       retention_valid: retention >= 1 && retention <= 3650,
+    },
+    wecom_setup: {
+      public_url: https ? origin : "",
+      callback_url: https ? `${origin}/api/v1/wecom/callback` : "",
+      oauth_callback_url: https ? `${origin}/api/auth/wecom/callback` : "",
+      trust_domain: https ? new URL(publicUrl).hostname : "",
+      env: {
+        send: ["WECOM_ENABLED", "WECOM_CORP_ID", "WECOM_AGENT_ID", "WECOM_AGENT_SECRET"],
+        callback: ["WECOM_CALLBACK_ENABLED", "WECOM_CALLBACK_TOKEN", "WECOM_ENCODING_AES_KEY"],
+        oauth: ["WECOM_OAUTH_ENABLED"],
+        media: ["WECOM_MEDIA_ENABLED"],
+      },
     },
     scheduler_enabled: flag("SCHEDULER_ENABLED", true),
     followup_max_active_tasks: envInt("FOLLOWUP_MAX_ACTIVE_TASKS", 10),
