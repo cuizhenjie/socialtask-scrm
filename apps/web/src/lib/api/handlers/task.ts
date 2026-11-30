@@ -247,6 +247,21 @@ function urlField(value: unknown, label: string): string {
   throw new ApiError(400, `${label}须为 HTTPS 链接`);
 }
 
+/** 媒体字段：接受已上传附件 ID（数字）或历史 HTTPS 外链。 */
+async function mediaField(value: unknown, label: string, kind: "IMAGE" | "VIDEO" | "AUDIO"): Promise<number | string> {
+  if (typeof value === "number") {
+    if (!Number.isInteger(value) || value <= 0) throw new ApiError(400, `${label}附件编号不合法`);
+    const row = await one("SELECT id,purpose,mime,purged_at FROM attachments WHERE id=?", value);
+    if (row.purged_at != null) throw new ApiError(410, `${label}附件已清理，请重新上传`);
+    const purpose = str(row.purpose);
+    if (purpose !== "TICKET_MEDIA" && purpose !== "CONTENT") throw new ApiError(400, `${label}须使用工单媒体附件`);
+    const prefix = kind === "IMAGE" ? "image/" : kind === "VIDEO" ? "video/" : "audio/";
+    if (!String(row.mime ?? "").startsWith(prefix)) throw new ApiError(400, `${label}文件类型与字段不匹配`);
+    return value;
+  }
+  return urlField(value, label);
+}
+
 async function lookupMaterial(id: number): Promise<TemplateMaterial | null> {
   const row = await optional("SELECT id,title,body,hashtags,asset_ids_json FROM content_packages WHERE id=? AND review_status='APPROVED'", id);
   if (row === null) return null;
@@ -289,8 +304,7 @@ async function validateTemplate(
     } else if (field.kind === "HTTPS_URL") {
       result[field.key] = urlField(value, field.label);
     } else if (field.kind === "IMAGE" || field.kind === "VIDEO" || field.kind === "AUDIO") {
-      // 媒体字段统一用 HTTPS 外链承载：图片/视频/音频的地址或外部文章中的媒体链接。
-      result[field.key] = urlField(value, field.label);
+      result[field.key] = await mediaField(value, field.label, field.kind);
     } else if (field.kind === "CHECKBOX") {
       if (typeof value !== "boolean") throw new ApiError(400, `${field.label}须为布尔值`);
       result[field.key] = value;
@@ -325,6 +339,7 @@ async function responseValues(templateRaw: unknown, requested: unknown): Promise
 function snapshotAssetIds(values: Record<string, unknown>): number[] {
   const ids = new Set<number>();
   for (const value of Object.values(values)) {
+    if (typeof value === "number" && Number.isInteger(value) && value > 0) ids.add(value);
     if (value !== null && typeof value === "object" && Array.isArray((value as TemplateMaterial).assetIds)) {
       for (const assetId of (value as TemplateMaterial).assetIds) ids.add(assetId);
     }
@@ -590,7 +605,7 @@ export async function createTicket(ctx: Ctx): Promise<Record<string, unknown>> {
   );
   if (snapshot !== null) {
     for (const assetId of snapshotAssetIds(snapshot.values)) {
-      await execute("INSERT INTO ticket_material_assets(task_id,attachment_id) VALUES(?,?)", id, assetId);
+      await execute("INSERT INTO ticket_material_assets(task_id,attachment_id) VALUES(?,?) ON CONFLICT DO NOTHING", id, assetId);
     }
   }
   if (source !== null) await execute("UPDATE tasks SET source_message_id=? WHERE id=?", source, id);
@@ -676,6 +691,9 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
         throw new ApiError(400, "回传字段须为对象");
       }
       payload.fieldValues = await responseValues(record.template, requested);
+      for (const assetId of snapshotAssetIds(payload.fieldValues as Record<string, unknown>)) {
+        await execute("INSERT INTO ticket_material_assets(task_id,attachment_id) VALUES(?,?) ON CONFLICT DO NOTHING", taskId, assetId);
+      }
     } else {
       if (Object.prototype.hasOwnProperty.call(payload, "fieldValues")) throw new ApiError(400, "工单未配置自定义回传字段");
     }

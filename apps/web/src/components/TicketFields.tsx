@@ -1,6 +1,8 @@
 "use client";
 
+import {useState} from "react";
 import {Field} from "@/components/Ui";
+import {uploadAttachment} from "@/lib/upload-attachment";
 import type {RecordRow} from "@/lib/api";
 
 export type TicketField = {key:string; label:string; phase:"DISPATCH"|"RESPONSE"; kind:"TEXT"|"HTTPS_URL"|"CHECKBOX"|"MATERIAL_PACKAGE"|"IMAGE"|"VIDEO"|"AUDIO"; required:boolean};
@@ -9,12 +11,26 @@ export type TicketSnapshot = {template:TicketTemplate; values:Record<string,unkn
 type Values = Record<string,string|number|boolean>;
 type Material = {title:string; body:string; hashtags:string; assetIds:number[]};
 
+const MEDIA_ACCEPT:Record<string,string>={IMAGE:"image/png,image/jpeg",VIDEO:"video/mp4,video/webm,video/quicktime",AUDIO:"audio/mpeg,audio/mp4,audio/ogg,audio/wav"};
+function mediaSrc(value:unknown){
+ return typeof value==="number"?`/api/proxy/attachments/${value}`:String(value);
+}
+
 export function TicketFields({fields,values,onChange,packages=[]}:{fields:TicketField[];values:Values;onChange:(next:Values)=>void;packages?:RecordRow[]}){
  const read=(key:string)=>Object.hasOwn(values,key)?values[key]:"";
+ const [busy,setBusy]=useState<string|null>(null);
+ const [errors,setErrors]=useState<Record<string,string>>({});
  function update(key:string,value:string|number|boolean){
   const next={...values};
   if(value==="")delete next[key];else next[key]=value;
   onChange(next);
+ }
+ async function pick(key:string,file:File|undefined){
+  if(!file)return;
+  setBusy(key);setErrors(x=>({...x,[key]:""}));
+  try{const out=await uploadAttachment(file,"TICKET_MEDIA");update(key,out.id);}
+  catch(error){setErrors(x=>({...x,[key]:(error as Error).message}));}
+  finally{setBusy(null);}
  }
  return <>{fields.map(field=><Field key={field.key} label={field.label+(field.required?"（必填）":"")}>
   {field.kind==="MATERIAL_PACKAGE"?<select required={field.required} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value?Number(e.target.value):"")}>
@@ -22,7 +38,18 @@ export function TicketFields({fields,values,onChange,packages=[]}:{fields:Ticket
   </select>:field.kind==="CHECKBOX"?<select required={field.required} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value===""?"":e.target.value==="true")}>
    <option value="">请选择</option><option value="true">是</option><option value="false">否</option>
   </select>:field.kind==="TEXT"?<textarea required={field.required} maxLength={3000} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value)}/>
-  :<input type="url" required={field.required} maxLength={2000} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value)} placeholder={field.kind==="IMAGE"?"https://… 图片地址":field.kind==="VIDEO"?"https://… 视频地址":field.kind==="AUDIO"?"https://… 音频地址":"https://"}/>}
+  :field.kind==="IMAGE"||field.kind==="VIDEO"||field.kind==="AUDIO"?<div className="media-field">
+   <input type="file" accept={MEDIA_ACCEPT[field.kind]} disabled={busy===field.key} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void pick(field.key,file);}}/>
+   {busy===field.key&&<small className="muted">上传中…</small>}
+   {errors[field.key]?<small className="muted">{errors[field.key]}</small>:null}
+   {Object.hasOwn(values,field.key)&&<div className="mobile-assets">
+    {field.kind==="IMAGE"?<img src={mediaSrc(read(field.key))} alt={field.label} style={{maxWidth:"100%",maxHeight:180,borderRadius:8}}/>
+     :field.kind==="VIDEO"?<video src={mediaSrc(read(field.key))} controls style={{maxWidth:"100%",maxHeight:180}}/>
+     :<audio src={mediaSrc(read(field.key))} controls/>}
+    <button type="button" className="btn btn-sm" onClick={()=>update(field.key,"")}>移除</button>
+   </div>}
+  </div>
+  :<input type="url" required={field.required} maxLength={2000} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value)} placeholder="https://"/>}
  </Field>)}</>;
 }
 
@@ -35,9 +62,9 @@ export function DispatchSnapshot({snapshot}:{snapshot:TicketSnapshot}){
    return <div key={field.key}><p><b>{field.label}：{material.title}</b></p><p>{material.body}</p><small>{material.hashtags}</small>
     <div className="mobile-assets">{material.assetIds.map(id=><a className="btn btn-sm" key={id} href={`/api/proxy/attachments/${id}`} target="_blank" rel="noreferrer">下载素材 #{id}</a>)}</div></div>;
   }
-  if(field.kind==="IMAGE")return <div key={field.key}><p><b>{field.label}：</b></p><img src={String(value)} alt={field.label} style={{maxWidth:"100%",maxHeight:240,borderRadius:8}}/></div>;
-  if(field.kind==="VIDEO")return <div key={field.key}><p><b>{field.label}：</b></p><video src={String(value)} controls style={{maxWidth:"100%",maxHeight:240}}/></div>;
-  if(field.kind==="AUDIO")return <div key={field.key}><p><b>{field.label}：</b></p><audio src={String(value)} controls/></div>;
+  if(field.kind==="IMAGE")return <div key={field.key}><p><b>{field.label}：</b></p><img src={mediaSrc(value)} alt={field.label} style={{maxWidth:"100%",maxHeight:240,borderRadius:8}}/></div>;
+  if(field.kind==="VIDEO")return <div key={field.key}><p><b>{field.label}：</b></p><video src={mediaSrc(value)} controls style={{maxWidth:"100%",maxHeight:240}}/></div>;
+  if(field.kind==="AUDIO")return <div key={field.key}><p><b>{field.label}：</b></p><audio src={mediaSrc(value)} controls/></div>;
   return <p key={field.key}><b>{field.label}：</b>{value===true?"是":value===false?"否":String(value??"")}</p>;
  })}
  </div>;

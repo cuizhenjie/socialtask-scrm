@@ -11,8 +11,10 @@ import type { Ctx } from "../dispatch";
  */
 
 const MAX_UPLOAD = 5 * 1024 * 1024;
+const MAX_AV_UPLOAD = 50 * 1024 * 1024;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
+const WEBM_MAGIC = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
 
 function caller(ctx: Ctx): RequestUser {
   if (!ctx.user) throw new ApiError(401, "请先登录");
@@ -54,22 +56,39 @@ async function sniff(bytes: Buffer): Promise<string> {
   return png ? "image/png" : "image/jpeg";
 }
 
-function contentDisposition(filename: string): string {
+/** 工单媒体字段可上传图片/视频/音频：图片仍走真实解码，音视频只做容器魔数校验。 */
+async function sniffMedia(bytes: Buffer): Promise<string> {
+  const png = prefix(bytes, PNG_MAGIC);
+  const jpeg = prefix(bytes, JPEG_MAGIC);
+  if (png || jpeg) return sniff(bytes);
+  if (bytes.length >= 12 && bytes.subarray(4, 8).toString("latin1") === "ftyp") {
+    const brand = bytes.subarray(8, 12).toString("latin1");
+    if (brand.startsWith("M4A")) return "audio/mp4";
+    return brand.startsWith("qt") ? "video/quicktime" : "video/mp4";
+  }
+  if (prefix(bytes, WEBM_MAGIC)) return "video/webm";
+  if (bytes.subarray(0, 4).toString("latin1") === "OggS") return "audio/ogg";
+  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WAVE") return "audio/wav";
+  if (bytes.subarray(0, 3).toString("latin1") === "ID3") return "audio/mpeg";
+  if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return "audio/mpeg";
+  throw new ApiError(400, "只允许真实图片、视频或音频文件");
+}
+
+function contentDisposition(filename: string, inline = false): string {
   const fallback = Array.from(filename, (char) => {
     const code = char.charCodeAt(0);
     return code < 0x20 || code > 0x7e || char === '"' || char === "\\" ? "_" : char;
   }).join("");
   const encoded = encodeURIComponent(filename).replace(/['()*]/g, (char) => "%" + char.charCodeAt(0).toString(16).toUpperCase());
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+  return `${inline ? "inline" : "attachment"}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
-const MAX_MULTIPART = MAX_UPLOAD + 64 * 1024;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
-async function boundedForm(request: Request) {
+async function boundedForm(request: Request, limit: number) {
   const type = request.headers.get("content-type") ?? "";
-  if (!/^multipart\/form-data(?:;|$)/i.test(type) || !request.body) throw new ApiError(400, "请使用 multipart 上传图片");
-  if (Number(request.headers.get("content-length")) > MAX_MULTIPART) throw new ApiError(413, "上传请求超过 5 MB 文件限制");
+  if (!/^multipart\/form-data(?:;|$)/i.test(type) || !request.body) throw new ApiError(400, "请使用 multipart 上传文件");
+  if (Number(request.headers.get("content-length")) > limit + 64 * 1024) throw new ApiError(413, `上传请求超过 ${Math.floor(limit / 1024 / 1024)} MB 文件限制`);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -78,16 +97,16 @@ async function boundedForm(request: Request) {
       const { value, done } = await reader.read();
       if (done) break;
       length += value.byteLength;
-      if (length > MAX_MULTIPART) {
+      if (length > limit + 64 * 1024) {
         void reader.cancel().catch(() => undefined);
-        throw new ApiError(413, "上传请求超过 5 MB 文件限制");
+        throw new ApiError(413, `上传请求超过 ${Math.floor(limit / 1024 / 1024)} MB 文件限制`);
       }
       chunks.push(value);
     }
     return await new Response(Buffer.concat(chunks, length), { headers: { "Content-Type": type } }).formData();
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new ApiError(400, "图片上传请求不完整或格式错误");
+    throw new ApiError(400, "上传请求不完整或格式错误");
   } finally {
     reader.releaseLock();
   }
@@ -97,19 +116,22 @@ export async function attachmentUpload(ctx: Ctx): Promise<Record<string, unknown
   const actor = caller(ctx);
   const requestId = ctx.request.headers.get("idempotency-key") ?? randomUUID();
   if (!UUID.test(requestId)) throw new ApiError(400, "上传凭据须为 UUID v4");
-  const form = await boundedForm(ctx.request);
-  const rawPurpose = form.get("purpose");
-  if (form.getAll("purpose").length !== 1 || typeof rawPurpose !== "string" || !["CONTENT", "PRIVATE_MESSAGE"].includes(rawPurpose)) {
-    throw new ApiError(400, "附件用途不合法");
-  }
+  const preferred = new URL(ctx.request.url).searchParams.get("purpose")
+    ?? ctx.request.headers.get("x-attachment-purpose") ?? "CONTENT";
+  if (!["CONTENT", "PRIVATE_MESSAGE", "TICKET_MEDIA"].includes(preferred)) throw new ApiError(400, "附件用途不合法");
+  const limit = preferred === "TICKET_MEDIA" ? MAX_AV_UPLOAD : MAX_UPLOAD;
+  const form = await boundedForm(ctx.request, limit);
+  if (form.getAll("purpose").length > 1) throw new ApiError(400, "附件用途不合法");
+  const rawPurpose = String(form.get("purpose") ?? preferred);
+  if (!["CONTENT", "PRIVATE_MESSAGE", "TICKET_MEDIA"].includes(rawPurpose)) throw new ApiError(400, "附件用途不合法");
   if (rawPurpose === "CONTENT") requireAdmin(actor);
   const file = form.get("file");
   if (form.getAll("file").length !== 1 || file === null || typeof file === "string" || file.size === 0) {
-    throw new ApiError(400, "请仅上传一张非空图片");
+    throw new ApiError(400, rawPurpose === "TICKET_MEDIA" ? "请上传一个非空的图片/视频/音频文件" : "请仅上传一张非空图片");
   }
-  if (file.size > MAX_UPLOAD) throw new ApiError(413, "图片不能超过 5 MB");
+  if (file.size > limit) throw new ApiError(413, `文件不能超过 ${Math.floor(limit / 1024 / 1024)} MB`);
   const body = Buffer.from(await file.arrayBuffer());
-  const mime = await sniff(body);
+  const mime = rawPurpose === "TICKET_MEDIA" ? await sniffMedia(body) : await sniff(body);
   const name = Array.from(file.name.replace(/[\u0000-\u001f\u007f/\\]/g, "_")).slice(-200).join("") || "attachment";
   const sha256 = createHash("sha256").update(body).digest("hex");
   const fingerprint = createHash("sha256").update(JSON.stringify([rawPurpose, name, mime, sha256])).digest("hex");
@@ -153,6 +175,15 @@ export async function attachmentDownload(ctx: Ctx): Promise<Response> {
   const meta = await one("SELECT * FROM attachments WHERE id=?", attachmentId);
   const purpose = str(meta.purpose);
   if (purpose === "PRIVATE_MESSAGE" && !isAdmin(actor)) throw new ApiError(403, "私信截图仅管理人员可下载");
+  if (purpose === "TICKET_MEDIA" && !isAdmin(actor)) {
+    if (actor.personId === null) throw new ApiError(403, "无附件访问权限");
+    const allowed = await optional(
+      "SELECT t.id FROM tasks t JOIN ticket_material_assets m ON m.task_id=t.id WHERE t.assignee_id=? AND m.attachment_id=? AND t.status NOT IN ('CANCELLED','STOPPED') LIMIT 1",
+      actor.personId,
+      attachmentId,
+    );
+    if (allowed === null) throw new ApiError(403, "无附件访问权限");
+  }
   if (purpose === "CONTENT" && !isAdmin(actor)) {
     if (actor.personId === null) throw new ApiError(403, "无素材访问权限");
     const jsonId = JSON.stringify(attachmentId);
@@ -178,7 +209,7 @@ export async function attachmentDownload(ctx: Ctx): Promise<Response> {
   const object = await readAttachment(key);
   const headers = new Headers();
   headers.set("Content-Type", str(meta.mime) ?? "application/octet-stream");
-  headers.set("Content-Disposition", contentDisposition(str(meta.filename) ?? "attachment"));
+  headers.set("Content-Disposition", contentDisposition(str(meta.filename) ?? "attachment", purpose === "TICKET_MEDIA"));
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   return new Response(object.body, { status: 200, headers });
