@@ -169,7 +169,7 @@ export async function notifyTask(taskId: number, person: number, event: string, 
 /* ------------------------------------------------------------------ */
 
 type TemplatePhase = "DISPATCH" | "RESPONSE";
-type TemplateKind = "TEXT" | "HTTPS_URL" | "CHECKBOX" | "MATERIAL_PACKAGE";
+type TemplateKind = "TEXT" | "HTTPS_URL" | "CHECKBOX" | "MATERIAL_PACKAGE" | "IMAGE" | "VIDEO" | "AUDIO";
 
 type TemplateField = {
   key: string;
@@ -218,9 +218,9 @@ function buildTemplate(keyRaw: unknown, versionRaw: unknown, titleRaw: unknown, 
     const phase = field.phase;
     const kind = field.kind;
     if (phase !== "DISPATCH" && phase !== "RESPONSE") throw new ApiError(400, "字段阶段或类型不合法");
-    if (kind !== "TEXT" && kind !== "HTTPS_URL" && kind !== "CHECKBOX" && kind !== "MATERIAL_PACKAGE") throw new ApiError(400, "字段阶段或类型不合法");
+    if (!["TEXT", "HTTPS_URL", "CHECKBOX", "MATERIAL_PACKAGE", "IMAGE", "VIDEO", "AUDIO"].includes(kind as string)) throw new ApiError(400, "字段阶段或类型不合法");
     if (phase === "RESPONSE" && kind === "MATERIAL_PACKAGE") throw new ApiError(400, "素材包字段只能用于下发");
-    fields.push({ key, label: required(field.label, "字段名称", 100), phase, kind, required: field.required === true });
+    fields.push({ key, label: required(field.label, "字段名称", 100), phase, kind: kind as TemplateKind, required: field.required === true });
   }
   return { key: keyRaw, version: versionRaw, title, fields };
 }
@@ -287,6 +287,9 @@ async function validateTemplate(
     if (field.kind === "TEXT") {
       result[field.key] = textField(value, field.label, 3000);
     } else if (field.kind === "HTTPS_URL") {
+      result[field.key] = urlField(value, field.label);
+    } else if (field.kind === "IMAGE" || field.kind === "VIDEO" || field.kind === "AUDIO") {
+      // 媒体字段统一用 HTTPS 外链承载：图片/视频/音频的地址或外部文章中的媒体链接。
       result[field.key] = urlField(value, field.label);
     } else if (field.kind === "CHECKBOX") {
       if (typeof value !== "boolean") throw new ApiError(400, `${field.label}须为布尔值`);
