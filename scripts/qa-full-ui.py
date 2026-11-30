@@ -90,6 +90,14 @@ def main():
                         response = page.goto(base + path, wait_until="domcontentloaded", timeout=12_000)
                         assert response and response.status == 200, "expected HTTP 200 document"
                         expect(page).to_have_url(base + path)
+                    if name == "login":
+                        art = page.locator(".technology-art")
+                        expect(art).to_have_attribute("data-canvas-state", "fallback")
+                        expect(page.get_by_placeholder("请输入账号")).to_be_editable()
+                        if kind == "mobile":
+                            expect(art).not_to_be_visible()
+                        else:
+                            expect(art.locator("svg")).to_be_visible()
                     if name == "conversation":
                         expect(page.get_by_role("region", name="会话内容")).to_be_visible(timeout=10_000)
                     else:
@@ -155,6 +163,38 @@ def main():
             capture(worker, "worker-submit", pending_path, "待提交验收工单")
             context.close()
         browser.close()
+        if os.environ.get("QA_CANVAS_GL") == "1":
+            # Explicit GPU software backend for CI; separate from production browser defaults.
+            for enabled in (True, False):
+                browser = browser_api.chromium.launch(
+                    headless=True, executable_path=os.environ.get("QA_CHROMIUM") or None,
+                    args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+                    if enabled else ["--disable-webgl"],
+                )
+                context = browser.new_context(viewport={"width": 1440, "height": 960}, reduced_motion="no-preference")
+                context.route("**/*", guard)
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                requested = []
+                page.on("request", lambda request: requested.append(urlsplit(request.url).path))
+                page.goto(base + "/login")
+                page.wait_for_load_state("networkidle")
+                mode = "ready" if enabled else "fallback"
+                art = page.locator(".technology-art")
+                expect(art).to_have_attribute("data-canvas-state", mode)
+                expect(page.get_by_placeholder("请输入账号")).to_be_editable()
+                assert ("/brand/workspace-mark.svg" in requested) == enabled
+                assert not errors, errors
+                if enabled:
+                    expect(art.locator("canvas")).to_be_visible()
+                    assert art.locator("canvas").evaluate("(c) => c.width > 300 && c.height > 200")
+                    page.screenshot(path=str(out / "desktop-login-canvasui.png"), full_page=True)
+                    art.locator("canvas").evaluate("(c) => c.dispatchEvent(new Event('webglcontextlost'))")
+                    expect(art).to_have_attribute("data-canvas-state", "fallback")
+                print(f"PASS Canvas UI login: {mode}, form remains editable", flush=True)
+                context.close()
+                browser.close()
 
     (out / "manifest.json").write_text(
         json.dumps({"synthetic": True, "results": evidence, "failures": failures}, ensure_ascii=False, indent=2) + "\n",

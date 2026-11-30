@@ -1,23 +1,23 @@
-# SocialTask SCRM · 3COOL UI 系统（V2）
+# SocialTask SCRM · 3COOL UI 系统（V3 · 科技蓝）
 
 ## 参考与取舍
 
 - [OpenDesign 的 Claude 参考](https://github.com/nexu-io/open-design/blob/main/design-systems/claude/DESIGN.md)：温润的浅色底、清晰文字层级、低干扰容器。
 - [OpenDesign 的 Linear 参考](https://github.com/nexu-io/open-design/blob/main/design-systems/linear-app/DESIGN.md)：短导航、紧凑而可扫描的队列、状态就地标示。
-- Stitch 的早期三栏私信和工单队列稿保留业务布局，本轮将同一套视觉语法扩展到已有页面。未复制外部品牌资产、营销文案、字体文件或生成稿 HTML。
+- 通过 Stitch 原草稿的视觉变体保留三栏私信、客服独立渠道、工单处理队列、治理与移动执行的布局逻辑。代码按钴蓝与冷白令牌重绘，不嵌入生成稿 HTML、外部品牌资产或字体。
 - 产品名称与图标保持 3COOL SocialTask。页面显示的数据来自现有接口，指标未读取时不以 0 代替；未验证的企业微信连接不展示成在线。
 
 ## 设计令牌
 
 | 角色 | 色值 | 用法 |
 | :--- | :--- | :--- |
-| 画布 | `#f5f3ee` | 全站背景 |
-| 表面 | `#fffefa` | 表单、表格、对话 |
-| 侧栏 | `#efede5` | 分组导航、移动首页头部 |
-| 强调色 | `#964a32` | 唯一主按钮、当前入口 |
-| 文字 | `#282722` | 关键任务、标题及正文 |
-| 次级文字 | `#635e55` | 辅助信息与边界说明 |
-| 线条 | `#dfdad0` | 分隔、字段边界 |
+| 画布 | `#f3f6fb` | 全站背景 |
+| 表面 | `#ffffff` | 表单、表格、对话 |
+| 侧栏 | `#edf3fc` | 分组导航、移动首页头部 |
+| 强调色 | `#2055d6` | 唯一主按钮、当前入口 |
+| 文字 | `#14223a` | 关键任务、标题及正文 |
+| 次级文字 | `#4d5e77` | 辅助信息与边界说明 |
+| 线条 | `#dce5f2` | 分隔、字段边界 |
 | 成功／提醒／风险 | `#236147`、`#804905`、`#922f36` | 仅表达实际业务状态，配中文文本 |
 | 形状 | 8–12 px | 控件、表格与卡片 |
 
@@ -36,12 +36,18 @@
 
 `PageFrame` 标记页面内容区域；`SummaryBand` 只显示已读取、口径明确的实际快照；`BrandMark` 用在后台、登录与执行端。复用已有 `Ui` 的页头、状态、表格、表单、弹窗、焦点与提示。桌面分组导航支持折叠；窄屏采用抽屉导航、独立工作区和可滚动表格。交互保留原 API/表单角色，不新造 WeCom 已读、在线、外部私聊或实时 SLA 算法。
 
+## Canvas UI 及回退
+
+- 采用 [Canvas UI · Wireframe Object](https://canvasui.dev/docs/components/wireframe-object) 官方 React/WebGL 源码（[registry](https://canvasui.dev/r/wireframe-object-react.json)，JSON SHA-256：`bd84e5e026f52ae2ec4611255e8ca9ed6569d58171373786426d10432dd491ac`），附[原许可](../../apps/web/public/third-party/CanvasUI-LICENSE.md)。锁定 three 和类型版本。授权含 Commons Clause，不作为独立组件包重新分发。
+- 通过 `TechnologyArt` 将渲染器作为桌面登录页的惰性装饰层，只读取项目内自制 SVG；不栅格化、替换或捕获任何业务表单。加载/尺寸变化才绘制，不运行持续动画；不支持 WebGL、渲染失败、减少动态效果时自动显示内联静态线框。触屏与窄屏不加载 GPU 代码，登录表单始终是 HTML。
+- 工作台、导航、会话、筛选、表格与移动端采用语义化 HTML 和统一的视觉令牌。科技蓝只用于强调、选中和入口；超时、提醒、成功各自保留状态文字与颜色。
+
 ## 复核
 
 ```sh
 cd apps/web && npm ci && cd ../..
 make test
-SOCIALTASK_FULL_UI_QA=1 SOCIALTASK_UI_QA=1 \
+SOCIALTASK_FULL_UI_QA=1 SOCIALTASK_UI_QA=1 QA_CANVAS_GL=1 \
   QA_CHROMIUM=/path/to/chrome-headless-shell \
   QA_FULL_UI_DIR=/absolute/evidence/full \
   QA_EVIDENCE_DIR=/absolute/evidence/flows \
@@ -50,11 +56,8 @@ SOCIALTASK_FULL_UI_QA=1 SOCIALTASK_UI_QA=1 \
 
 需要 Python Playwright、cryptography 和 Chromium/Chrome Headless Shell。浏览器验收通过隔离 Next App 和 PGlite/PostgREST HTTP 测试夹具登录。不使用真实企微、方舟、扣子数据，也不测试生产部署。
 
-## 验收记录
+## 验收边界
 
-基线 `f84dc282dfdf555441b05948a8a6472e89394693`。Stitch 草稿项目号 `9247393789685747796`，四组画板按上表覆盖 4 + 6 + 5 + 3 个页面。Stitch 出图采用其自选强调色；运行代码把参考布局与 3COOL 暖中性色令牌结合。画板里的已读、客服回复、外部平台自动同步、在线计数等为概念示意，未接入代码。
+工程基线为上轮本地 UI V2（`aba7940`），远端基线为 `f84dc28`。Stitch 草稿项目号 `9247393789685747796`。部分变体画板未忠实地呈现钴蓝；验收最终颜色以真实运行截图为准。生成画板的会话文本、已读、客服回复及在线数据只是演示，不代表工程新增了相应能力。
 
-- 本地 `make test` 通过。部署检查和隔离 HTTP 场景通过，其中 HTTP 场景 7/7，包含工单、回调、媒体/附件和调度；OAuth 离线检查仍不代表真实企微入口验收。
-- 40/40 个 Chromium 页面抓取检查通过：18 个页面 × 桌面/手机，另外包含桌面/手机两端各一组已选会话与待提交工单状态。检查页面标题、加载完成、全页没有横向溢出、浏览器错误、提交表单与动态图片字段。
-- 另外通过原有隔离交互测试，包括快速切换会话、从消息建单并保留来源、工单筛选与深链接、手机返回焦点、卡片回跳、合成任务提交及审核。
-- 所有截图使用合成数据；未验证真实企微、方舟或扣子部署；未推送、未部署。
+所有截图使用 synthetic fixture。没有对真实企微、方舟或生产部署进行验收；没有提交到远端或部署。
