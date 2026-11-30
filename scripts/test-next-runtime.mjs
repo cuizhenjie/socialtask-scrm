@@ -233,6 +233,30 @@ try {
   await post(`tasks/${ticket.id}/submissions`, workerToken, { payload: { notes: "完成", fieldValues: { response: "已处理" } } });
   assert.equal((await post(`tasks/${ticket.id}/review`, admin, { decision: "APPROVE" })).status, "COMPLETED");
   statusReport++;
+  await post("ticket-templates", admin, { key: "media", expectedVersion: 0, title: "媒体模板",
+    fields: [
+      { key: "photo", label: "图片", kind: "IMAGE", phase: "DISPATCH", required: true },
+      { key: "proof", label: "回传图片", kind: "IMAGE", phase: "RESPONSE", required: true },
+    ],
+  });
+  const wav = Buffer.concat([
+    Buffer.from("RIFF"), Buffer.from([0x24, 0, 0, 0]), Buffer.from("WAVEfmt "),
+    Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0]),
+    Buffer.from("data"), Buffer.from([0, 0, 0, 0]),
+  ]);
+  const photo = await upload("TICKET_MEDIA", workerToken);
+  const sound = await upload("TICKET_MEDIA", workerToken, { payload: wav, name: "fixture.wav" });
+  await upload("TICKET_MEDIA", workerToken, { payload: Buffer.from("plain text"), name: "fixture.txt", expected: 400 });
+  await api(`attachments/${photo.id}`, { token: workerToken, expected: 403 });
+  await post(ticketPath, admin, { ...input, templateKey: "media", templateVersion: 1, fieldValues: { photo: sound.id } }, 400);
+  const mediaTicket = await post(ticketPath, admin, { ...input, templateKey: "media", templateVersion: 1, fieldValues: { photo: photo.id } });
+  assert.deepEqual(await api(`attachments/${photo.id}`, { token: workerToken, output: "bytes" }), png);
+  const proof = await upload("TICKET_MEDIA", workerToken);
+  await post(`tasks/${mediaTicket.id}/submissions`, workerToken, { payload: { notes: "媒体回传", fieldValues: { proof: proof.id } } });
+  assert.deepEqual(await api(`attachments/${proof.id}`, { token: workerToken, output: "bytes" }), png);
+  await post(`tasks/${mediaTicket.id}/review`, admin, { decision: "APPROVE" });
+  const mediaObjects = objects.size;
+  statusReport++;
 
   const privateFile = await upload("PRIVATE_MESSAGE", workerToken);
   await pg.query("UPDATE attachments SET retention_until=now()-interval '1 second' WHERE id=$1", [privateFile.id]);
@@ -251,7 +275,7 @@ try {
   assert.equal(job.attachments.purged, 1);
   assert.equal((await runCron()).attachments.purged, 0);
   await api(`attachments/${privateFile.id}`, { token: admin, expected: 410 });
-  assert.equal(objects.size, 1);
+  assert.equal(objects.size, mediaObjects);
   const [{ delivery_status, content }] = (await pg.query("SELECT delivery_status,content FROM wecom_messages")).rows;
   assert.equal(delivery_status, "REDACTED");
   assert.equal(content, null);
@@ -296,7 +320,7 @@ try {
   const qaFile = await upload("CONTENT", admin);
   assert.deepEqual(await api(`attachments/${qaFile.id}`, { token: admin, output: "bytes" }), png);
   console.log("PASS liveness is independent of Supabase; upload and download work with scheduling disabled");
-  console.log(`PASS ${statusReport}/6 Next.js scenarios: schema permissions, bootstrap/readiness, Storage ACL and validation, callback→ticket→review, cron/retention, retry and abandoned upload cleanup.`);
+  console.log(`PASS ${statusReport}/7 Next.js scenarios: schema permissions, bootstrap/readiness, Storage ACL and validation, callback→ticket→review, cron/retention, retry and abandoned upload cleanup, ticket media fields.`);
 } catch (e) {
   console.error(appLog, rpcErrors);
   throw e;
