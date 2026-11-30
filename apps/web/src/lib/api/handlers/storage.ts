@@ -4,7 +4,6 @@ import { readAttachment, removeAttachment, storeAttachment } from "../object-sto
 import { ApiError } from "../errors";
 import { isAdmin, requireAdmin, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import sharp from "sharp";
 
 /**
  * 附件：multipart 上传（PNG/JPEG 真实解码校验）、二进制下载与保留期清理。
@@ -42,6 +41,7 @@ async function sniff(bytes: Buffer): Promise<string> {
   const jpeg = prefix(bytes, JPEG_MAGIC);
   if (!png && !jpeg) throw new ApiError(400, "只允许真实 PNG/JPEG 图片文件");
   try {
+    const { default: sharp } = await import("sharp");
     const image = sharp(bytes, { failOn: "warning", limitInputPixels: 12_000_000, sequentialRead: true });
     const { format, width, height, pages } = await image.metadata();
     if (format !== (png ? "png" : "jpeg") || !width || !height || width > 4096 || height > 4096 ||

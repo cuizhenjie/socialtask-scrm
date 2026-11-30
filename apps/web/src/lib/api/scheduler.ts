@@ -1,5 +1,3 @@
-import { runOpsTick } from "./handlers/ops";
-
 const DEFAULT_INTERVAL_SECONDS = 60;
 const MIN_INTERVAL_SECONDS = 30;
 const MAX_INTERVAL_SECONDS = 3600;
@@ -27,6 +25,8 @@ export function startInProcessScheduler(): void {
     if (running) return;
     running = true;
     try {
+      // 延迟导入：避免任务模块（含 sharp 等原生依赖）在启动阶段加载失败导致调度整体不启动。
+      const { runOpsTick } = await import("./handlers/ops");
       const result = await runOpsTick();
       if (Array.isArray(result.failed) && result.failed.length) {
         console.error("[scheduler] partial failure", result.failed);
