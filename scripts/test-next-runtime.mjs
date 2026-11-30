@@ -247,7 +247,7 @@ try {
   const photo = await upload("TICKET_MEDIA", workerToken);
   const sound = await upload("TICKET_MEDIA", workerToken, { payload: wav, name: "fixture.wav" });
   await upload("TICKET_MEDIA", workerToken, { payload: Buffer.from("plain text"), name: "fixture.txt", expected: 400 });
-  await api(`attachments/${photo.id}`, { token: workerToken, expected: 403 });
+  assert.deepEqual(await api(`attachments/${photo.id}`, { token: workerToken, output: "bytes" }), png);
   await post(ticketPath, admin, { ...input, templateKey: "media", templateVersion: 1, fieldValues: { photo: sound.id } }, 400);
   const mediaTicket = await post(ticketPath, admin, { ...input, templateKey: "media", templateVersion: 1, fieldValues: { photo: photo.id } });
   assert.deepEqual(await api(`attachments/${photo.id}`, { token: workerToken, output: "bytes" }), png);

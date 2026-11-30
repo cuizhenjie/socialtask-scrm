@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { bool, execute, list, one, optional, str, stamp, instant } from "../db";
+import { bool, execute, list, num, one, optional, str, stamp, instant } from "../db";
 import { readAttachment, removeAttachment, storeAttachment } from "../object-storage";
 import { ApiError } from "../errors";
 import { isAdmin, requireAdmin, type RequestUser } from "../context";
