@@ -2,7 +2,7 @@ import { execute, list, num, one, optional, str, type Row } from "../db";
 import { ApiError } from "../errors";
 import { requireAdmin, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { outboundConfigured, sendTextCard, WecomRejected } from "./wecom";
+import { outboundConfigured, sendText, sendTextCard, WecomRejected } from "./wecom";
 
 /**
  * 通知 Outbox：单条 UPDATE … RETURNING 原子认领后再调用企业微信。
@@ -33,25 +33,30 @@ async function record(actor: number, entity: string, entityId: number, action: s
 
 export async function notificationsList(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
-  return list(
+  const rows = await list(
     "SELECT n.*,p.name AS recipient_name FROM notifications n LEFT JOIN people p ON p.id=n.person_id ORDER BY n.id DESC LIMIT 300",
   );
+  // Provider binding snapshots are internal delivery metadata, not API response data.
+  return rows.map(({ wecom_target_userid: _snapshot, ...notice }) => notice);
 }
 
 export async function notificationRetry(ctx: Ctx): Promise<Row> {
   const actor = requireAdmin(caller(ctx));
   const id = longParam(ctx.params.id);
-  const notice = await one("SELECT id,state FROM notifications WHERE id=? FOR UPDATE", id);
+  const notice = await one("SELECT id,state FROM notifications WHERE id=?", id);
   const state = str(notice.state);
   if (state !== "FAILED" && state !== "NOT_CONFIGURED") {
     throw new ApiError(409, "仅发送失败或未配置消息可以重试");
   }
-  await execute(
-    "UPDATE notifications SET state='PENDING',send_attempts=0,attempted_at=NULL,last_error=NULL WHERE id=?",
+  // The gateway commits reads and writes separately; only one caller may move the observed state.
+  const retried = await optional(
+    "UPDATE notifications SET state='PENDING',send_attempts=0,attempted_at=NULL,last_error=NULL WHERE id=? AND state=? RETURNING id,state",
     id,
+    state,
   );
+  if (!retried) throw new ApiError(409, "通知状态已变化，请刷新后重试");
   await record(actor.id, "notification", id, "RETRY", { previous_state: state });
-  return one("SELECT id,state FROM notifications WHERE id=?", id);
+  return retried;
 }
 
 export async function auditLogs(ctx: Ctx): Promise<Row[]> {
@@ -70,21 +75,26 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
   );
   for (let i = 0; i < 40; i++) {
     // 单条语句原子认领：PostgREST 每次调用即一个事务，不能依赖跨请求的行锁。
-    let notice: Row | null = await optional(
+    const notice: Row | null = await optional(
       "UPDATE notifications SET state='SENDING',send_attempts=send_attempts+1," +
         "attempted_at=CURRENT_TIMESTAMP WHERE id=(SELECT id FROM notifications WHERE state='PENDING' " +
         "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
     );
     if (notice === null) break;
+    const broadcast = notice.event_type === "INTERNAL_BROADCAST";
+    let userid: string | null = null;
     if (notice.person_id !== null && notice.person_id !== undefined) {
-      const person = await optional("SELECT wecom_userid FROM people WHERE id=?", notice.person_id);
-      if (person !== null) notice = { ...notice, wecom_userid: person.wecom_userid };
+      const person = await optional("SELECT wecom_userid,status FROM people WHERE id=?", notice.person_id);
+      const current = str(person?.wecom_userid);
+      if (!broadcast || (person?.status === "ACTIVE" && current !== null && current === str(notice.wecom_target_userid))) {
+        userid = current;
+      }
     }
     const id = Number(notice.id);
-    const userid = str(notice.wecom_userid);
     if (!outboundConfigured() || userid === null || userid.trim() === "") {
       await execute(
-        "UPDATE notifications SET state='NOT_CONFIGURED',last_error='应用发送未启用或人员未绑定企业微信' WHERE id=? AND state='SENDING'",
+        "UPDATE notifications SET state='NOT_CONFIGURED',last_error=? WHERE id=? AND state='SENDING'",
+        broadcast ? "应用发送未启用，或收件人停用、未绑定或企业微信绑定已变化" : "应用发送未启用或人员未绑定企业微信",
         id,
       );
       processed++;
@@ -92,7 +102,9 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
     }
     const taskId = notice.task_id === null || notice.task_id === undefined ? null : num(notice.task_id);
     try {
-      const providerMsgid = await sendTextCard(userid, "SocialTask 任务通知", str(notice.details), taskId);
+      const providerMsgid = broadcast
+        ? await sendText(userid, str(notice.details))
+        : await sendTextCard(userid, "SocialTask 任务通知", str(notice.details), taskId);
       await execute(
         "UPDATE notifications SET state='SENT',sent_at=CURRENT_TIMESTAMP,provider_msgid=?,last_error=NULL WHERE id=? AND state='SENDING'",
         providerMsgid,

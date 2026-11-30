@@ -600,7 +600,7 @@ function escapeXml(input: string): string {
 }
 
 function checkUser(userid: string | null): asserts userid is string {
-  if (userid === null || !USERID.test(userid)) throw new Error("企业微信 UserID 格式不合法");
+  if (userid === null || userid.toLowerCase() === "@all" || !USERID.test(userid)) throw new Error("企业微信 UserID 格式不合法");
 }
 
 export async function sendTextCard(

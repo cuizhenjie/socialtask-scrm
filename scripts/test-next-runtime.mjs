@@ -23,7 +23,7 @@ const password = "isolated-password-01";
 const standby = "backup-test-password";
 const objects = new Map();
 const rpcErrors = [];
-let gateway, child, appLog = "", brokenStorage = false, failFinish = "", statusReport = 0;
+let gateway, child, wecomMock, appLog = "", brokenStorage = false, failFinish = "", statusReport = 0;
 const forward = /^\/rest\/v1\/rpc\/(api_query|api_exec)$/;
 const gatewayRequests = [];
 const bucket = "socialtask-attachments";
@@ -46,6 +46,7 @@ try {
   await execSql("migrations/20261130_atomic_publish_batch.sql");
   await execSql("migrations/20261130_atomic_publish_batch.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
+  await execSql("migrations/20261130_wecom_broadcast.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
@@ -107,7 +108,7 @@ try {
   const port = await start(reserve);
   await new Promise(resolve => reserve.close(resolve));
   const base = `http://127.0.0.1:${port}`;
-  async function startApp(schedulerEnabled) {
+  async function startApp(schedulerEnabled, wecomEnv={}) {
     child = spawn(process.execPath, ["server.js"], {
       cwd: fileURLToPath(new URL("../apps/web/.next/standalone/", import.meta.url)),
       env: {
@@ -121,6 +122,7 @@ try {
           SOCIALTASK_LLM_ALLOWED_ORIGINS:"https://models.fixture.invalid",
         }:{}),
         WECOM_CALLBACK_TOKEN: cbToken, WECOM_ENCODING_AES_KEY: aes.toString("base64").replace(/=$/, ""),
+        ...wecomEnv,
       },
     });
     child.stdout.on("data", data => { appLog += data; });
@@ -335,6 +337,11 @@ try {
     await pg.query("DELETE FROM notifications WHERE task_id=$1",[target.id]);
     await pg.exec("DELETE FROM tasks WHERE task_no LIKE 'QA-REMINDER-%'");
   }
+  if (process.env.SOCIALTASK_WECOM_QA === "1") {
+    const {verifyWeComBusiness}=await import("./qa-wecom-business.mjs");
+    await verifyWeComBusiness({api,post,auth,admin,workerToken,password,pg,runCron});
+    await post("notifications/internal-broadcast/preview",admin,{groupId:1},409);
+  }
   const stopped = once(child, "exit");
   child.kill();
   await stopped;
@@ -397,6 +404,24 @@ try {
     const [exitCode] = await once(browser, "exit");
     assert.equal(exitCode, 0, "Full-route browser evidence with isolated Next/DB fixtures");
   }
+  if (process.env.SOCIALTASK_WECOM_QA === "1") {
+    const {startWecomTransport,verifyWecomTransport}=await import("./test-wecom-transport.mjs");
+    wecomMock=await startWecomTransport({corp});
+    const stopped=once(child,"exit");
+    child.kill();
+    await stopped;
+    await startApp("false",wecomMock.env);
+    await verifyWecomTransport({pg,api,post,admin,material,mock:wecomMock});
+    const {verifyInternalBroadcast}=await import("./qa-wecom-broadcast.mjs");
+    await verifyInternalBroadcast({pg,api,post,admin,workerToken,mock:wecomMock});
+    if (process.env.SOCIALTASK_WECOM_UI_QA==="1") {
+      const before=wecomMock.messages.length;
+      const browser=spawn("python3",["scripts/qa-wecom-broadcast-ui.py"],{stdio:"inherit",
+        env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});
+      assert.equal((await once(browser,"exit"))[0],0,"browser broadcast UI acceptance");
+      assert.equal(wecomMock.messages.length,before,"browser queues only, does not directly call the provider");
+    }
+  }
 } catch (e) {
   console.error(appLog, rpcErrors);
   throw e;
@@ -404,5 +429,6 @@ try {
   child?.kill();
   gateway?.closeAllConnections();
   gateway?.close();
+  await wecomMock?.close();
   await pg.close();
 }

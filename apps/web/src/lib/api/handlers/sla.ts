@@ -564,12 +564,15 @@ function nextEscalation(row: Row, unit: Unit, level: number): string | null {
   return stamp(new Date(due.getTime() + steps[level] * 60_000));
 }
 
-async function workbenchNotification(key: string, taskId: number, eventType: string, details: string): Promise<void> {
+async function workbenchNotification(key: string, taskId: number, eventType: string, details: string, assigneeId: number | null = null): Promise<void> {
+  const recipient=process.env.WECOM_SLA_REMINDERS_ENABLED === "true"?assigneeId:null;
   await execute(
-    "INSERT INTO notifications(event_key,task_id,person_id,event_type,state,details) VALUES(?, ?,NULL,?, 'WORKBENCH',?) ON CONFLICT (event_key) DO NOTHING",
+    "INSERT INTO notifications(event_key,task_id,person_id,event_type,state,details) VALUES(?,?,?,?,?,?) ON CONFLICT (event_key) DO NOTHING",
     key,
     taskId,
+    recipient,
     eventType,
+    recipient===null?"WORKBENCH":"PENDING",
     details,
   );
 }
@@ -632,8 +635,8 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       responseDue.getTime() > now.getTime() &&
       responseDue.getTime() <= now.getTime() + responseWarning * 60_000
     ) {
+      await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE:WARN`, taskId, "SLA_RESPONSE_WARNING", "首次响应 SLA 即将到期，请关注执行进度", num(row.assignee_id));
       await execute("UPDATE task_sla SET response_warned_at=now() WHERE task_id=?", taskId);
-      await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE:WARN`, taskId, "SLA_RESPONSE_WARNING", "首次响应 SLA 即将到期，请关注执行进度");
       warnings++;
     }
     if (
@@ -644,8 +647,8 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       resolutionDue.getTime() > now.getTime() &&
       resolutionDue.getTime() <= now.getTime() + resolutionWarning * 60_000
     ) {
+      await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION:WARN`, taskId, "SLA_RESOLUTION_WARNING", "解决 SLA 即将到期，请关注处理进度", num(row.assignee_id));
       await execute("UPDATE task_sla SET resolution_warned_at=now() WHERE task_id=?", taskId);
-      await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION:WARN`, taskId, "SLA_RESOLUTION_WARNING", "解决 SLA 即将到期，请关注处理进度");
       warnings++;
     }
     if (
@@ -654,8 +657,8 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       responseDue !== null &&
       responseDue.getTime() < Date.now()
     ) {
+      await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE`, taskId, "SLA_RESPONSE_BREACH", "工单首次响应超过 SLA，请检查处理人及任务状态", num(row.assignee_id));
       await execute("UPDATE task_sla SET response_breached_at=now(),next_response_escalation_at=? WHERE task_id=?", nextEscalation(row, "response", 0), taskId);
-      await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE`, taskId, "SLA_RESPONSE_BREACH", "工单首次响应超过 SLA，请检查处理人及任务状态");
       response++;
     }
     if (
@@ -664,8 +667,8 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       resolutionDue !== null &&
       resolutionDue.getTime() < Date.now()
     ) {
+      await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION`, taskId, "SLA_RESOLUTION_BREACH", "工单解决时间超过 SLA，请管理员升级或转派", num(row.assignee_id));
       await execute("UPDATE task_sla SET resolution_breached_at=now(),next_resolution_escalation_at=? WHERE task_id=?", nextEscalation(row, "resolution", 0), taskId);
-      await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION`, taskId, "SLA_RESOLUTION_BREACH", "工单解决时间超过 SLA，请管理员升级或转派");
       resolution++;
     }
   }

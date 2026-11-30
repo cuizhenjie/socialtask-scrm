@@ -29,5 +29,5 @@ test:
 	node --experimental-strip-types scripts/check-login-return.mjs
 	node --experimental-strip-types scripts/check-wecom-oauth.mjs
 	python3 scripts/check-contract.py
-	SOCIALTASK_WORKBENCH_QA=1 SOCIALTASK_REMINDERS_QA=1 node scripts/test-next-runtime.mjs
+	SOCIALTASK_WORKBENCH_QA=1 SOCIALTASK_REMINDERS_QA=1 SOCIALTASK_WECOM_QA=1 node scripts/test-next-runtime.mjs
 	npm test --prefix plugins/dsh-socialtask
