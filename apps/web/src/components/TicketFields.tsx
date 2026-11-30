@@ -1,6 +1,7 @@
 "use client";
 
 import {useState} from "react";
+import {UploadCloud} from "lucide-react";
 import {Field} from "@/components/Ui";
 import {uploadAttachment} from "@/lib/upload-attachment";
 import type {RecordRow} from "@/lib/api";
@@ -39,9 +40,12 @@ export function TicketFields({fields,values,onChange,packages=[]}:{fields:Ticket
    <option value="">请选择</option><option value="true">是</option><option value="false">否</option>
   </select>:field.kind==="TEXT"?<textarea required={field.required} maxLength={3000} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value)}/>
   :field.kind==="IMAGE"||field.kind==="VIDEO"||field.kind==="AUDIO"?<div className="media-field">
-   <input type="file" accept={MEDIA_ACCEPT[field.kind]} disabled={busy===field.key} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void pick(field.key,file);}}/>
-   {busy===field.key&&<small className="muted">上传中…</small>}
-   {errors[field.key]?<small className="muted">{errors[field.key]}</small>:null}
+   <label className="upload-box media-upload">
+    <UploadCloud size={20}/>
+    <span>{busy===field.key?"正在上传…":`选择${field.kind==="IMAGE"?"图片":field.kind==="VIDEO"?"视频":"音频"}文件（不超过 50 MB）`}</span>
+    <input type="file" accept={MEDIA_ACCEPT[field.kind]} disabled={busy===field.key} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void pick(field.key,file);}}/>
+   </label>
+   {errors[field.key]?<small className="media-error" role="alert">{errors[field.key]}</small>:null}
    {Object.hasOwn(values,field.key)&&<div className="mobile-assets">
     {field.kind==="IMAGE"?<img src={mediaSrc(read(field.key))} alt={field.label} style={{maxWidth:"100%",maxHeight:180,borderRadius:8}}/>
      :field.kind==="VIDEO"?<video src={mediaSrc(read(field.key))} controls style={{maxWidth:"100%",maxHeight:180}}/>
