@@ -176,13 +176,18 @@ export async function attachmentDownload(ctx: Ctx): Promise<Response> {
   const purpose = str(meta.purpose);
   if (purpose === "PRIVATE_MESSAGE" && !isAdmin(actor)) throw new ApiError(403, "私信截图仅管理人员可下载");
   if (purpose === "TICKET_MEDIA" && !isAdmin(actor)) {
-    if (actor.personId === null) throw new ApiError(403, "无附件访问权限");
-    const allowed = await optional(
-      "SELECT t.id FROM tasks t JOIN ticket_material_assets m ON m.task_id=t.id WHERE t.assignee_id=? AND m.attachment_id=? AND t.status NOT IN ('CANCELLED','STOPPED') LIMIT 1",
-      actor.personId,
-      attachmentId,
-    );
-    if (allowed === null) throw new ApiError(403, "无附件访问权限");
+    const owner = num(meta.owner_user_id);
+    if (owner === actor.id) {
+      // 上传者本人在提交前即可预览自己刚上传的媒体。
+    } else {
+      if (actor.personId === null) throw new ApiError(403, "无附件访问权限");
+      const allowed = await optional(
+        "SELECT t.id FROM tasks t JOIN ticket_material_assets m ON m.task_id=t.id WHERE t.assignee_id=? AND m.attachment_id=? AND t.status NOT IN ('CANCELLED','STOPPED') LIMIT 1",
+        actor.personId,
+        attachmentId,
+      );
+      if (allowed === null) throw new ApiError(403, "无附件访问权限");
+    }
   }
   if (purpose === "CONTENT" && !isAdmin(actor)) {
     if (actor.personId === null) throw new ApiError(403, "无素材访问权限");

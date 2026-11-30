@@ -5,19 +5,25 @@ import {api,jsonPost,formatDate,display,typeMap,dateInputFuture,type RecordRow} 
 import {TicketFields,DispatchSnapshot,type TicketTemplate,type TicketSnapshot} from "@/components/TicketFields";
 import {useRows,useAction} from "@/lib/hooks";
 import {PageHeading,Modal,Field,Feedback,Status,Table,DateCell,SubmitButton} from "@/components/Ui";
-function SubmissionBody({raw}:{raw:unknown}){
+function SubmissionBody({raw,labels}:{raw:unknown;labels:Record<string,string>}){
  let data:RecordRow|null=null;
  try{data=typeof raw==="string"?JSON.parse(raw) as RecordRow:raw as RecordRow;}catch{data=null;}
  if(!data||typeof data!=="object")return <p className="muted small">无回传内容</p>;
- const values=(data.values&&typeof data.values==="object"?data.values:data) as RecordRow;
- const entries=Object.entries(values).filter(([key,value])=>key!=="template_snapshot"&&value!==null&&value!==undefined&&value!=="");
+ const base=(data.values&&typeof data.values==="object"?data.values:data) as RecordRow;
+ const merged:RecordRow={};
+ for(const [key,value] of Object.entries(base)){
+  if(key==="template_snapshot")continue;
+  if(key==="fieldValues"&&value&&typeof value==="object")Object.assign(merged,value as RecordRow);
+  else merged[key]=value;
+ }
+ const entries=Object.entries(merged).filter(([,value])=>value!==null&&value!==undefined&&value!=="");
  if(entries.length===0)return <p className="muted small">无回传内容</p>;
  return <div className="detail-list" style={{marginTop:10}}>{entries.map(([key,value])=>{
   let child:ReactNode;
   if(typeof value==="number")child=<a className="link-blue" href={`/api/proxy/attachments/${value}`} target="_blank" rel="noreferrer">查看附件 #{value}</a>;
   else if(typeof value==="string"&&/^https:\/\//i.test(value))child=<a className="link-blue" href={value} target="_blank" rel="noreferrer">打开外部链接</a>;
   else child=<strong>{String(value)}</strong>;
-  return <div className="detail-field" key={key}><label>{key}</label>{child}</div>;
+  return <div className="detail-field" key={key}><label>{labels[key]||key}</label>{child}</div>;
  })}</div>;
 }
 export default function Tasks(){
@@ -40,6 +46,8 @@ export default function Tasks(){
  async function act(path:string,data?:unknown){if(!detail)return;const result=await action.run(()=>data===undefined?api(path,{method:"POST"}):jsonPost(path,data),"工单已更新");if(result){const refreshed=await api<RecordRow>(`tasks/${detail.id}`);setDetail(refreshed);setChosenPriority(String(refreshed.priority));reload();}}
  async function create(e:FormEvent){e.preventDefault();const created=await action.run(()=>jsonPost<RecordRow>("tickets",{title:ticket.title,description:ticket.description,assigneeId:Number(ticket.assigneeId),deadline:new Date(ticket.deadline).toISOString(),priority:ticket.priority,...(template?{templateKey:template.key,templateVersion:template.version,fieldValues}:{})}),"服务工单已创建");if(created){setNewTicket(false);reload();setDetail(created);setChosenPriority(String(created.priority));}}
  let payload:RecordRow|null=null;try{if(detail?.payload_json)payload=typeof detail.payload_json==="string"?JSON.parse(String(detail.payload_json)):detail.payload_json as RecordRow;}catch{}
+ const fieldLabels:Record<string,string>={notes:"处理结果"};
+ for(const field of ((payload?.template_snapshot as TicketSnapshot|undefined)?.template.fields??[]))fieldLabels[field.key]=field.label;
  const sla=detail?.sla as RecordRow|undefined;
  const [pauseReason,setPauseReason]=useState("");
  return <><PageHeading eyebrow="TICKETS / TASKS" title="统一任务工单中心" description="任务下发、审核、SLA、转派和分组标签统一追踪；普通服务工单也可以直接创建。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button><button className="btn btn-primary" onClick={openCreate}><Plus size={15}/> 新建服务工单</button></div>}/>
@@ -74,7 +82,7 @@ export default function Tasks(){
  {payload&&<><h3 className="section-label">工单说明与附加信息</h3><div className="info-note">{payload.description?<p>{String(payload.description)}</p>:<p className="muted">无补充说明</p>}{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot"].includes(key)&&value!==null&&value!==undefined&&value!=="").length>0&&<div className="detail-list" style={{marginTop:10}}>{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot"].includes(key)&&value!==null&&value!==undefined&&value!=="").map(([key,value])=><div className="detail-field" key={key}><label>{key}</label><strong>{typeof value==="object"?JSON.stringify(value):String(value)}</strong></div>)}</div>}</div></>}
  {detail.work!=null&&<a className="link-blue" href={String((detail.work as RecordRow).work_url)} target="_blank" rel="noopener noreferrer">人工核验作品 <ExternalLink size={13}/></a>}
  {detail.customer!=null&&<p className="muted">客户：{String((detail.customer as RecordRow).nickname)} · {display((detail.customer as RecordRow).status)}</p>}
- <h3 className="section-label">历史提交</h3>{(detail.submissions as RecordRow[]||[]).length===0?<p className="muted">暂无提交</p>:(detail.submissions as RecordRow[]).map(s=><div className="record-card" key={String(s.id)}><b>第 {String(s.revision)} 次</b> · {display(s.review_status)}<div className="meta">{formatDate(s.submitted_at)}</div><SubmissionBody raw={s.payload_json}/>{s.attachment_id!=null&&<a className="link-blue" href={`/api/proxy/attachments/${s.attachment_id}`} target="_blank" rel="noreferrer">查看附件（管理权限）</a>}</div>)}
+ <h3 className="section-label">历史提交</h3>{(detail.submissions as RecordRow[]||[]).length===0?<p className="muted">暂无提交</p>:(detail.submissions as RecordRow[]).map(s=><div className="record-card" key={String(s.id)}><b>第 {String(s.revision)} 次</b> · {{PENDING:"待审核",SUBMITTED:"待审核",APPROVED:"已通过",REJECTED:"已退回",REWORK:"待重做"}[String(s.review_status)]||display(s.review_status)}<div className="meta">{formatDate(s.submitted_at)}</div><SubmissionBody raw={s.payload_json} labels={fieldLabels}/>{s.attachment_id!=null&&<a className="link-blue" href={`/api/proxy/attachments/${s.attachment_id}`} target="_blank" rel="noreferrer">查看附件（管理权限）</a>}</div>)}
  <Feedback error={action.error} message={action.message}/>
  {detail.status==="SUBMITTED"&&<><h3 className="section-label">审核处理</h3><Field label="退回原因"><textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="驳回时必填"/></Field><div className="inline-actions"><button className="btn btn-primary" onClick={()=>act(`tasks/${detail.id}/review`,{decision:"APPROVE"})} disabled={action.busy}><Check size={15}/> 审核通过</button><button className="btn btn-danger" onClick={()=>act(`tasks/${detail.id}/review`,{decision:"REJECT",reason})} disabled={action.busy||!reason.trim()}><RotateCcw size={15}/> 退回</button></div></>}
  {sla&&["PENDING","REWORK","SUBMITTED","PAUSED"].includes(String(detail.status))&&<><h3 className="section-label">SLA 暂停 / 恢复</h3>{sla.paused_at?<><div className="info-note"><b>当前已暂停</b> · {formatDate(sla.paused_at)}<p>{String(sla.pause_reason||"—")}</p></div><button type="button" className="btn btn-primary mt12" disabled={action.busy} onClick={()=>act("tasks/"+detail.id+"/sla/resume")}>恢复 SLA 时钟</button></>:<><Field label="暂停原因"><textarea maxLength={300} value={pauseReason} onChange={e=>setPauseReason(e.target.value)} placeholder="例如 等待必要资料"/></Field><button type="button" className="btn" disabled={action.busy||!pauseReason.trim()||Boolean(sla.response_breached_at||sla.resolution_breached_at)} onClick={()=>act("tasks/"+detail.id+"/sla/pause",{reason:pauseReason})}>暂停 SLA 时钟</button></>}<p className="muted small mt8">暂停期间不可提交或审核；业务截止时间不变，既有违约不可清除。</p></>}
