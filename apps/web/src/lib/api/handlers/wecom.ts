@@ -837,7 +837,7 @@ export async function wecomDiagnose(ctx: Ctx): Promise<Record<string, unknown>> 
 function errorHint(code: number, raw: unknown): string {
   const detail = typeof raw === "string" ? raw : "";
   if (code === 40001 || code === 40013 || code === 40014) return `凭证无效（errcode ${code}）：请核对 CorpID 与 Secret${detail ? "；" + detail : ""}`;
-  if (code === 60020) return "调用来源 IP 不在应用可信 IP 列表（errcode 60020），请在企微后台补充服务器出口 IP";
+  if (code === 60020) return `调用来源 IP 不在应用可信 IP 列表（errcode 60020）${detail ? "：" + detail : ""}，请把该来源 IP 加入企微应用可信 IP`;
   if (code === 60011) return "应用无接口权限（errcode 60011）：请确认 AgentID 与自建应用一致";
   return `企业微信返回错误 ${code}${detail ? "：" + detail : ""}`;
 }
