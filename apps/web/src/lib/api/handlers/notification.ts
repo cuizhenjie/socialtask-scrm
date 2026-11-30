@@ -56,7 +56,7 @@ export async function notificationRetry(ctx: Ctx): Promise<Row> {
 
 export async function auditLogs(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
-  return list("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 300");
+  return list("SELECT a.*,u.username AS actor_name FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_user_id ORDER BY a.id DESC LIMIT 300");
 }
 
 /** 定时任务/运维手动调度入口；不做登录校验，调用方必须已鉴权。 */

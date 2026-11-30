@@ -27,9 +27,10 @@ export default function TicketTemplates(){
   const out=await action.run(()=>jsonPost<TicketTemplate>("ticket-templates",{key:draft.key,title:draft.title,expectedVersion:draft.version,fields:draft.fields}),"模板版本已发布");
   if(out){setTemplates(list=>[...list.filter(t=>t.key!==out.key),out].sort((a,b)=>a.key.localeCompare(b.key)));setDraft(out);}
  }
- return <><PageHeading eyebrow="TICKETS / TEMPLATES" title="工单模板" description="配置下发说明、已审核素材包与执行人回传字段。发布新版本不会改变旧工单。"/>
- <Feedback error={loadError}/><div className="inline-actions"><button type="button" className="btn" onClick={()=>{action.reset();setDraft(fresh());}}>新建模板</button>
- {templates.map(t=><button type="button" className="btn" key={t.key} onClick={()=>{action.reset();setDraft(t);}}>{t.title} · v{t.version}</button>)}</div>
+ return <><PageHeading eyebrow="TICKETS / TEMPLATES" title="工单模板" description="配置下发说明、已审核素材包与执行人回传字段。发布新版本不会改变旧工单。" actions={<button type="button" className="btn btn-primary" onClick={()=>{action.reset();setDraft(fresh());}}>新建模板</button>}/>
+ <Feedback error={loadError}/>
+ <div className="template-bar"><div><b>{draft.version>0?`正在编辑：${draft.title||draft.key} · v${draft.version}`:"新建模板草稿"}</b><small>选择已发布模板继续编辑，或填写字段后发布新版本</small></div>
+ <div className="inline-actions">{templates.map(t=><button type="button" className="btn btn-sm" key={t.key} onClick={()=>{action.reset();setDraft(t);}}>{t.title} · v{t.version}</button>)}{templates.length===0&&<small className="muted">还没有已发布模板</small>}</div></div>
  <form onSubmit={publish}>
  <div className="form-grid"><Field label="模板标识"><input required pattern="[a-z][a-z0-9_]{0,39}" maxLength={40} readOnly={draft.version>0} value={draft.key} onChange={e=>setDraft(x=>({...x,key:e.target.value}))}/></Field>
  <Field label="模板名称"><input required maxLength={100} value={draft.title} onChange={e=>setDraft(x=>({...x,title:e.target.value}))}/></Field></div>

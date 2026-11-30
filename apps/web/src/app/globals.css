@@ -15,3 +15,21 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC"
 .tag-list,.tag-choices{display:flex;gap:6px;flex-wrap:wrap}.tiny-tag{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;background:#eaf0ff;color:#3f60a2;font-size:11px;font-weight:650}.tag-choices{flex-direction:column;max-height:200px;overflow:auto;margin:18px 0}
 .inbox-grid{display:grid;grid-template-columns:minmax(240px,320px) minmax(320px,1fr);gap:16px;min-height:550px;max-height:75vh}.inbox-list,.inbox-conversation{border:1px solid var(--light);border-radius:13px;background:#fff;overflow:hidden}.inbox-list{overflow-y:auto}.inbox-search{padding:12px;display:flex;gap:7px;border-bottom:1px solid var(--light)}.inbox-search input{padding:9px;width:100%;min-width:0;border-radius:7px;border:1px solid #d8e1ef}.inbox-item{width:100%;border:0;border-bottom:1px solid #edf1f7;background:white;display:flex;text-align:left;gap:10px;padding:14px;align-items:center}.inbox-item:hover,.inbox-item.active{background:#f1f5ff}.inbox-avatar{background:#eef4ff;color:#456cbe;display:grid;place-items:center;width:37px;height:37px;border-radius:10px;flex-shrink:0}.inbox-meta{display:flex;flex-direction:column;min-width:0;flex:1}.inbox-meta strong{font-size:13px;color:#26344e}.inbox-meta small{font-size:11px;color:#91a0b8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.inbox-unread{border-radius:20px;background:#3b66db;color:white;padding:2px 7px;font-size:11px}.inbox-conversation{display:flex;flex-direction:column}.inbox-convo-header{padding:15px 18px;border-bottom:1px solid #ecf0f6;display:flex;justify-content:space-between;align-items:center;gap:14px}.inbox-convo-header b{font-size:14px}.inbox-placeholder{display:grid;place-content:center;text-align:center;color:#9ba9bd;flex:1;gap:10px;padding:30px}.inbox-placeholder svg{margin:auto}.inbox-stream{padding:16px;flex:1;overflow-y:auto;background:#f8fafd}.chat-line{display:flex;margin:10px 0}.chat-line.outbound{justify-content:flex-end}.chat-bubble{max-width:78%;padding:11px 14px;background:white;border:1px solid #e6ecf5;border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,.02);overflow-wrap:anywhere}.chat-line.outbound .chat-bubble{background:#e6efff;border-color:#d9e6ff}.chat-bubble p{white-space:pre-wrap;margin:4px 0;color:#3f516e}.chat-bubble small{color:#8796ad;font-size:10px}.inbox-reply{border-top:1px solid #e9edf5;padding:13px;display:flex;gap:10px;align-items:center}.inbox-reply textarea{min-height:64px;flex:1;min-width:0;resize:vertical;border:1px solid #e3eaf5;border-radius:8px;padding:10px}.inbox-reply .btn{white-space:nowrap}
 @media(max-width:950px){.inbox-grid{grid-template-columns:1fr;max-height:none}.inbox-list{max-height:260px}.inbox-conversation{min-height:420px}.inbox-reply{flex-direction:column;align-items:stretch}}
+/* 侧边栏：导航独立滚动，底部入口与账号区始终可见 */
+.sidebar{overflow:hidden}
+.side-nav{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+.side-bottom{flex-shrink:0;padding:14px 12px 4px}
+@media(max-width:900px){.sidebar{overflow-y:auto}.side-nav{overflow:visible}}
+/* 模板选择栏 */
+.template-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;margin-bottom:18px;background:#fff;border:1px solid var(--light);border-radius:12px;box-shadow:var(--shadow)}
+.template-bar b{display:block;font-size:13px;color:var(--ink)}
+.template-bar small{font-size:11px;color:var(--muted)}
+.template-bar .inline-actions{margin:0;flex-wrap:wrap}
+/* 未配置/空态卡片 */
+.empty-panel{background:#fff;border:1px solid var(--light);border-radius:var(--radius);box-shadow:var(--shadow)}
+/* 移动端统计卡在窄屏收紧 */
+@media(max-width:420px){.mobile-stats{gap:7px}.mobile-stats>*{padding:16px 8px}}
+/* 优先级徽标 */
+.tiny-tag.priority-urgent{background:#fee2e2;color:#b91c1c;border-color:#fecaca}
+.tiny-tag.priority-high{background:#ffedd5;color:#c2410c;border-color:#fed7aa}
+.tiny-tag.priority-normal{background:#eef2f7;color:#475569;border-color:#e2e8f0}

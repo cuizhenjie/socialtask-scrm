@@ -5,6 +5,13 @@ import {jsonPost,type RecordRow} from "@/lib/api";
 import {uploadAttachment} from "@/lib/upload-attachment";
 import {useRows,useAction} from "@/lib/hooks";
 import {PageHeading,Modal,Field,Feedback,SubmitButton,Status,Table,DateCell} from "@/components/Ui";
+function assetSummary(raw:unknown):string{
+ try{
+  const parsed=typeof raw==="string"?JSON.parse(raw):raw;
+  const count=Array.isArray(parsed)?parsed.length:0;
+  return count===0?"—":`${count} 个素材`;
+ }catch{return "—";}
+}
 export default function Content(){
  const{rows,loading,error,reload}=useRows("content-packages");const action=useAction();const[show,setShow]=useState(false);
  const[title,setTitle]=useState("");const[body,setBody]=useState("");const[hashtags,setHashtags]=useState("");const[assetIds,setAssetIds]=useState<number[]>([]);
@@ -25,7 +32,7 @@ export default function Content(){
  return <><PageHeading eyebrow="CONTENT OPERATIONS" title="内容素材管理" description="发布前审核图片、标题、正文和话题标签。审核通过后才可批量下发。" actions={<button className="btn btn-primary" onClick={()=>{action.reset();setShow(true)}}><Plus size={15}/> 创建内容包</button>}/>
  <div className="info-note" style={{marginBottom:18}}>使用真实、已核实的内容，不允许伪造患者身份、效果或评价。首版不自动操作抖音账号。</div><Feedback error={error||action.error} message={action.message}/>
  {loading?<p className="muted">加载内容中…</p>:<Table head={["编号","内容标题","话题标签","素材","审核状态","创建时间","操作"]} rows={rows.map(row=>[
- <span className="code" key="id">#{String(row.id)}</span>,<b key="title">{String(row.title)}</b>,String(row.hashtags||"—"),String(row.asset_ids_json||"[]"),<Status value={row.review_status} key="state"/>,<DateCell value={row.created_at} key="time"/>,<div key="actions" className="row-actions">{row.review_status==="DRAFT"?<button className="btn btn-sm btn-primary" onClick={()=>approve(row)}><PackageCheck size={13}/> 审核通过</button>:<span className="muted small">已处理</span>}</div>
+ <span className="code" key="id">#{String(row.id)}</span>,<b key="title">{String(row.title)}</b>,String(row.hashtags||"—"),assetSummary(row.asset_ids_json),<Status value={row.review_status} key="state"/>,<DateCell value={row.created_at} key="time"/>,<div key="actions" className="row-actions">{row.review_status==="DRAFT"?<button className="btn btn-sm btn-primary" onClick={()=>approve(row)}><PackageCheck size={13}/> 审核通过</button>:<span className="muted small">已处理</span>}</div>
  ])}/>}
  {show&&<Modal title="创建发布内容包" onClose={()=>setShow(false)}><form onSubmit={save}>
  <Field label="内容标题"><input required maxLength={220} value={title} onChange={e=>setTitle(e.target.value)} placeholder="今日素人素材发布任务"/></Field>

@@ -74,9 +74,9 @@ export default function People(){
   </div><button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button></div>
   <Feedback error={error}/>{loading?<p className="muted">加载中…</p>:<Table head={["人员编号","姓名","身份/分组","标签","企业微信","状态","操作"]} rows={rows.map(p=>[
    <span className="code" key="id">{String(p.person_no)}</span>,<b key="name">{String(p.name)}</b>,<div key="role">{display(p.person_type,typeMap)}<div className="muted small">{String(p.group_name)}</div></div>,
-   <div key="tags" className="tag-list">{String(p.tag_names||"").split(",").filter(Boolean).map(x=><span className="tiny-tag" key={x}>{x}</span>)}</div>,
-   <span key="user" className="small">{String(p.wecom_userid||"未绑定")}</span>,<Status key="state" value={p.status}/>,
-   <div key="actions" className="row-actions"><button className="btn-link" onClick={()=>open("tags",p)}><Tags size={13}/> 标签</button><button className="btn-link" onClick={()=>open("account",p)}><Link2 size={13}/> 账号</button><button className="btn-link" onClick={()=>open("credentials",p)}><KeyRound size={13}/> 登录</button><button className="btn-link" onClick={()=>open("edit",p)}>编辑</button></div>
+   <div key="tags" className="tag-list">{String(p.tag_names||"").split(",").filter(Boolean).map(x=><span className="tiny-tag" key={x}>{x}</span>)}{!p.tag_names&&<span className="muted small">无标签</span>}</div>,
+   <span key="user" className="small"><span className={p.wecom_userid?"":"muted"}>{String(p.wecom_userid||"未绑定")}</span></span>,<Status key="state" value={p.status}/>,
+   <div key="actions" className="row-actions"><button type="button" className="btn-link" title="分配标签" onClick={()=>open("tags",p)}><Tags size={13}/> 标签</button><button type="button" className="btn-link" title="绑定抖音账号" onClick={()=>open("account",p)}><Link2 size={13}/> 账号</button><button type="button" className="btn-link" title="创建执行端登录账号" onClick={()=>open("credentials",p)}><KeyRound size={13}/> 登录</button><button type="button" className="btn-link" title="编辑人员资料" onClick={()=>open("edit",p)}>编辑</button></div>
   ])}/>}
   {mode&&<Modal title={({create:"新增人员",import:"批量导入人员",account:"绑定抖音账号",credentials:"创建执行端登录",edit:"编辑人员",tags:"分配人员标签",groupNew:"新建业务分组",tagNew:"新建人员标签"} as Record<NonNullable<Mode>,string>)[mode]} onClose={()=>setMode(null)}><form onSubmit={submit}>
    {mode==="import"&&<>

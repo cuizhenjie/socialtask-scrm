@@ -1,5 +1,5 @@
 "use client";
-import {Children,cloneElement,isValidElement,useEffect,useId,useRef,type ReactElement,type ReactNode} from "react";
+import {Children,cloneElement,isValidElement,useEffect,useId,useRef,useState,type ReactElement,type ReactNode} from "react";
 import {X,Inbox,LoaderCircle} from "lucide-react";
 import {display,formatDate,stateMap,typeMap} from "@/lib/api";
 export function Status({value,type=false}:{value:unknown,type?:boolean}){
@@ -49,7 +49,17 @@ export function Field({label,children,tip}:{label:string,children:ReactNode,tip?
   return <div className="form-group" role={control?undefined:"group"} aria-labelledby={control?undefined:labelId}>{control?<label id={labelId} htmlFor={controlId}>{label}{control.props.required&&<span className="field-required" aria-hidden="true"> *</span>}</label>:<span id={labelId} className="field-label">{label}</span>}{content}{tip&&<small id={tipId}>{tip}</small>}</div>;
 }
 export function Table({head,rows}:{head:string[],rows:ReactNode[][]}){
-  return <div className="table-panel"><div className="table-wrap" tabIndex={0} role="region" aria-label="数据列表，可横向滚动"><table><thead><tr>{head.map((col,i)=><th scope="col" key={i}>{col}</th>)}</tr></thead><tbody>{rows.map((cells,i)=><tr key={i}>{cells.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>{rows.length===0&&<Empty/>}<div className="table-foot"><span>共 <strong>{rows.length}</strong> 条当前结果</span><span className="muted">横向滚动查看更多列</span></div></div>;
+  const wrap=useRef<HTMLDivElement>(null);
+  const [overflow,setOverflow]=useState(false);
+  useEffect(()=>{
+    const el=wrap.current;if(!el)return;
+    const check=()=>setOverflow(el.scrollWidth>el.clientWidth+1);
+    check();
+    const observer=new ResizeObserver(check);observer.observe(el);
+    window.addEventListener("resize",check);
+    return()=>{observer.disconnect();window.removeEventListener("resize",check);};
+  },[head.length,rows.length]);
+  return <div className="table-panel"><div ref={wrap} className="table-wrap" tabIndex={0} role="region" aria-label="数据列表，可横向滚动"><table><thead><tr>{head.map((col,i)=><th scope="col" key={i}>{col}</th>)}</tr></thead><tbody>{rows.map((cells,i)=><tr key={i}>{cells.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>{rows.length===0&&<Empty/>}<div className="table-foot"><span>共 <strong>{rows.length}</strong> 条当前结果</span><span className="muted">{overflow?"横向滚动查看更多列":""}</span></div></div>;
 }
 export function Feedback({message,error}:{message?:string,error?:string}){
   return <>{error&&<div className="form-alert error" role="alert">{error}</div>}{message&&<div className="form-alert success" role="status">{message}</div>}</>;
