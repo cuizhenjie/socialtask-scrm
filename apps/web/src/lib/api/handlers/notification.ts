@@ -1,4 +1,5 @@
 import { execute, list, num, one, optional, str, type Row } from "../db";
+import { botEnabled, botConfigured } from "./bot-delivery";
 import { ApiError } from "../errors";
 import { requireAdmin, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
@@ -37,7 +38,7 @@ export async function notificationsList(ctx: Ctx): Promise<Row[]> {
     "SELECT n.*,p.name AS recipient_name FROM notifications n LEFT JOIN people p ON p.id=n.person_id ORDER BY n.id DESC LIMIT 300",
   );
   // Provider binding snapshots are internal delivery metadata, not API response data.
-  return rows.map(({ wecom_target_userid: _snapshot, ...notice }) => notice);
+  return rows.map(({ wecom_target_userid: _snapshot, bot_lease: _lease, delivery_bot_id: _bot, ...notice }) => notice);
 }
 
 export async function notificationRetry(ctx: Ctx): Promise<Row> {
@@ -50,7 +51,7 @@ export async function notificationRetry(ctx: Ctx): Promise<Row> {
   }
   // The gateway commits reads and writes separately; only one caller may move the observed state.
   const retried = await optional(
-    "UPDATE notifications SET state='PENDING',send_attempts=0,attempted_at=NULL,last_error=NULL WHERE id=? AND state=? RETURNING id,state",
+    "UPDATE notifications SET state='PENDING',bot_lease=NULL,delivery_bot_id=NULL,send_attempts=0,attempted_at=NULL,last_error=NULL WHERE id=? AND state=? RETURNING id,state",
     id,
     state,
   );
@@ -66,6 +67,9 @@ export async function auditLogs(ctx: Ctx): Promise<Row[]> {
 
 /** 定时任务/运维手动调度入口；不做登录校验，调用方必须已鉴权。 */
 export async function dispatchNotifications(): Promise<Record<string, unknown>> {
+  // A configured bot worker owns the delivery queue; the scheduler still creates due reminders.
+  // Failing closed here also prevents a partially configured bot from leaking a second application message.
+  if (botEnabled()) return {processed:0,accepted_by_api:0,failed_attempts:0,wecom_configured:botConfigured(),channel:"WECOM_BOT"};
   let processed = 0;
   let accepted = 0;
   let failed = 0;

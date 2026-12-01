@@ -47,6 +47,8 @@ try {
   await execSql("migrations/20261130_atomic_publish_batch.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261130_wecom_broadcast.sql");
+  await execSql("migrations/20261201_wecom_bot.sql");
+  await execSql("migrations/20261201_wecom_bot.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
@@ -420,6 +422,22 @@ try {
         env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});
       assert.equal((await once(browser,"exit"))[0],0,"browser broadcast UI acceptance");
       assert.equal(wecomMock.messages.length,before,"browser queues only, does not directly call the provider");
+    }
+  }
+  if (process.env.SOCIALTASK_BOT_QA==="1") {
+    const botId="qa-wecom-bot", secret="isolated-http-bot-bridge-for-fixtures-only";
+    const stopped=once(child,"exit"); child.kill(); await stopped;
+    await startApp("false",{WECOM_BOT_ENABLED:"true",WECOM_BOT_ID:botId,WECOM_BOT_BRIDGE_SECRET:secret,WECOM_BOT_MEDIA_HOSTS:"imagedownload.fixture.invalid"});
+    const {verifyBotFlow}=await import("./qa-wecom-bot-flow.mjs");
+    await verifyBotFlow({call,pg,api,post,admin,worker,workerToken,botId,secret});
+    if(process.env.SOCIALTASK_BOT_WIRE_QA==="1"){
+      const {verifyBotWire}=await import("./qa-wecom-bot-wire.mjs");
+      await verifyBotWire({base,botId,secret,pg,admin,api,post});
+    }
+    if(process.env.SOCIALTASK_WECOM_BOT_UI_QA==="1"){
+      const browser=spawn(process.env.QA_PYTHON||"python3",["scripts/qa-wecom-bot-ui.py"],{stdio:"inherit",
+        env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});
+      assert.equal((await once(browser,"exit"))[0],0,"real browser bot workbench");
     }
   }
 } catch (e) {

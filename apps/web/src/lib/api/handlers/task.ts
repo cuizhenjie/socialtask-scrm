@@ -19,7 +19,7 @@ import {
 import { ApiError, DbConflictError } from "../errors";
 import { isAdmin, ownsTask, requireAdmin, sha256, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { attachSla, buildInitialSla, markSlaResolved, markSlaResponded, reprioritizeSla, requireSlaRunning } from "./sla";
+import { attachSla, buildInitialSla, markSlaResolved, markSlaResponded, requireSlaRunning } from "./sla";
 
 /**
  * 移植自 services/api 的 com.socialtask.task（TaskService / TaskController /
@@ -571,10 +571,6 @@ export async function createTicket(ctx: Ctx): Promise<Record<string, unknown>> {
     "普通服务工单须分配给在用客服或官方助理",
   );
   const source = body.sourceMessageId === undefined || body.sourceMessageId === null ? null : intOf(body.sourceMessageId);
-  if (source !== null) {
-    const message = await one("SELECT direction,delivery_status FROM wecom_messages WHERE id=? FOR UPDATE", source);
-    ensure(str(message.direction) === "INBOUND" && str(message.delivery_status) !== "REDACTED", "只可关联未清理的真实入站应用消息");
-  }
   const payload: Record<string, unknown> = { description };
   let snapshot: TemplateSnapshot | null = null;
   const hasTemplate = (body.templateKey !== undefined && body.templateKey !== null) || (body.templateVersion !== undefined && body.templateVersion !== null);
@@ -587,27 +583,15 @@ export async function createTicket(ctx: Ctx): Promise<Record<string, unknown>> {
     snapshot = await dispatchTemplate(body.templateKey, body.templateVersion, fieldValues);
     payload.template_snapshot = snapshot;
   }
-  const id = await newTask(
-    "SERVICE_TICKET",
-    title,
-    assigneeId,
-    parseDeadline(body.deadline),
-    null,
-    null,
-    null,
-    null,
-    payload,
-    30,
-    5,
-    actor.id,
-  );
-  if (snapshot !== null) {
-    for (const assetId of snapshotAssetIds(snapshot.values)) {
-      await execute("INSERT INTO ticket_material_assets(task_id,attachment_id) VALUES(?,?) ON CONFLICT DO NOTHING", id, assetId);
-    }
-  }
-  if (source !== null) await execute("UPDATE tasks SET source_message_id=? WHERE id=?", source, id);
-  if (priority !== "NORMAL") await reprioritizeSla(id, priority, actor);
+  const started=new Date(), due=parseDeadline(body.deadline);
+  const sla=await buildInitialSla("SERVICE_TICKET",priority,started);
+  const planned=due.getTime()-30*60_000;
+  const fields={number:taskNumber("TKT"),title,priority,started:stamp(started),due:stamp(due),
+    first:stamp(new Date(planned<started.getTime()?started.getTime()+60_000:planned)),payload};
+  const result=await one("SELECT public.socialtask_create_service_ticket(?,?,?,?::jsonb,?::jsonb,?::jsonb) AS id",
+    actor.id,assigneeId,source,json(fields),json(sla),json(snapshot?snapshotAssetIds(snapshot.values):[]));
+  ensure(result.id!=null,"报单已派发、来源已清理，或人员和 SLA 策略已变化，请刷新");
+  const id=Number(result.id);
   return getTaskById(id, actor);
 }
 
@@ -615,6 +599,14 @@ export async function getTask(ctx: Ctx): Promise<Record<string, unknown>> {
   const actor = who(ctx);
   const id = parseId(ctx.params.id);
   return getTaskById(id, actor);
+}
+
+async function applyTicketChange(ctx:Ctx, task:Row, actor:RequestUser, op:string, args:Row):Promise<Row> {
+  const revision=Number(task.version);
+  ensure(ctx.body.expectedVersion===undefined || ctx.body.expectedVersion===revision,"工单版本已变化，请刷新");
+  const r=await one("SELECT public.socialtask_ticket_change(?,?,?,?,?::jsonb,?) AS ok",task.id,revision,actor.id,op,json(args),process.env.WECOM_BOT_ENABLED==="true");
+  ensure(bool(r.ok),"工单状态、版本或操作权限已变化，请刷新");
+  return getTaskById(Number(task.id),actor);
 }
 
 export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
@@ -680,6 +672,7 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
     if (reply === "REPLIED" || reply === "REFUSED") await stopOtherContacts(taskId, num(task.customer_id), reply, actor.id);
   } else if (type === "SERVICE_TICKET") {
     required(payload.notes, "工单处理结果", 3000);
+    let assetIds:number[]=[];
     const ticketPayload = object(task.payload_json);
     const stored = ticketPayload.template_snapshot;
     if (stored !== null && stored !== undefined && typeof stored === "object" && !Array.isArray(stored)) {
@@ -689,12 +682,11 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
         throw new ApiError(400, "回传字段须为对象");
       }
       payload.fieldValues = await responseValues(record.template, requested);
-      for (const assetId of snapshotAssetIds(payload.fieldValues as Record<string, unknown>)) {
-        await execute("INSERT INTO ticket_material_assets(task_id,attachment_id) VALUES(?,?) ON CONFLICT DO NOTHING", taskId, assetId);
-      }
+      assetIds=snapshotAssetIds(payload.fieldValues as Record<string,unknown>);
     } else {
       if (Object.prototype.hasOwnProperty.call(payload, "fieldValues")) throw new ApiError(400, "工单未配置自定义回传字段");
     }
+    return applyTicketChange(ctx,task,actor,"SUBMIT",{payload,assets:assetIds});
   } else {
     throw new ApiError(400, "未知任务类型");
   }
@@ -729,6 +721,7 @@ export async function reviewTask(ctx: Ctx): Promise<Record<string, unknown>> {
   if (decision !== "APPROVE" && decision !== "REJECT") throw new ApiError(400, "审核状态错误");
   const reason = typeof ctx.body.reason === "string" ? ctx.body.reason : null;
   if (decision === "REJECT" && (reason === null || reason.trim() === "")) throw new ApiError(400, "退回原因必填");
+  if (task.type==="SERVICE_TICKET") return applyTicketChange(ctx,task,actor,decision,{reason:reason?.slice(0,500)??""});
   const approved = decision === "APPROVE";
   await execute(
     "UPDATE tasks SET status=?,next_remind_at=?,version=version+1 WHERE id=?",
@@ -760,6 +753,7 @@ export async function cancelTask(ctx: Ctx): Promise<Record<string, unknown>> {
   const id = parseId(ctx.params.id);
   const task = await one("SELECT * FROM tasks WHERE id=? FOR UPDATE", id);
   ensure(!TERMINAL.has(str(task.status) ?? ""), "终态任务不能取消");
+  if (task.type==="SERVICE_TICKET") return applyTicketChange(ctx,task,actor,"CANCEL",{});
   await execute("UPDATE tasks SET status='CANCELLED',next_remind_at=NULL,version=version+1 WHERE id=?", id);
   await recordAudit(actor.id, "task", id, "CANCEL", { previous_status: task.status });
   return getTaskById(id, actor);
@@ -791,6 +785,7 @@ export async function transferTask(ctx: Ctx): Promise<Record<string, unknown>> {
   }
   const reason = required(ctx.body.reason, "转派原因", 500);
   const due = ctx.body.deadline === undefined || ctx.body.deadline === null ? at(task.due_at) : parseDeadline(ctx.body.deadline);
+  if (task.type==="SERVICE_TICKET") return applyTicketChange(ctx,task,actor,"TRANSFER",{assigneeId,reason,deadline:stamp(due)});
   await execute(
     "UPDATE tasks SET assignee_id=?,due_at=?,next_remind_at=?,reminder_count=0,status=CASE WHEN status='PAUSED' THEN 'PENDING' ELSE status END,version=version+1 WHERE id=?",
     assigneeId,

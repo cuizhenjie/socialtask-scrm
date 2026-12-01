@@ -1,0 +1,79 @@
+# 智能机器人工单：接入与验收
+
+## 接入架构
+
+企业微信智能机器人通过官方 Node SDK 与单个常驻 worker 建立 WebSocket。worker 无 Supabase 密钥，不签发用户会话。Next 后端经私有 HTTP 接口验证独立的桥接密钥和机器人 ID，仍通过 Supabase HTTPS Data API 操作现有人员、工单、SLA、通知和审计。3COOL/DSH 插件照常打开同一工作台，无须重装或保持窗口打开。[官方 SDK](https://github.com/WecomTeam/aibot-node-sdk)；版本锁在 workers/wecom-bot/package-lock.json。
+
+| 参数 | 放在哪里 | 作用 |
+|---|---|---|
+| WECOM_BOT_ENABLED=true | web 和 worker | 启用新通道。Compose 还要启动 wecom-bot profile。 |
+| WECOM_BOT_ID | web 和 worker | 指向同一个智能机器人。与自建应用 AgentId 不通用。 |
+| WECOM_BOT_SECRET | 仅 worker | **机器人**的长连接凭证，不是 WECOM_AGENT_SECRET。只在私有环境输入。 |
+| WECOM_BOT_BRIDGE_SECRET | web 和 worker | 两端相同、独立随机生成，至少 32 个字符；不用机器人密钥、用户令牌或 CRON_SECRET 代替。 |
+| WECOM_BOT_API_BASE_URL | worker | 内网 Next 根地址。Compose 默认为 http://web:3000；同机独立运行默认为 http://localhost:3000。跨网络请走 HTTPS。 |
+| WECOM_BOT_WS_URL | worker，可选 | 通常留空，由官方 SDK 连接 wss://openws.work.weixin.qq.com。私有部署使用企微管理员确认的 WSS 地址。 |
+| WECOM_BOT_MEDIA_HOSTS | web 和 worker，可选 | 经过管理员核验的精确企微媒体 HTTPS 主机名，逗号分隔。留空只登记消息类型，不下载原件。不要填通配符、任意网盘或发送者提供的网址。 |
+| APP_PUBLIC_URL | web，可选 | 成员手机可访问的 HTTPS SocialTask 根地址，用于详情/复杂表单。打开详情按原有网页认证规则登录。 |
+| WECOM_SLA_REMINDERS_ENABLED=true | web，可选 | 允许执行人 SLA 预警、违约通知进入出站队列；管理员多级升级维持工作台内提醒。 |
+
+管理台选择 API 长连接方式。配置工作台的「人员」：成员的企微 UserID 唯一绑定一名启用人员，人员再关联启用的本地登录用户及角色。先让测试管理员和执行人分别与机器人单聊一次；这既能检查绑定，也建立本应用允许主动推送的目标。群 ID 和成员 ID 分开存储；机器人轮换后不同机器人的会话不会合并。
+
+## 员工和管理员如何操作
+
+1. 员工私聊，或在机器人实际可接收消息的群里发 `报单 前台打印机无法联网`，拿到消息回执。群里看不到个人工单内容。
+2. 管理员或经理单聊发 `待派报单`，选择报单；例如发 `派单 #18 KF01 | 前台打印机维修 | 24小时 | 高`。这里 #18 是**报单消息编号**；KF01 是现有在用客服/助理的**人员编号**（可发 `可派人员` 查询）。原消息只能派成一个工单，创建同时写入来源、SLA、通知和审计。也可直接发 `建单 KF01 | 前台打印机维修 | 无法联网 | 24小时 | 高`。
+3. 已绑定的执行人收到通知卡片，或发 `我的工单` → 查看详情 → 提交结果。按提示发 `提交 #32@1 网线已更换，测试页打印正常`；#32 是**工单 ID**，@1 是卡片显示的**版本**。需要模板字段、素材或附件时，从 HTTPS 详情链接打开原移动表单；保留原有校验和权限。
+4. 原建单管理员已绑定且仍具审核资格时，会收到待审核通知；其他获授权管理员也可发 `待审核`。点卡片通过，或发 `退回 #32 请补充测试结果`。需要转派时发 `转派 #32 KF02 现场值班交接`；取消需要确认。报单人可发 `我的报单` 查询进度，不会因此获得执行人的工单详情权限。
+5. 工作台「消息」按会话显示通道；群聊逐条显示发送人。选择指定入站消息建单、标已读、回复文本和发送附件。在群里明确发送的工作台回复将面向整个群。人员分组和标签、群发受众预览与确认、SLA 配置和报表沿用现有管理页。
+
+主动通知仅投递给当前机器人已建立单聊、绑定仍匹配的接收人。启用机器人后，现有通知队列（包括内部群发的逐人消息）只由机器人领取，不因机器人离线自动改用自建应用再发一次。自建应用历史会话的直接回复、OAuth 和微信客服（KF）仍各走自己的原有通道。机器人不聚合企业全部聊天，不把内部工单详情发给外部客户。账号实际可触达范围、群内触发条件和平台配额须在目标企微租户验收。
+
+## 投递、原件和运维
+
+- 每个机器人只运行一个常驻实例。收到重复事件不会重复派单。卡片更新沿用本次回调的 req_id 和 task_id；临近 5 秒响应期限时改发一张新卡片。旧卡写操作重新检查操作者、归属和业务版本。
+- 工作台出站有请求幂等键；worker 领到一条唯一租约后才发送。SENT 表示平台 API 已接受，不能证明手机送达/已读；网络结果不明或租约过期进入 UNKNOWN，不能自动重发。管理员应对照企微记录人工核对。同一张通知不可由两个通道竞争发送。
+- 可选入站原件只处理已绑定成员、已接收入站事件，最多三件，每件最多 4 MiB。只从官方回调的媒体字段取来源，用每件独立密钥解密；不将短期 URL 或密钥写入 SocialTask。原件以受限的数据库字节存储，独立于业务素材库，只通过管理员下载接口以附件形式返回。过期不可下载，调度清理物理字节。原消息保留/脱敏受 WECOM_RETENTION_DAYS 控制。关闭调度后须另行运行清理任务；容量按原件数量和保留天数估算。
+- 出站附件复用工作台上传校验，机器人额外总上限 4 MiB。已确认完成/失败或结果未知后清理待发的原件；不持久化官方原始回调或认证帧。入站语音使用平台转写；并非所有文件格式都能作为工单模板附件。
+- /api/internal/wecom-bot/* 仅供私网调用。示例 Nginx 已拒绝公网访问；采用其他入口时设置相同规则。公网无需为机器人配置 HTTP 回调。关闭 worker 会停止主动投递；切换回原通道前先核对尚未送出的队列和 UNKNOWN，避免通道切换造成意外通知。
+
+## Windows PowerShell：隔离验收（不会向企微发消息）
+
+在仓库根目录、Node.js 22.13+（建议 24）、npm 和 Python 3 环境运行。首次安装依赖需能访问 npm registry。无需填写任何真实密钥。以下夹具在本机启动临时 Next、PostgreSQL 兼容引擎和模拟服务，不迁移实际 Supabase。
+
+```powershell
+npm.cmd --prefix apps/web ci
+npm.cmd --prefix workers/wecom-bot ci
+npm.cmd --prefix workers/wecom-bot test
+node scripts/test-bot-engine.cjs
+npm.cmd --prefix apps/web run typecheck
+npm.cmd --prefix apps/web run build
+$env:SOCIALTASK_BOT_QA = "1"
+$env:SOCIALTASK_BOT_WIRE_QA = "1"
+$env:SOCIALTASK_WECOM_QA = "1"
+$env:SOCIALTASK_WORKBENCH_QA = "1"
+$env:SOCIALTASK_REMINDERS_QA = "1"
+node scripts/test-next-runtime.mjs
+node --experimental-strip-types scripts/check-wecom-oauth.mjs
+npm.cmd --prefix plugins/dsh-socialtask test
+```
+
+每项命令检查退出码；PowerShell 不会自动在上一条原生程序失败时停止。期望看到机器人收件、事务建单、旧卡处理、附件权限、通知回执与原应用回归均 PASS。
+
+## 有授权后才进行的真实验收
+
+在隔离企业/测试群、备用成员及隔离数据库执行。先备份并按 [迁移顺序](migration.md) 应用新版 SQL；新索引要求应用与数据库配套升级。保留实际密钥于私有配置，不要将文件纳入 Git。启动示例（这些命令会真的建立企微连接）：
+
+```powershell
+docker compose --env-file infra/.env -f infra/compose.yaml --profile wecom-bot up -d --build web
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/ready
+docker compose --env-file infra/.env -f infra/compose.yaml --profile wecom-bot up -d --build scheduler wecom-bot
+docker compose --env-file infra/.env -f infra/compose.yaml logs --tail=30 wecom-bot
+```
+
+先检查日志出现 authenticated，再用两名测试成员验证单聊、群报单、派单、卡片按钮、转派撤权、个人报单进度、原件下载权限、超时提醒和断线恢复。记录对应工单 ID、操作者、通知状态与手机实收截图；不要将密钥、真实客户内容或私密文件放入验收记录。
+
+### 本次隔离环境证据
+
+- [工作台桌面端](verification/wecom-bot/inbox-desktop.png)、[390px 移动视口](verification/wecom-bot/inbox-mobile.png)、[回复已入队](verification/wecom-bot/reply-queued.png)、[通道设置](verification/wecom-bot/settings.png)：真实 Linux headless Chromium 操作本机生产构建，画面内的成员、群、消息与附件全部是测试夹具。不是企微客户端截图。
+- `SOCIALTASK_BOT_WIRE_QA=1` 连接实际 SDK、worker、Next 和 PGlite SQL，企微端为本机 WebSocket 服务器。外部限额、网络出口、企业权限、Windows 本机、Docker 实例、手机卡片显示和最终送达均不由该测试证明。
+- 可选网页验收：准备 Python Playwright 及其 Chromium，设置 `SOCIALTASK_WECOM_BOT_UI_QA=1`、`QA_WECOM_UI_DIR`（可写的截图目录），然后运行以上 runtime 测试。可用 `QA_CHROMIUM` 指定浏览器二进制、`QA_PYTHON` 指定 Python 解释器。

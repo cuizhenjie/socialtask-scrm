@@ -3,6 +3,7 @@ import { DbConflictError, ApiError } from "../errors";
 import { bool, execute, num, object, one, optional, required, str, type Row } from "../db";
 import type { RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
+import { botConfigured, botEnabled } from "./bot-delivery";
 
 /**
  * 全局配置与 LLM 模型配置（对应 Spring 的 SettingsController/LlmSettingsController/
@@ -178,6 +179,14 @@ export function settingsView(ctx: Ctx) {
       public_https: https,
       retention_days: retention,
       retention_valid: retention >= 1 && retention <= 3650,
+    },
+    wecom_bot: {
+      ...check("WECOM_BOT", "智能机器人长连接", botEnabled(), botConfigured(),
+        "在工作台处理机器人单聊和群聊，通知通过已绑定成员的机器人单聊发送。"),
+      media_retention_configured: present(process.env.WECOM_BOT_MEDIA_HOSTS),
+      sla_reminders_enabled: process.env.WECOM_SLA_REMINDERS_ENABLED === "true",
+      bot_id_configured: present(process.env.WECOM_BOT_ID),
+      bridge_secret_configured: (process.env.WECOM_BOT_BRIDGE_SECRET?.length || 0) >= 32,
     },
     wecom_setup: {
       public_url: https ? origin : "",

@@ -174,8 +174,9 @@ async function purgeMessageBodies() {
   const kfDays = Number(process.env.WECOM_KF_RETENTION_DAYS || 30);
   let redacted = 0, inbox = 0, kf = 0;
   if (Number.isInteger(wecomDays) && wecomDays >= 1 && wecomDays <= 3650) {
+    await execute("DELETE FROM socialtask_bot_media a USING wecom_messages m WHERE m.id=a.message_id AND (a.expires_at<=now() OR m.delivery_status='REDACTED' OR m.message_at < now()-?*interval '1 day')",wecomDays);
     redacted = await execute(
-      "UPDATE wecom_messages m SET content=NULL,provider_msgid=NULL,provider_media_id=NULL,media_filename=NULL,media_bytes=NULL,delivery_status='REDACTED' WHERE m.message_at < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day')) AND m.delivery_status<>'REDACTED' AND EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id)", wecomDays,
+      "UPDATE wecom_messages m SET content=NULL,sender_userid=NULL,bot_actor_user_id=NULL,bot_media_allowed=FALSE,provider_msgid=NULL,provider_media_id=NULL,media_filename=NULL,media_bytes=NULL,delivery_status='REDACTED' WHERE m.message_at < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day')) AND m.delivery_status<>'REDACTED' AND EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id)", wecomDays,
     );
     inbox = await execute(
       "DELETE FROM wecom_messages m WHERE NOT EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id) AND m.message_at < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day'))", wecomDays,

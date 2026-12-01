@@ -1,0 +1,8 @@
+*
+!package.json
+!package-lock.json
+!index.mjs
+!bridge.mjs
+!transport.mjs
+!worker.mjs
+!inbound-media.mjs

@@ -1,7 +1,7 @@
 "use client";
 import {PageFrame} from "@/components/DesignSystem";
 import {useEffect,useRef,useState,type ReactNode} from "react";
-import {RefreshCcw,ShieldCheck,KeyRound,MessageCircle,Settings2,BrainCircuit,ExternalLink} from "lucide-react";
+import {Bot,RefreshCcw,ShieldCheck,KeyRound,MessageCircle,Settings2,BrainCircuit,ExternalLink} from "lucide-react";
 import Link from "next/link";
 import {api} from "@/lib/api";
 import {PageHeading,Feedback} from "@/components/Ui";
@@ -9,7 +9,7 @@ import LlmProfileEditor from "./LlmProfileEditor";
 import WecomGuide from "@/components/WecomGuide";
 type Check={id:string;label:string;enabled:boolean;configured:boolean;state:string;hint:string};
 type Setup={public_url:string;callback_url:string;oauth_callback_url:string;trust_domain:string;env:{send:string[];callback:string[];oauth:string[];media:string[]}};
-type Config={configuration_source:string;connection_tested:boolean;checks:Check[];wecom:{corp_id_configured:boolean;agent_id:number;secret_configured:boolean;callback_token_configured:boolean;encoding_aes_key_configured:boolean;public_https:boolean;retention_days:number;retention_valid:boolean};wecom_setup?:Setup;attachments?:{pm_retention_days:number;content_retention_days:number;retention_valid:boolean};scheduler_enabled:boolean;followup_max_active_tasks:number;external_channels:{id:string;label:string;state:string;hint:string}[];model:{source:string;protocol:string;state:string;variables:string[]}};
+type Config={configuration_source:string;connection_tested:boolean;checks:Check[];wecom:{corp_id_configured:boolean;agent_id:number;secret_configured:boolean;callback_token_configured:boolean;encoding_aes_key_configured:boolean;public_https:boolean;retention_days:number;retention_valid:boolean};wecom_setup?:Setup;wecom_bot?:Check&{bot_id_configured:boolean;bridge_secret_configured:boolean;media_retention_configured:boolean;sla_reminders_enabled:boolean};attachments?:{pm_retention_days:number;content_retention_days:number;retention_valid:boolean};scheduler_enabled:boolean;followup_max_active_tasks:number;external_channels:{id:string;label:string;state:string;hint:string}[];model:{source:string;protocol:string;state:string;variables:string[]}};
 const stateLabel:Record<string,string>={DISABLED:"未启用",CONFIGURED:"配置齐备（未联调）",INCOMPLETE:"配置不完整",NOT_CONNECTED:"未接入",EXTERNAL_CONFIGURATION:"宿主独立配置"};
 const yn=(v:boolean)=>v?"已设置":"未设置";
 function ConfigurationPanel({id,title,subtitle,icon,children}:{id:string;title:string;subtitle:string;icon:ReactNode;children:ReactNode}){
@@ -30,6 +30,18 @@ export default function Settings(){
  return <PageFrame kind="settings" label="全局系统设置"><PageHeading eyebrow="SYSTEM / CONFIGURATION" title="全局系统设置" description="查看服务端实际配置、消息渠道授权边界及模型配置入口。" actions={<button type="button" className="btn" onClick={load} disabled={busy}><RefreshCcw size={15} className={busy?"spin":""}/> 重新检查</button>}/>
  <div className="info-note"><ShieldCheck size={16}/> 企微配置状态只执行本地检查，不请求企业微信；其密钥由部署环境注入。服务端模型可独立加密保存，只有明确确认的脱敏评审才调用模型。所有已保存密钥均不回显。</div>
  <Feedback error={error}/>{busy&&!data&&<p className="muted" role="status">正在读取配置…</p>}
+ {data?.wecom_bot&&<ConfigurationPanel id="settings-bot" title="企业微信智能机器人" subtitle="长连接与工作台通知" icon={<Bot size={18}/>}>
+   <ConfigCheck label={data.wecom_bot.label} hint={data.wecom_bot.hint} state={data.wecom_bot.state}/>
+   <dl className="settings-facts">
+     <div><dt>机器人开关 · WECOM_BOT_ENABLED</dt><dd>{data.wecom_bot.enabled?"开启":"关闭"}</dd></div>
+     <div><dt>机器人 ID · WECOM_BOT_ID</dt><dd>{yn(data.wecom_bot.bot_id_configured)}</dd></div>
+     <div><dt>桥接密钥 · WECOM_BOT_BRIDGE_SECRET</dt><dd>{data.wecom_bot.bridge_secret_configured?"已设置":"需设置至少 32 字符"}</dd></div>
+     <div><dt>入站媒体原件留存</dt><dd>{data.wecom_bot.media_retention_configured?"已配置":"未配置"}</dd></div>
+     <div><dt>向执行人发送 SLA 提醒</dt><dd>{data.wecom_bot.sla_reminders_enabled?"开启":"关闭"}</dd></div>
+   </dl>
+   <p className="muted small">在长连接进程配置机器人 Secret，并与工作台使用相同的机器人 ID 和桥接密钥。配置齐备后，从企微私聊机器人，再到会话收件箱核对收发。启用机器人时，内部群发和任务提醒通过已建立的成员单聊投递。</p>
+   <Link className="btn" href="/admin/messages">会话收件箱 <ExternalLink size={14}/></Link>
+ </ConfigurationPanel>}
  {data?.wecom_setup&&<WecomGuide setup={data.wecom_setup} checks={data.checks} flags={{corpId:data.wecom.corp_id_configured,agentId:data.wecom.agent_id,secret:data.wecom.secret_configured,callbackToken:data.wecom.callback_token_configured,aes:data.wecom.encoding_aes_key_configured,https:data.wecom.public_https}}/>}
  {data&&<div className="settings-grid" aria-busy={busy}>
  <ConfigurationPanel id="settings-wecom" icon={<MessageCircle size={18}/>} title="企业微信自建应用" subtitle="出站、回调及 OAuth 独立启停">{data.checks.map(c=><ConfigCheck key={c.id} label={c.label} hint={c.hint} state={c.state}/>)}</ConfigurationPanel>

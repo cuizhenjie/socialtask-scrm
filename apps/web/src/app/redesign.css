@@ -265,7 +265,10 @@ button:disabled { opacity:.62; }
 
 @media(max-width:620px) {
   .message-workbench.mobile-thread-active>.page-heading,.message-workbench.mobile-thread-active>.channel-strip,.message-workbench.mobile-thread-active>.workbench-tabs { display:none; }
-  .inbox-redesign.is-thread-open .inbox-conversation { height:max(440px,calc(100dvh - 86px)); }
+  .message-workbench.mobile-thread-active { display:flex; flex-direction:column; height:max(440px,calc(100dvh - 86px)); }
+  .message-workbench.mobile-thread-active>.ds-page-frame { flex:1; min-height:0; }
+  .message-workbench.mobile-thread-active .inbox-grid.is-thread-open { height:100%; grid-template-rows:100% auto; }
+  .message-workbench.mobile-thread-active .inbox-conversation { height:100%; min-height:0; }
 }
 
 /* Related tickets in the WeCom context rail. */

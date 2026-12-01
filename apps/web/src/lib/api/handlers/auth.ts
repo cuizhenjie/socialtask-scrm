@@ -12,7 +12,7 @@ export function health() {
 export async function readiness() {
   try {
     const row = await one(
-      "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.socialtask_job_leases') IS NOT NULL AND to_regclass('public.socialtask_attachment_uploads') IS NOT NULL AND to_regprocedure('public.socialtask_finish_upload(bigint,uuid,text,text,text,text,bigint)') IS NOT NULL AND to_regprocedure('public.socialtask_bootstrap_admin(text,text)') IS NOT NULL AND to_regprocedure('public.socialtask_publish_batch(bigint,bigint,text,timestamptz,timestamptz,timestamptz,integer,integer,text,jsonb,jsonb)') IS NOT NULL AND to_regprocedure('public.socialtask_queue_wecom_broadcast(bigint,uuid,text,bigint,bigint,text,jsonb)') IS NOT NULL AS ready",
+      "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.socialtask_job_leases') IS NOT NULL AND to_regclass('public.socialtask_attachment_uploads') IS NOT NULL AND to_regprocedure('public.socialtask_finish_upload(bigint,uuid,text,text,text,text,bigint)') IS NOT NULL AND to_regprocedure('public.socialtask_bootstrap_admin(text,text)') IS NOT NULL AND to_regprocedure('public.socialtask_publish_batch(bigint,bigint,text,timestamptz,timestamptz,timestamptz,integer,integer,text,jsonb,jsonb)') IS NOT NULL AND to_regprocedure('public.socialtask_queue_wecom_broadcast(bigint,uuid,text,bigint,bigint,text,jsonb)') IS NOT NULL AND to_regprocedure('public.socialtask_ticket_change(bigint,integer,bigint,text,jsonb,boolean)') IS NOT NULL AND to_regprocedure('public.socialtask_bot_claim_message(text,uuid)') IS NOT NULL AND to_regprocedure('public.socialtask_create_service_ticket(bigint,bigint,bigint,jsonb,jsonb,jsonb)') IS NOT NULL AS ready",
     );
     if (!bool(row.ready)) throw new Error("schema");
     await verifyAttachmentBucket();
@@ -60,8 +60,8 @@ export function me(ctx: DispatchCtx) {
   return userView(ctx.user);
 }
 
-/** 企业微信登录：仅接受由企业 OAuth 回调确认过的 userid。 */
-export async function loginWecom(userid: string) {
+/** Resolve a verified provider userid without granting a web session (OAuth and bot ingress share this rule). */
+export async function resolveWecomUser(userid: string) {
   if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(userid)) throw new ApiError(403, "企业微信身份未获授权");
   const rows = await list(
     "SELECT u.*,p.status AS person_status,p.wecom_userid AS bound_userid FROM people p LEFT JOIN users u ON u.person_id=p.id WHERE p.wecom_userid=?",
@@ -79,5 +79,10 @@ export async function loginWecom(userid: string) {
   ) {
     throw new ApiError(403, "企业微信身份未获授权");
   }
-  return issueSession(user, "WECOM");
+  return user;
+}
+
+/** Only the verified OAuth exchange issues a browser login. */
+export async function loginWecom(userid: string) {
+  return issueSession(await resolveWecomUser(userid), "WECOM");
 }

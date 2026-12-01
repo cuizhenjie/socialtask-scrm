@@ -4,7 +4,7 @@
 
 ## 技术栈与启动
 
-**Next.js 15 / React 19 / TypeScript + 火山方舟 Agent Plan Supabase**。工作台和机器接口均由 Next.js Route Handlers 处理。业务查询经服务器端 HTTPS PostgREST RPC，附件经 Supabase 私有 Storage；不需要单独后端进程、数据库连接串或应用本地上传目录。
+**Next.js 15 / React 19 / TypeScript + 火山方舟 Agent Plan Supabase**。工作台和机器接口均由 Next.js Route Handlers 处理。业务查询经服务器端 HTTPS PostgREST RPC，附件经 Supabase 私有 Storage；核心业务不需要单独的 API 服务、数据库连接串或本地上传目录。如启用企微智能机器人，另运行一个常驻的 WebSocket worker。
 
 1. 按 [数据和附件迁移](docs/migration.md) 准备托管工作区。
 2. 复制 `.env.example` 到 `infra/.env`，配置 Supabase 和首次管理员账号；常规部署默认启动调度，需配置 `CRON_SECRET`。
@@ -44,6 +44,7 @@ plugins/       3COOL SocialTask DSH 插件
 - **服务工单**：`SERVICE_TICKET` 支持直接创建、下发、执行人填写结果、管理员审核，并可与已接收的企微内部应用消息关联。
 - **双侧分组/标签**：人员业务分组和执行标签管理，以及独立的客户分组和客户业务标签；人员/任务/客户列表按各自属性筛选，不混用员工与客户标签。
 - **工单统计**：`/admin/reports` 汇总完成量、待审量、响应 SLA 违约、解决 SLA 违约、人员/分组/类型分布与日期趋势。
+- **企微智能机器人工单**：独立长连接、单聊/群内报单、卡片处理与审核、双向消息工作台。群内不展示个人工单详情。默认关闭；配置、消息指令、Windows 验收与能力边界见 [智能机器人运行手册](docs/wecom-intelligent-bot.md)。
 - **企微应用消息工作台**：`/admin/messages` 支持自建应用回调验签解密、内部成员消息入库、会话列表、已读、管理员通过官方应用接口回复、创建关联服务工单，并保留原通知 Outbox 状态。
 - **出站通知可靠性**：短事务领取+重试+平台消息号；`SENT` 只意味着平台 API 接受，不等于终端送达。
 

@@ -2,11 +2,12 @@ import {sha256} from "../context";
 import {bool,json,list,num,optional,required} from "../db";
 import type {Ctx} from "../dispatch";
 import {ApiError} from "../errors";
+import {botEnabled,botConfigured} from "./bot-delivery";
 import {outboundConfigured} from "./wecom";
 
 function operator(ctx:Ctx) {
   if (ctx.user?.role!=="admin") throw new ApiError(403,"仅系统管理员可发送内部群发");
-  if (!outboundConfigured()) throw new ApiError(409,"企业微信应用出站未启用");
+  if (!(botEnabled()?botConfigured():outboundConfigured())) throw new ApiError(409,"企业微信应用出站未启用");
   return ctx.user;
 }
 

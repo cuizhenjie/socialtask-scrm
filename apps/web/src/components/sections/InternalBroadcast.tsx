@@ -4,7 +4,7 @@ import {api,jsonPost,type RecordRow} from "@/lib/api";
 import {Feedback,Field,Modal} from "@/components/Ui";
 
 type Preview={selection:string;recipients:Array<{id:number;name:string}>};
-export function InternalBroadcast({onClose,onQueued}:{onClose:()=>void;onQueued:(count:number)=>void}){
+export function InternalBroadcast({bot,onClose,onQueued}:{bot:boolean;onClose:()=>void;onQueued:(count:number)=>void}){
   const [groups,setGroups]=useState<RecordRow[]>([]),[tags,setTags]=useState<RecordRow[]>([]);
   const [group,setGroup]=useState(""),[tag,setTag]=useState(""),[body,setBody]=useState("");
   const [preview,setPreview]=useState<Preview|null>(null),[confirmed,setConfirmed]=useState(false);
@@ -38,7 +38,7 @@ export function InternalBroadcast({onClose,onQueued}:{onClose:()=>void;onQueued:
   }
   return <Modal title="企业微信内部群发" onClose={()=>{if(!inFlight.current)onClose();}}>
     <form onSubmit={submit}>
-      <div className="info-note">只向分组或标签内已绑定企微的在用成员发送应用文本。两项同时选择时取交集，不向部门、群聊或外部客户发送。单次最多 100 人。</div>
+      <div className="info-note">按人员分组或标签给在用成员逐人发送私信，两项同时选择时取交集。每次最多 100 人。{bot?"发送渠道为智能机器人，成员须已绑定企微并与当前机器人建立单聊。":"发送渠道为企业微信自建应用，成员须已绑定企微。"}</div>
       <div className="form-grid">
         <Field label="人员分组"><select value={group} disabled={!loaded||busy||!!preview} onChange={e=>setGroup(e.target.value)}><option value="">不按分组限制</option>{groups.map(g=><option key={String(g.id)} value={String(g.id)}>{String(g.name)}</option>)}</select></Field>
         <Field label="人员标签"><select value={tag} disabled={!loaded||busy||!!preview} onChange={e=>setTag(e.target.value)}><option value="">不按标签限制</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select></Field>

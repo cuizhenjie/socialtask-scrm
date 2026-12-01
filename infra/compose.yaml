@@ -9,6 +9,7 @@ services:
     init: true
     env_file: ${SOCIALTASK_ENV_FILE:-.env}
     environment:
+      WECOM_BOT_SECRET: ""  # Only the connection worker needs the provider credential.
       SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
     ports:
       - "127.0.0.1:${SOCIALTASK_WEB_PORT:-3000}:3000"
@@ -28,3 +29,21 @@ services:
       CRON_SECRET: ${CRON_SECRET:-}
       SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
       SOCIALTASK_SCHEDULER_URL: http://web:3000/api/internal/scheduler
+  wecom-bot:
+    profiles: ["wecom-bot"]
+    image: ${SOCIALTASK_BOT_IMAGE:-socialtask-wecom-bot:local}
+    build:
+      context: ../workers/wecom-bot
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 40s
+    depends_on:
+      web: {condition: service_healthy}
+    environment:
+      WECOM_BOT_ENABLED: ${WECOM_BOT_ENABLED:-false}
+      WECOM_BOT_ID: ${WECOM_BOT_ID:-}
+      WECOM_BOT_SECRET: ${WECOM_BOT_SECRET:-}
+      WECOM_BOT_BRIDGE_SECRET: ${WECOM_BOT_BRIDGE_SECRET:-}
+      WECOM_BOT_API_BASE_URL: ${WECOM_BOT_API_BASE_URL:-http://web:3000}
+      WECOM_BOT_WS_URL: ${WECOM_BOT_WS_URL:-}
+      WECOM_BOT_MEDIA_HOSTS: ${WECOM_BOT_MEDIA_HOSTS:-}

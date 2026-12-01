@@ -19,6 +19,8 @@ import { afterLoginPath, cardReturnPath } from "../../login-return";
 import { parseAttempt } from "../../wecom-oauth";
 import { loginWecom } from "./auth";
 import { createTicket } from "./task";
+import { botConfigured, botEnabled, botId, enqueueBotMessage } from "./bot-delivery";
+import { listBotMedia, readBotMedia } from "./bot-media";
 
 /**
  * 企业微信自建应用：加密回调、消息收件箱、出站回复、临时媒体与 OAuth 免登。
@@ -39,7 +41,7 @@ const CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 
 const MESSAGE_VIEW =
-  "SELECT id,conversation_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes FROM wecom_messages WHERE id=?";
+  "SELECT id,conversation_id,sender_userid,bot_task_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes FROM wecom_messages WHERE id=?";
 
 /* ------------------------------------------------------------------ 配置 */
 
@@ -724,7 +726,7 @@ async function receive(xml: Record<string, string>): Promise<void> {
   const matches = await list("SELECT id FROM people WHERE wecom_userid=? AND status='ACTIVE' LIMIT 2", user);
   const personId = matches.length === 1 ? Number(matches[0].id) : 0;
   await execute(
-    "INSERT INTO wecom_conversations(channel,peer_userid,person_id,last_message_at) VALUES('WECOM_APP',?,?,CURRENT_TIMESTAMP) ON CONFLICT (channel,peer_userid) DO UPDATE SET person_id=EXCLUDED.person_id",
+    "INSERT INTO wecom_conversations(channel,peer_userid,person_id,last_message_at) VALUES('WECOM_APP',?,?,CURRENT_TIMESTAMP) ON CONFLICT (channel,peer_userid) WHERE channel <> 'WECOM_BOT' DO UPDATE SET person_id=EXCLUDED.person_id",
     user,
     personId === 0 ? null : personId,
   );
@@ -776,6 +778,8 @@ export async function wecomConfig(ctx: Ctx): Promise<Record<string, unknown>> {
     cfg.callbackEnabled && cfg.callbackToken.trim() !== "" && cfg.aesKey.trim() !== "" && cfg.corpId.trim() !== "";
   return {
     outbound_enabled: outboundConfigured(),
+    bot_enabled: botEnabled(),
+    bot_configured: botConfigured(),
     media_enabled: mediaConfigured(),
     callback_configured: callbackConfigured,
     channel: "WECOM_APP",
@@ -844,26 +848,45 @@ function errorHint(code: number, raw: unknown): string {
 
 export async function wecomThreads(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
-  const q = ctx.query.get("q");
-  const base =
-    "SELECT c.*,p.name AS person_name,p.group_name,(SELECT m.content FROM wecom_messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_message FROM wecom_conversations c LEFT JOIN people p ON p.id=c.person_id ";
-  if (q === null || q.trim() === "") return list(base + "ORDER BY c.last_message_at DESC LIMIT 300");
-  const pattern = `%${q.trim()}%`;
+  const q = ctx.query.get("q")?.trim();
+  const channel = ctx.query.get("channel");
+  badIf(channel !== null && !["WECOM_APP", "WECOM_BOT"].includes(channel), "无效消息渠道");
+  const filters: string[] = [];
+  const args: unknown[] = [botId()];
+  if (channel) {
+    filters.push("c.channel=?");
+    args.push(channel);
+  }
+  if (q) {
+    filters.push("(c.peer_userid ILIKE ? OR p.name ILIKE ?)");
+    args.push(`%${q}%`, `%${q}%`);
+  }
   return list(
-    base + "WHERE c.peer_userid LIKE ? OR p.name LIKE ? ORDER BY c.last_message_at DESC LIMIT 300",
-    pattern,
-    pattern,
+    "SELECT c.*,p.name AS person_name,p.group_name,(c.channel='WECOM_BOT' AND c.bot_id=?) AS current_bot," +
+    "(SELECT m.content FROM wecom_messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_message " +
+    "FROM wecom_conversations c LEFT JOIN people p ON p.id=c.person_id " +
+    (filters.length ? "WHERE " + filters.join(" AND ") : "") + " ORDER BY c.last_message_at DESC,c.id DESC LIMIT 300",
+    ...args,
   );
 }
 
 export async function wecomMessages(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   const threadId = longParam(ctx.params.id);
-  await one("SELECT id FROM wecom_conversations WHERE id=?", threadId);
-  return list(
-    "SELECT id,conversation_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes,(provider_media_id IS NOT NULL AND message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days')) AS media_available FROM wecom_messages WHERE conversation_id=? ORDER BY id DESC LIMIT 200",
-    threadId,
+  const thread = await one("SELECT channel FROM wecom_conversations WHERE id=?", threadId);
+  const messages = await list(
+    "SELECT id,conversation_id,sender_userid,bot_task_id,(SELECT t.id FROM tasks t WHERE t.bot_report_id=m.id AND t.bot_report_id IS NOT NULL) AS source_ticket_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN ? AND delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes,(provider_media_id IS NOT NULL AND message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days')) AS media_available FROM wecom_messages m WHERE conversation_id=? ORDER BY id DESC LIMIT 200",
+    thread.channel === "WECOM_APP", threadId,
   );
+  if (thread.channel !== "WECOM_BOT") return messages;
+  const attachments = new Map<number, Row[]>();
+  for (const {message_id, slot, filename, media_bytes} of await listBotMedia(threadId)) {
+    const id = Number(message_id);
+    const files = attachments.get(id) || [];
+    files.push({slot, filename, media_bytes});
+    attachments.set(id, files);
+  }
+  return messages.map(message => ({...message, bot_media: attachments.get(Number(message.id)) || []}));
 }
 
 export async function wecomMarkRead(ctx: Ctx): Promise<Row> {
@@ -887,7 +910,11 @@ async function send(
   const fingerprint = sha256(`${type}:${digest}:${content}`);
 
   const thread = await one("SELECT * FROM wecom_conversations WHERE id=? FOR UPDATE", threadId);
-  ensure(str(thread.channel) === "WECOM_APP", "仅自建应用会话支持此发送接口");
+  if (thread.channel === "WECOM_BOT") {
+    if (upload && upload.bytes.length > 4 * 1024 * 1024) throw new ApiError(400, "机器人附件上限为 4 MiB");
+    return enqueueBotMessage(actor, threadId, request, content, upload);
+  }
+  ensure(str(thread.channel) === "WECOM_APP", "未知消息渠道");
   const previous = await optional("SELECT id,request_fingerprint FROM wecom_messages WHERE msg_key=?", key);
   let claimId: number;
   let claimUser: string | null;
@@ -984,6 +1011,19 @@ export async function wecomReplyMedia(ctx: Ctx): Promise<Row> {
 export async function wecomDownloadMedia(ctx: Ctx): Promise<Response> {
   const actor = requireAdmin(caller(ctx));
   const messageId = longParam(ctx.params.id);
+  const thread = await optional(
+    "SELECT c.channel FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=?",
+    messageId,
+  );
+  if (thread?.channel === "WECOM_BOT") {
+    const rawSlot = ctx.query.get("slot");
+    if (rawSlot === null || !/^[0-2]$/.test(rawSlot)) {
+      throw new ApiError(400, "请选择机器人消息的附件序号");
+    }
+    const response = await readBotMedia(messageId, Number(rawSlot));
+    if (response.ok) await record(actor.id, "wecom_message", messageId, "MEDIA_DOWNLOAD", {slot: Number(rawSlot)});
+    return response;
+  }
   if (!mediaConfigured()) throw new ApiError(409, "媒体下载未启用");
   const row = await optional(
     "SELECT m.provider_media_id FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=? AND c.channel='WECOM_APP' AND m.direction='INBOUND' AND m.delivery_status='RECEIVED' AND m.message_type IN ('IMAGE','VOICE','VIDEO') AND m.message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days')",
@@ -1012,7 +1052,7 @@ export async function wecomDownloadMedia(ctx: Ctx): Promise<Response> {
 export async function wecomConversationTickets(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   const conversationId = longParam(ctx.params.conversationId);
-  await one("SELECT id FROM wecom_conversations WHERE id=? AND channel='WECOM_APP'", conversationId);
+  await one("SELECT id FROM wecom_conversations WHERE id=? AND channel IN ('WECOM_APP','WECOM_BOT')", conversationId);
   return list(
     "SELECT t.id,t.task_no,t.title,t.status,t.priority,t.due_at,t.source_message_id,p.name AS assignee_name FROM wecom_messages m JOIN tasks t ON t.source_message_id=m.id JOIN people p ON p.id=t.assignee_id WHERE m.conversation_id=? AND m.direction='INBOUND' ORDER BY t.id DESC LIMIT 50",
     conversationId,
@@ -1022,7 +1062,7 @@ export async function wecomConversationTickets(ctx: Ctx): Promise<Row[]> {
 export async function wecomCreateTicket(ctx: Ctx): Promise<Record<string, unknown>> {
   requireAdmin(caller(ctx));
   const conversationId = longParam(ctx.params.conversationId);
-  await one("SELECT id FROM wecom_conversations WHERE id=? AND channel='WECOM_APP'", conversationId);
+  await one("SELECT id FROM wecom_conversations WHERE id=? AND channel IN ('WECOM_APP','WECOM_BOT')", conversationId);
   const rawSource = ctx.body.sourceMessageId;
   const sourceId = rawSource === null || rawSource === undefined || rawSource === "" ? Number.NaN : Number(rawSource);
   badIf(!Number.isInteger(sourceId) || sourceId <= 0, "必须选择当前会话的入站来源消息");
