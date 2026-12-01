@@ -2,7 +2,7 @@
 
 > 命令面向 Windows PowerShell；本次未在 Windows 原生桌面执行，下面的预期结果均需在实际安装版本上记录。
 
-核对基线：3cool-desktop `840708cfc6c527ff349dc2d1f9a571ac6148016d`；SocialTask `46b620d44c0698b094ba69105475565771b643b8` 加本次待审补丁。桌面宿主源码版本不等于用户机器上的安装版本，先记录“关于”页面的实际版本、平台与架构。
+核对基线：3cool-desktop `840708cfc6c527ff349dc2d1f9a571ac6148016d`；SocialTask `72d6f94212e5404d67f4c5737a993f4cebd79713` 加本次待审文档校正。桌面宿主源码版本不等于用户机器上的安装版本，先记录“关于”页面的实际版本、平台与架构。
 
 ## 1. 先区分包、环境和配置
 
@@ -171,9 +171,9 @@ curl.exe --silent --show-error --include "$crm/api/v1/me"
 | 桌面注册 | 展开左侧栏，点击左上角当前工作台名称/切换区域，选择 SocialTask | 显示SocialTask工作台，宿主日志没有注册/依赖缺失；截取工作台和版本。未出现时到“工作台市场→已安装”核对状态；不寻找已移除的“插件市场”菜单 |
 | 未配置状态 | 在隔离profile中移除入口变量后完整重启 | 明确显示未配置；不生成错误默认地址 |
 | 合法地址 | 设置同一已知origin并重启 | 工作台仅显示该入口链接；点击前不会自动访问CRM |
-| 外部打开 | 点击“打开 SocialTask 工作台” | 系统浏览器顶层页面打开；没有iframe，不由插件接收密码 |
+| 外部打开 | 点击“打开 SocialTask 工作台” | 独立顶层页面打开；HTTPS 外链预期走系统浏览器，HTTP localhost/127.0.0.1 可能走 Electron 新窗口。记录实际窗口；没有iframe，不由插件接收密码 |
 | 账号密码 | 用验收管理员/经理/执行人分别登录 | 管理员、经理进入`/admin`；执行人进入`/m`；页面业务数据仅来自隔离实例 |
-| 会话复用 | 不退出浏览器，再从插件点击同一入口 | 同站Cookie有效时直接进入对应页面 |
+| 会话复用 | 不退出当前窗口/浏览器，再从插件点击同一入口 | 同一浏览器会话环境的有效Cookie可复用；Electron 与外部浏览器之间不假定共享Cookie |
 | 注销 | 在SocialTask页面退出后重新打开 | 返回登录页；受保护API未登录为401 |
 | API边界 | 在浏览器Network观察请求 | 页面用`/api/proxy/*`与HttpOnly Cookie；机器`/api/v1/*`要求Bearer；插件无业务Token |
 | 地址与Cookie | 检查实际URL和Cookie属性 | origin一致；HTTP本地测试不强制Secure，HTTPS应Secure；不混用localhost与127.0.0.1 |
@@ -184,7 +184,7 @@ curl.exe --silent --show-error --include "$crm/api/v1/me"
 
 ## 6. OAuth、真实系统及证据边界
 
-普通 Windows 系统浏览器按当前产品流程使用账号密码。登录页检测到企业微信容器的 `wxwork` 用户代理才提供企微免密入口；DSH账号、SocialTask账号、模型API Key彼此独立。本次不新增桌面扫码、DSH单点登录或插件Bearer代理。
+普通 Windows 顶层页面按当前产品流程使用账号密码。固定宿主 `src/main/security-policy.ts` 将 HTTP localhost/127.0.0.1 视为可信，`src/main/security.ts` 对这些地址允许新窗口，对其他 HTTP(S) 地址调用系统浏览器；因此本机 HTTP 可能在 Electron 内打开，IPv6 `[::1]` 不在该可信主机列表。具体窗口、登录和Cookie复用需真机记录，不能从 `_blank` 推断系统浏览器已验证。登录页检测到企业微信容器的 `wxwork` 用户代理才提供企微免密入口；DSH账号、SocialTask账号、模型API Key彼此独立。本次不新增桌面扫码、DSH单点登录或插件Bearer代理。
 
 企微真实OAuth需要HTTPS公开origin、应用可用配置、合规回调与已绑定且启用的人员账号。企微授权Cookie始终Secure；本机HTTP密码登录通过不证明OAuth可用。真实企微OAuth、消息收发、客户服务同步及真实模型均单独列待联调，不能用离线helper断言代替。
 

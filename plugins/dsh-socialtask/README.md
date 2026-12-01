@@ -41,7 +41,7 @@ dsh --profile web
 - 3cool 在工作台切换区域打开「SocialTask 工作台」；通用 DSH 使用原侧栏项。插件显示同一个入口面板，不自动创建会话或改动默认聊天页。点击「打开 SocialTask 工作台」访问 SocialTask 顶层页面：未登录先到账号密码页，管理人员进入 /admin，执行人员进入 /m。已有同站会话会直接进入角色对应入口。原 /socialtask-account 命令仍可使用。
 - DSH 启动环境需提供 SOCIALTASK_APP_URL，填经过核验的 SocialTask 部署根 origin（如 https://crm.example.test；仅本机可用 HTTP）。不支持 /crm 等子路径；旧 /login 和 /admin 输入归一化为根地址。不能带用户信息、查询、片段或令牌。修改启动环境后需完整退出再从同一环境启动 Desktop，确认变量实际传入；仅重启 Harness 不保证重新读取外部环境。
 - SOCIALTASK_APP_URL 不等于服务端的 APP_PUBLIC_URL；只改 infra/.env 不会自动配置桌面进程。当前 Web API 是 Next + Supabase，不使用旧 Java API 地址。SocialTask 密码登录使用自己的 HttpOnly Cookie，/api/proxy 使用 Cookie，机器 /api/v1 使用 Bearer；DSH 登录不会签发 SocialTask 会话。普通系统浏览器不提供桌面扫码免登，真实企微 OAuth 仍需单独联调。
-- 插件不会代理、嵌入或收集密码、令牌、Cookie，也不会自动打开外部地址。SocialTask 登录、DSH 登录和模型 API Key 各自独立。DSH Web 使用浏览器新标签；Desktop 的系统浏览器跳转以真机为准。
+- 插件不会代理、嵌入或收集密码、令牌、Cookie，也不会自动打开外部地址。SocialTask 登录、DSH 登录和模型 API Key 各自独立。DSH Web 使用浏览器新标签；指定 3cool 版本的 HTTPS 外链预期走系统浏览器，HTTP localhost/127.0.0.1 可能走 Electron 新窗口，具体窗口与 Cookie 复用以真机为准。
 
 ### 工作流
 
