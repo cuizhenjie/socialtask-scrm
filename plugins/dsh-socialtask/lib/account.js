@@ -13,9 +13,12 @@ export function accountEntry(configuredUrl) {
       !(base.protocol==="https:"||base.protocol==="http:"&&LOOPBACK.has(base.hostname))) {
     return {...common,status:"invalid-address"};
   }
-  const path=base.pathname.replace(/\/+$/,"").replace(/\/(login|admin)$/,"");
-  base.pathname=path+"/";
+  // SocialTask uses root-relative API and auth routes and has no Next.js basePath.
+  // Retain the historical login/admin aliases, but do not promise subpath hosting.
+  const path=base.pathname.replace(/\/+$/,"");
+  if (!["","/login","/admin"].includes(path)) return {...common,status:"invalid-address"};
+  base.pathname="/";
   const workbenchUrl=base.toString();
-  base.pathname=path+"/login";
+  base.pathname="/login";
   return {...common,status:"ready",loginUrl:base.toString(),workbenchUrl};
 }

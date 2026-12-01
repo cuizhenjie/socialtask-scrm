@@ -1,6 +1,6 @@
 {
   "name": "dsh-socialtask",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "3COOL · SocialTask SCRM 工作台入口与工单工作流",
   "type": "module",
   "main": "./lib/index.js",
@@ -30,7 +30,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "pack:desktop": "node scripts/pack-desktop.mjs"
+    "pack:desktop": "node scripts/pack-desktop.mjs",
+    "pack:3cool": "node scripts/pack-desktop.mjs --3cool"
   },
   "dsh": {
     "bundle": {

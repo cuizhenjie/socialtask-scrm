@@ -4,37 +4,43 @@
 
 ## 安装与试用
 
-本包是装入 **DSH Desktop 或 Web** 的独立插件，不是 DSH 本体、独立 CRM 桌面客户端、Windows `.exe` 或 macOS `.dmg`。需要 DSH `0.2.2-rc.5` 或更高的 0.2.x 版本；低于要求时更新宿主，不关闭兼容校验。Web CLI / 自行打包需要 Node.js 24.9+，使用新版 DSH 时还需满足该宿主的 Node 版本要求。插件没有构建依赖、安装脚本或原生模块。
+本包是装入 **3cool Desktop、通用 DSH Desktop 或 Web** 的独立插件，不是独立 CRM 服务、Windows `.exe` 或 macOS `.dmg`。SocialTask Web 与 Supabase 仍需独立运行。插件没有构建依赖、安装脚本或原生模块；客户端使用宿主提供的 React，不随包复制 React。
 
-### Desktop：不发布 npm，也能从本地文件安装
+| 打包命令 | 目标宿主 | 客户端入口 |
+|---|---|---|
+| `npm run pack:3cool -- ./dist/3cool` | 3cool-desktop `840708c` 的 Harness `0.2.2-alpha.2` | 本地工作台注册，复用同一入口面板 |
+| `npm run pack:desktop -- ./dist/web` | 通用 DSH `>=0.2.2-rc.5 <0.3.0` | 原有侧栏面板 |
 
-1. 启动官方桌面宿主，让它初始化默认工作区。若没有安装宿主，先从 [官方发布页](https://github.com/deepseek-ai/deepseek-harness/releases) 获取你的系统版本。
-2. 在 Desktop 侧栏打开「插件 → 添加插件」。把下载好的 `dsh-socialtask-0.2.2.tgz` **绝对本地路径**填到安装输入框，保留默认镜像即可。比如 Windows `C:\Users\你的用户名\Downloads\dsh-socialtask-0.2.2.tgz`；macOS `/Users/你的用户名/Downloads/dsh-socialtask-0.2.2.tgz`。不用解压，也不用填 npm 包名。
-3. 安装后点「立即启用」（或在插件列表启用），需要时重启 Desktop。点侧栏「SocialTask 工作台」检查默认面板，再在新会话输入 `/socialtask-account`、`/socialtask-ticket-template` 或 `/socialtask-acceptance` 检查是否可用。
-4. 已装旧版且提示同名存在时，按 Desktop 的插件管理页卸载该插件，再装新包。卸载也在同一入口完成。
+两个目标均输出 `dsh-socialtask-0.2.3.tgz`，包名与身份不变；必须分目录存放、核对目标和 SHA-256，选择与宿主对应的一份。3cool 目标只在临时打包目录调整模块依赖、客户端注册方式及引擎范围，不修改通用 Web 源码或要求 Web 安装桌面私有模块。CLI / 自行打包需要 Node.js 24.9+；桌面内置 Node 需另行核验，不以终端 Node 版本推断。
 
-依据：[官方插件安装对话框支持 tarball 和本地路径](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/client/ui-plugin-manager/README.md)；[Desktop 使用同一插件管理服务](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/desktop/README.md#bundled-command-runtime)。如果使用终端，必须在 Desktop 首次启动、完全退出后，使用 **Desktop 自带的 dsh**，而不是 npm 安装的 CLI：
+### 3cool Desktop：插件市场菜单移除后的本地安装
 
-```powershell
-dsh plugin --profile desktop add "$HOME\Downloads\dsh-socialtask-0.2.2.tgz"
-```
+1. 在目标 Desktop 中确认 `install_local_workbench` 工具存在，并记录实际安装版本。不要沿用已移除的「插件市场 → 添加插件」路径。
+2. 在独立测试环境核对产物；更新已有安装前先备份实际 profile。让 Desktop 内的 Agent 调用 `install_local_workbench`，参数为 `{"path":"<3cool 目标 tgz 的绝对路径>","replace":false}`。已有同名包且明确选择更新时才使用 `replace:true`，不默认卸载或重置。
+3. 检查返回的 `application`：`applied` 后核验界面；仅 `restart-required` 才按提示重启 Harness。`failed`、`cancelled`、`overridden` 均不算已加载。
+4. 展开侧栏，在「工作台」当前名称/切换区域选择 **SocialTask 工作台**。未显示时，到「工作台市场 → 已安装」检查本地条目和运行状态。无需重新加入已移除的插件市场菜单。
+5. 旧版本没有该工具时，先查看 Desktop 自带命令的 `dsh plugin --help`，按实际支持的方式安装。3cool 固定提交运行 `web` profile，不能直接套用通用 Desktop 的 `--profile desktop`。不关闭兼容检查，也不绕过宿主拒绝。
 
-macOS 命令为 `dsh plugin --profile desktop add "$HOME/Downloads/dsh-socialtask-0.2.2.tgz"`。重开 Desktop 后启用。如果没有 `dsh` 命令，可在 Desktop 应用菜单安装自带命令，或优先用图形安装方式。检查 `dsh --version`，确认不是另外装的 npm CLI。
+该安装入口依据 [固定提交的本地安装工具](https://github.com/cuizhenjie/3cool-desktop/blob/840708cfc6c527ff349dc2d1f9a571ac6148016d/packages/dsh-desktop-workbenches/local-install-tool.mjs)。Windows 命令、备份、配置及验收矩阵见仓库 `docs/verification/SOCIALTASK_3COOL_WINDOWS.md`。Node 源码集成测试不等于 Windows Electron 原生验收。
 
-### Web 兼容安装
+### 通用 DSH Desktop / Web
+
+通用宿主使用 `pack:desktop` 生成的 Web 目标包。仍有插件管理页的官方 Desktop 可通过「插件 → 添加插件」输入 tgz 的绝对本地路径；不要把这条路径当成 3cool 新版入口。依据：[官方插件安装对话框支持本地路径](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/client/ui-plugin-manager/README.md)。
+
+Web 终端安装前先停止该 profile：
 
 ```sh
-# 使用已有 web profile，安装前先停止该 profile。
-dsh plugin --profile web add "/absolute/path/dsh-socialtask-0.2.2.tgz"
+dsh plugin --profile web add "/absolute/path/web/dsh-socialtask-0.2.3.tgz"
 dsh --profile web --dump-config
 dsh --profile web
-# 撤回：dsh plugin --profile web remove dsh-socialtask
 ```
+
 
 ### 默认入口：SocialTask 工作台
 
-- 在 DSH 侧栏选择「SocialTask 工作台」，插件默认显示工作台入口，不改动宿主默认的聊天页面。点击「打开 SocialTask 工作台」访问 SocialTask 顶层页面：未登录先到账号密码页，管理人员进入 /admin，执行人员进入 /m。已有同站会话会直接进入角色对应入口。原 /socialtask-account 命令仍可使用。
-- DSH 启动环境需提供 SOCIALTASK_APP_URL，填经过核验的 SocialTask 部署根地址（如 https://crm.example.test；仅本机可用 HTTP），配置后重启宿主。不能带用户信息、查询或令牌；桌面启动方式应确认为宿主注入了环境变量。
+- 3cool 在工作台切换区域打开「SocialTask 工作台」；通用 DSH 使用原侧栏项。插件显示同一个入口面板，不自动创建会话或改动默认聊天页。点击「打开 SocialTask 工作台」访问 SocialTask 顶层页面：未登录先到账号密码页，管理人员进入 /admin，执行人员进入 /m。已有同站会话会直接进入角色对应入口。原 /socialtask-account 命令仍可使用。
+- DSH 启动环境需提供 SOCIALTASK_APP_URL，填经过核验的 SocialTask 部署根 origin（如 https://crm.example.test；仅本机可用 HTTP）。不支持 /crm 等子路径；旧 /login 和 /admin 输入归一化为根地址。不能带用户信息、查询、片段或令牌。修改启动环境后需完整退出再从同一环境启动 Desktop，确认变量实际传入；仅重启 Harness 不保证重新读取外部环境。
+- SOCIALTASK_APP_URL 不等于服务端的 APP_PUBLIC_URL；只改 infra/.env 不会自动配置桌面进程。当前 Web API 是 Next + Supabase，不使用旧 Java API 地址。SocialTask 密码登录使用自己的 HttpOnly Cookie，/api/proxy 使用 Cookie，机器 /api/v1 使用 Bearer；DSH 登录不会签发 SocialTask 会话。普通系统浏览器不提供桌面扫码免登，真实企微 OAuth 仍需单独联调。
 - 插件不会代理、嵌入或收集密码、令牌、Cookie，也不会自动打开外部地址。SocialTask 登录、DSH 登录和模型 API Key 各自独立。DSH Web 使用浏览器新标签；Desktop 的系统浏览器跳转以真机为准。
 
 ### 工作流
@@ -70,11 +76,12 @@ node lib/cli.js model-review --approve-sanitized < examples/material-template.js
 
 ```sh
 npm test
-npm run pack:desktop -- ./dist
+npm run pack:3cool -- ./dist/3cool
+npm run pack:desktop -- ./dist/web
 ```
 
-构建输出通用的 `dsh-socialtask-0.2.2.tgz`，脚本核验图标、内含文件并打印 SHA-256。包不需要在 npm 注册发布。
+两种目标都输出 `dsh-socialtask-0.2.3.tgz`，脚本核验图标、内含文件并打印目标和 SHA-256。包不需要在 npm 注册发布。测试会实际打包两个目标，核验桌面注册/注销、Web 独立依赖及源码不被打包流程改写。
 
 参考 [DSH 打包安装](https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish.html) 与 [DSH 原生工具接口](https://deepseek-harness.github.io/deepseek-harness/en/reference/cookbook/adding-a-tool)。
 
-CI 追加离线 Desktop tarball 打包检查（不发布 npm、不安装宿主）。可在当前提交的 GitHub Actions `web-build` 下载 `socialtask-desktop-plugin` artifact，包含 TGZ 与打包 SHA-256 记录。`node lib/cli.js model-config-check` 仅校验宿主配置，返回脱敏状态，不请求模型。服务端管理台的 LLM 配置与 DSH 宿主完全独立。
+现有 CI 的 `socialtask-desktop-plugin` artifact 仍是 `pack:desktop` 的通用 Web 目标，不能据此宣称 3cool 原生安装通过。3cool 目标请用上面的 pack:3cool 本地生成；本次不改 CI、不触发远程构建。`node lib/cli.js model-config-check` 仅校验配置，返回脱敏状态，不请求模型。服务端管理台的 LLM 配置与 DSH 宿主完全独立。

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {apply} from "../lib/index.js";
 import {assessEvidence, reviewTemplate} from "../lib/workflows.js";
 
@@ -57,7 +58,7 @@ test("native DSH host receives only three read-only tools and three bundled skil
 });
 
 test("offline terminal command accepts fixture and prevents accidental external invocation",()=>{
-  const cli=new URL("../lib/cli.js",import.meta.url).pathname;
+  const cli=fileURLToPath(new URL("../lib/cli.js",import.meta.url));
   const env={...process.env,SOCIALTASK_LLM_ENABLED:"0"};
   const offline=spawnSync(process.execPath,[cli,"review-template"],{input:JSON.stringify(fixture),encoding:"utf8",env});
   assert.equal(offline.status,0,offline.stderr);

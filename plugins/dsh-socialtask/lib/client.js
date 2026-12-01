@@ -1,7 +1,9 @@
-// DSH web/desktop client half. The CRM runs as a top-level browser page.
+// Both hosts reuse this panel. The CRM runs as a top-level browser page.
 window.__ModuleLoader__.load({
   id: "dsh-socialtask",
   factory(require) {
+    // The packer changes only this target in the isolated 3cool staging copy.
+    const SOCIALTASK_HOST_TARGET = "web";
     const React = require("react");
     const h = React.createElement;
     const PANEL = "socialtask-workbench";
@@ -14,14 +16,17 @@ window.__ModuleLoader__.load({
       try {
         const u = new URL(raw);
         const local = ["localhost","127.0.0.1","[::1]"].includes(u.hostname);
-        return !u.username&&!u.password&&!u.search&&!u.hash&&
+        return !u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==="/"&&
           (u.protocol==="https:"||u.protocol==="http:"&&local)?u.href:null;
       } catch { return null; }
     }
 
-    function Panel() {
+    function Panel({active=true}={}) {
       const [entry, setEntry] = React.useState({status:"loading"});
       React.useEffect(() => {
+        // 3cool keeps customFrame panels mounted while switching workbenches.
+        if (!active) return;
+        setEntry({status:"loading"});
         const stop = new AbortController();
         const timeout = setTimeout(() => stop.abort(), 8000);
         let mounted = true;
@@ -31,11 +36,11 @@ window.__ModuleLoader__.load({
           .catch(() => { if (mounted) setEntry({status:"unavailable"}); })
           .finally(() => clearTimeout(timeout));
         return () => { mounted=false; clearTimeout(timeout); stop.abort(); };
-      }, []);
+      }, [active]);
       const url = entry.status==="ready"?safeLink(entry.workbenchUrl):null;
       const status = entry.status==="loading"?t("正在读取工作台地址…","Loading the workbench address…"):
         entry.status==="not-configured"?t("请由管理员配置 SOCIALTASK_APP_URL 后重启宿主。","Set SOCIALTASK_APP_URL and restart the host."):
-        entry.status==="invalid-address"?t("工作台地址无效，请联系管理员。","The workbench address is invalid. Contact your administrator."):
+        entry.status==="invalid-address"?t("请配置 HTTPS 根地址或本机 HTTP 根地址。","Configure an HTTPS origin or a local HTTP origin."):
         t("工作台入口暂不可用，重新打开面板可重试。","Entry is unavailable. Reopen this panel to retry.");
       return h("main",{style:{margin:"min(8vh,64px) auto",maxWidth:"680px",padding:"24px"}},
         h("p",{style:{fontWeight:700,letterSpacing:"0.12em"}},"3COOL · SOCIALTASK SCRM"),
@@ -50,9 +55,14 @@ window.__ModuleLoader__.load({
         h("path",{d:"M3 4h18v16H3zM3 9h18M9 9v11m3-7h6m-6 3h4"}));
     }
     function apply(ctx) {
+      if (SOCIALTASK_HOST_TARGET === "3cool") {
+        ctx.effect(() => ctx.desktopWorkbenches.register({title,customFrame:true},Panel));
+        return;
+      }
       ctx.slots.inject("sidebar.panellist",()=>ctx.slots.register({name:"sidebar.panellist",id:PANEL,order:6,label:()=>title},Icon));
       ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:PANEL},Panel));
     }
-    return {[Symbol.toStringTag]:"Module",isPlugin:true,inject:["slots"],apply};
+    return {[Symbol.toStringTag]:"Module",isPlugin:true,
+      inject:SOCIALTASK_HOST_TARGET==="3cool"?["desktopWorkbenches"]:["slots"],apply};
   },
 });

@@ -8,8 +8,7 @@ test("prefers account/password and builds login entry only from configured origi
   assert.deepEqual({...accountEntry(undefined),instruction:undefined},
     {authMethod:"account-password",status:"not-configured",loginUrl:null,workbenchUrl:null,instruction:undefined});
   assert.equal(accountEntry("https://app.example.test/").loginUrl,"https://app.example.test/login");
-  assert.equal(accountEntry("https://app.example.test/crm/login").loginUrl,"https://app.example.test/crm/login");
-  assert.equal(accountEntry("https://app.example.test/crm/login").workbenchUrl,"https://app.example.test/crm/");
+  assert.equal(accountEntry("https://app.example.test/login/").loginUrl,"https://app.example.test/login");
   assert.equal(accountEntry("https://app.example.test/admin").workbenchUrl,"https://app.example.test/");
   assert.equal(accountEntry("http://127.0.0.1:3000").loginUrl,"http://127.0.0.1:3000/login");
 });
@@ -17,7 +16,8 @@ test("prefers account/password and builds login entry only from configured origi
 test("refuses unsafe URLs and never echoes credential material",()=>{
   for(const value of ["https://user:secret@app.example.test","https://app.example.test/path?next=/report",
     "https://app.example.test/#hidden","http://app.example.test","javascript:alert(1)",
-    "https://app.example.test\\hidden","https://app.example.test/\nsecret"]){
+    "https://app.example.test\\hidden","https://app.example.test/\nsecret",
+    "https://app.example.test/crm","https://app.example.test/crm/login"]){
     const result=accountEntry(value);
     assert.equal(result.status,"invalid-address");
     assert.equal(result.loginUrl,null);

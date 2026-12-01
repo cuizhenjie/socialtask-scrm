@@ -42,3 +42,31 @@ test("Web client contribution registers just the sidebar and matching workbench 
   assert.equal(slots[0].options.id,slots[1].options.key);
   assert.deepEqual(slots.map(s=>s.options.name),["sidebar.panellist","main"]);
 });
+
+test("a retained workbench waits while hidden and refreshes its entry on activation",async()=>{
+  let loader,Panel,effect,dependencies,requestCount=0;
+  const states=[];
+  runInNewContext(readFileSync(new URL("../lib/client.js",import.meta.url),"utf8"),{
+    window:{__ModuleLoader__:{load(value){loader=value;}}},navigator:{language:"zh-CN"},
+    URL,AbortController,setTimeout,clearTimeout,
+    fetch:async()=>{requestCount++;return {ok:true,json:async()=>({status:"ready",workbenchUrl:"https://crm.example.test/"})};},
+  });
+  const mod=loader.factory(()=>({createElement(){},useState:()=>[{status:"loading"},value=>states.push(value)],
+    useEffect(fn,deps){effect=fn;dependencies=deps;}}));
+  mod.apply({slots:{inject(_name,fn){fn();},register(options,render){if(options.name==="main")Panel=render;}}});
+  Panel({active:false});
+  assert.deepEqual(Array.from(dependencies),[false]);
+  assert.equal(effect(),undefined);
+  assert.equal(requestCount,0);
+  Panel({active:true});
+  assert.deepEqual(Array.from(dependencies),[true]);
+  const cleanup=effect();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requestCount,1);
+  assert.equal(states[0].status,"loading");
+  assert.equal(states.at(-1).status,"ready");
+  cleanup();
+  // A generic Web slot supplies no active prop and must still fetch its entry.
+  Panel();
+  assert.deepEqual(Array.from(dependencies),[true]);
+});
