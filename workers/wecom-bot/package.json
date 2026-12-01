@@ -7,6 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "check:config": "node index.mjs --check-config",
     "start": "node index.mjs",
     "test": "node --test"
   },

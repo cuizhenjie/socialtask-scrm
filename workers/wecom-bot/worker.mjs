@@ -78,10 +78,12 @@ export function createWorker({ client, botId, bridge, log, media, pollMs = 5000,
   function receive(frame) {
     const receivedAt = now();
     if (stopping || !authenticated) return;
+    const requestId = frame?.headers?.req_id;
+    if (typeof requestId !== 'string' || !requestId.trim()) return;
     const event = normalizeFrame(frame, botId);
     if (!event) return;
     const sources = media?.sources(frame.body);
-    const job = handle(event, frame.headers?.req_id, receivedAt, sources)
+    const job = handle(event, requestId, receivedAt, sources)
       .catch(() => log('callback_failed'))
       .finally(() => inbound.delete(job));
     inbound.add(job);

@@ -36,6 +36,35 @@ test('normalization binds bot, actor, group and unique msgid, and strips raw med
   }
 });
 
+test('only callbacks with a nonblank request ID reach the bridge or trigger a reply', async () => {
+  const events = [], replies = [], sends = [];
+  const sdk = Object.assign(new EventEmitter(), {
+    connect() {}, disconnect() {},
+    async replyTemplateCard(frame) { replies.push(frame.headers.req_id); return ok; },
+    async sendMessage(target) { sends.push(target); return ok; },
+  });
+  const bridge = async (op, event) => {
+    if (op === 'claim') return { delivery: null };
+    events.push(event.event_id);
+    return { mode: 'reply', card };
+  };
+  const worker = createWorker({ client: sdk, botId: 'bot', bridge, log() {} });
+  worker.start();
+  try {
+    sdk.emit('authenticated');
+    const message = { ...body, msgtype: 'text', text: { content: '我的工单' } };
+    for (const headers of [undefined, {}, { req_id: 42 }, { req_id: '' }, { req_id: '  ' }]) {
+      sdk.emit('message', { headers, body: message });
+    }
+    sdk.emit('message', { headers: { req_id: 'valid-callback' }, body: { ...message, msgid: 'valid-message' } });
+  } finally {
+    await worker.stop();
+  }
+  assert.deepEqual(events, ['valid-message']);
+  assert.deepEqual(replies, ['valid-callback']);
+  assert.deepEqual(sends, []);
+});
+
 test('only a current callback can update its card and only before the deadline', async () => {
   const updates = [];
   const sends = [];

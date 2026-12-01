@@ -74,7 +74,7 @@ export async function respond(client, event, requestId, response, elapsedMs) {
   const sendNewCard = () => checkedAck(client.sendMessage(event.chat_id, {
     msgtype: 'template_card', template_card: newCard(card),
   }));
-  if (response.mode === 'send' || !requestId) return sendNewCard();
+  if (response.mode === 'send') return sendNewCard();
   const headersOnly = { headers: { req_id: requestId } };
   if (event.message_type === 'enter_chat') {
     if (elapsedMs >= 4500) return sendNewCard();

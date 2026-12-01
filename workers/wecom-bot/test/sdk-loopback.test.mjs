@@ -19,6 +19,21 @@ async function waitFor(check) {
   assert.fail('Expected loopback frame or ACK did not arrive');
 }
 
+function loopbackClient(server, secret) {
+  const silent = () => {};
+  return new AiBot.WSClient({ botId: 'test-bot', secret,
+    wsUrl: 'ws://127.0.0.1:' + server.address().port,
+    logger: { debug: silent, info: silent, warn: silent, error: silent } });
+}
+
+function assertSubscription(frame, secret) {
+  assert.equal(frame.cmd, 'aibot_subscribe');
+  assert.equal(typeof frame.headers?.req_id, 'string');
+  assert.ok(frame.headers.req_id.trim());
+  assert.equal(frame.body.bot_id, 'test-bot');
+  assert.equal(frame.body.secret, secret);
+}
+
 test('official SDK exchanges authenticated callback, update and media frames over loopback', async () => {
   const ws = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(ws, 'listening');
@@ -29,6 +44,8 @@ test('official SDK exchanges authenticated callback, update and media frames ove
     socket.on('message', raw => {
       const frame = JSON.parse(raw);
       wire.push(frame);
+      // The test grants the subscription only after inspecting the handshake.
+      if (frame.cmd === 'aibot_subscribe') return;
       const body = {
         aibot_upload_media_init: { upload_id: 'upload' },
         aibot_upload_media_finish: { media_id: 'local-media', type: 'file' },
@@ -37,7 +54,7 @@ test('official SDK exchanges authenticated callback, update and media frames ove
     });
   });
 
-  const records = [], acks = [], logs = [], deliveries = [], mediaRecords = [];
+  const records = [], acks = [], logs = [], deliveries = [], mediaRecords = [], bridgeOps = [];
   const bridgeServer = createServer(async (req, res) => {
     if (req.headers.authorization !== 'Bearer loopback-only' || req.headers['x-wecom-bot-id'] !== 'test-bot') {
       res.writeHead(401).end();
@@ -47,6 +64,7 @@ test('official SDK exchanges authenticated callback, update and media frames ove
     for await (const chunk of req) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString());
     const op = req.url.split('/').at(-1);
+    bridgeOps.push(op);
     let result = {};
     if (op === 'event') {
       records.push(payload);
@@ -67,10 +85,7 @@ test('official SDK exchanges authenticated callback, update and media frames ove
   bridgeServer.listen(0, '127.0.0.1');
   await once(bridgeServer, 'listening');
 
-  const silent = () => {};
-  const client = new AiBot.WSClient({ botId: 'test-bot', secret: 'local-fixture',
-    wsUrl: 'ws://127.0.0.1:' + ws.address().port,
-    logger: { debug: silent, info: silent, warn: silent, error: silent } });
+  const client = loopbackClient(ws, 'local-fixture');
   const bridge = createBridge({ baseUrl: 'http://127.0.0.1:' + bridgeServer.address().port, botId: 'test-bot', secret: 'loopback-only' });
   let downloaded = 0, completeDownload;
   const download = new Promise(resolve => { completeDownload = resolve; });
@@ -79,6 +94,12 @@ test('official SDK exchanges authenticated callback, update and media frames ove
   const worker = createWorker({ client, botId: 'test-bot', bridge, media, log: event => logs.push(event) });
   worker.start();
   try {
+    const subscription = await waitFor(() => wire[0]);
+    assertSubscription(subscription, 'local-fixture');
+    await worker.poll();
+    assert.deepEqual(bridgeOps, []);
+    assert.deepEqual(logs, []);
+    peer.send(JSON.stringify({ headers: { req_id: subscription.headers.req_id }, errcode: 0 }));
     await waitFor(() => logs.includes('authenticated'));
     const msg = { msgid: 'in-1', aibotid: 'test-bot', from: { userid: 'staff' }, chattype: 'single',
       msgtype: 'text', text: { content: '我的工单' } };
@@ -135,5 +156,41 @@ test('official SDK exchanges authenticated callback, update and media frames ove
     await worker.stop();
     for (const socket of ws.clients) socket.terminate();
     await Promise.all([new Promise(resolve => ws.close(resolve)), new Promise(resolve => bridgeServer.close(resolve))]);
+  }
+});
+
+test('a refused subscription keeps inbound callbacks and outbox polling off the bridge', async () => {
+  const ws = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await once(ws, 'listening');
+  const wire = [], bridgeOps = [], logs = [];
+  let peer;
+  ws.on('connection', socket => {
+    peer = socket;
+    socket.on('message', raw => wire.push(JSON.parse(raw)));
+  });
+  const worker = createWorker({
+    client: loopbackClient(ws, 'wrong-local-fixture'),
+    botId: 'test-bot',
+    bridge: async op => { bridgeOps.push(op); return {}; },
+    log: event => logs.push(event),
+  });
+  worker.start();
+  try {
+    const subscription = await waitFor(() => wire[0]);
+    assertSubscription(subscription, 'wrong-local-fixture');
+    peer.send(JSON.stringify({ cmd: 'aibot_msg_callback', headers: { req_id: 'early' },
+      body: { msgid: 'early-1', aibotid: 'test-bot', from: { userid: 'staff' },
+        chattype: 'single', msgtype: 'text', text: { content: '我的工单' } } }));
+    peer.send(JSON.stringify({ headers: { req_id: subscription.headers.req_id },
+      errcode: 40001, errmsg: 'fixture credentials rejected' }));
+    await waitFor(() => logs.includes('sdk_error'));
+    await worker.poll();
+    assert.ok(!logs.includes('authenticated'));
+    assert.deepEqual(bridgeOps, []);
+    assert.deepEqual(wire.map(frame => frame.cmd), ['aibot_subscribe']);
+  } finally {
+    await worker.stop();
+    for (const socket of ws.clients) socket.terminate();
+    await new Promise(resolve => ws.close(resolve));
   }
 });
