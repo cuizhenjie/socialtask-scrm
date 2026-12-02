@@ -188,6 +188,101 @@ async function purgeMessageBodies() {
   return { redacted, inbox, kf };
 }
 
+function shanghaiParts(value: Date): { date: string; hour: number; weekday: string } {
+  const parts: Record<string, string> = {};
+  for (const part of new Intl.DateTimeFormat("en-US", {
+    timeZone: BUSINESS_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  }).formatToParts(value)) {
+    if (part.type !== "literal") parts[part.type] = part.value;
+  }
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    hour: Number(parts.hour ?? "0"),
+    weekday: parts.weekday ?? "",
+  };
+}
+
+export function dailyDigestConfig() {
+  const enabled = process.env.WECOM_DAILY_DIGEST_ENABLED === "true";
+  const rawHour = process.env.WECOM_DAILY_DIGEST_HOUR;
+  const parsed = rawHour !== undefined && rawHour.trim() !== "" ? Number(rawHour) : 9;
+  const hour = Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 9;
+  const workdaysOnly = process.env.WECOM_DAILY_DIGEST_WORKDAYS_ONLY !== "false";
+  return { enabled, hour, workdaysOnly };
+}
+
+export async function enqueueDailyDigest(now = new Date()): Promise<Record<string, unknown>> {
+  const config = dailyDigestConfig();
+  if (!config.enabled) return { enqueued: 0, skipped: "disabled" };
+  const parts = shanghaiParts(now);
+  if (parts.hour < config.hour) return { enqueued: 0, skipped: "before_hour", hour: parts.hour };
+  if (config.workdaysOnly && (parts.weekday === "Sat" || parts.weekday === "Sun")) {
+    return { enqueued: 0, skipped: "weekend", weekday: parts.weekday };
+  }
+
+  let enqueued = 0;
+  const assigneeRows = await list(
+    "SELECT t.assignee_id AS person_id,p.name AS person_name," +
+      "COUNT(*) AS open_count," +
+      "COALESCE(SUM(CASE WHEN t.status='REWORK' THEN 1 ELSE 0 END),0) AS rework_count," +
+      "COALESCE(SUM(CASE WHEN t.due_at<=(now()+INTERVAL '24 hours') AND t.status IN ('PENDING','REWORK') THEN 1 ELSE 0 END),0) AS due_24h_count," +
+      "COALESCE(SUM(CASE WHEN s.paused_at IS NULL AND (s.response_breached_at IS NOT NULL OR s.resolution_breached_at IS NOT NULL " +
+      "OR (s.first_response_at IS NULL AND s.response_due_at<now()) OR (s.resolved_at IS NULL AND s.resolution_due_at<now())) THEN 1 ELSE 0 END),0) AS breached_count," +
+      "COALESCE(SUM(CASE WHEN s.paused_at IS NULL AND ((s.first_response_at IS NULL AND s.response_due_at>now() AND s.response_due_at<=(now()+(s.response_warning_minutes*INTERVAL '1 minute'))) " +
+      "OR (s.resolved_at IS NULL AND s.resolution_due_at>now() AND s.resolution_due_at<=(now()+(s.resolution_warning_minutes*INTERVAL '1 minute')))) THEN 1 ELSE 0 END),0) AS at_risk_count " +
+      "FROM tasks t JOIN people p ON p.id=t.assignee_id LEFT JOIN task_sla s ON s.task_id=t.id " +
+      "WHERE t.status IN ('PENDING','REWORK','SUBMITTED') AND p.status='ACTIVE' AND COALESCE(p.wecom_userid,'')<>'' " +
+      "GROUP BY t.assignee_id,p.name ORDER BY t.assignee_id",
+  );
+  for (const row of assigneeRows) {
+    const personId = num(row.person_id);
+    const details = `[${parts.date} 每日待办] ${str(row.person_name) ?? ""}，您当前有 ${num(row.open_count)} 条待办（需返工 ${num(row.rework_count)}、24h内截止 ${num(row.due_24h_count)}、SLA临近 ${num(row.at_risk_count)}、SLA违约 ${num(row.breached_count)}），请及时处理。`.slice(0, 750);
+    enqueued += await execute(
+      "INSERT INTO notifications(event_key,task_id,person_id,event_type,details) VALUES(?,NULL,?,'DAILY_DIGEST',?) ON CONFLICT (event_key) DO NOTHING",
+      `DAILY_DIGEST:${parts.date}:${personId}`,
+      personId,
+      details,
+    );
+  }
+
+  const queueSummary = await one(
+    "SELECT " +
+      "COALESCE(SUM(CASE WHEN t.status IN ('PENDING','REWORK') THEN 1 ELSE 0 END),0) AS pending_rework," +
+      "COALESCE(SUM(CASE WHEN t.status='SUBMITTED' THEN 1 ELSE 0 END),0) AS submitted," +
+      "COALESCE(SUM(CASE WHEN t.due_at<=(now()+INTERVAL '24 hours') AND t.status IN ('PENDING','REWORK') THEN 1 ELSE 0 END),0) AS due_24h," +
+      "COALESCE(SUM(CASE WHEN s.paused_at IS NULL AND t.status IN ('PENDING','REWORK','SUBMITTED') AND (s.response_breached_at IS NOT NULL OR s.resolution_breached_at IS NOT NULL " +
+      "OR (s.first_response_at IS NULL AND s.response_due_at<now()) OR (s.resolved_at IS NULL AND s.resolution_due_at<now())) THEN 1 ELSE 0 END),0) AS breached " +
+      "FROM tasks t LEFT JOIN task_sla s ON s.task_id=t.id WHERE t.status IN ('PENDING','REWORK','SUBMITTED')",
+  );
+  const pendingRework = num(queueSummary.pending_rework);
+  const submitted = num(queueSummary.submitted);
+  const due24h = num(queueSummary.due_24h);
+  const breached = num(queueSummary.breached);
+  if (pendingRework + submitted + breached > 0) {
+    const admins = await list(
+      "SELECT DISTINCT p.id AS person_id FROM users u JOIN people p ON p.id=u.person_id " +
+        "WHERE u.active=TRUE AND LOWER(u.role) IN ('admin','manager') AND p.status='ACTIVE' AND COALESCE(p.wecom_userid,'')<>'' ORDER BY p.id",
+    );
+    const adminDetails = `[${parts.date} 管理队列汇总] 当前全队列待审核 ${submitted} 条、待处理/返工 ${pendingRework} 条（24h内截止 ${due24h}）、SLA 违约 ${breached} 条，请登录工作台跟进审核。`.slice(0, 750);
+    for (const adminRow of admins) {
+      const personId = num(adminRow.person_id);
+      enqueued += await execute(
+        "INSERT INTO notifications(event_key,task_id,person_id,event_type,details) VALUES(?,NULL,?,'DAILY_DIGEST_ADMIN',?) ON CONFLICT (event_key) DO NOTHING",
+        `DAILY_DIGEST_ADMIN:${parts.date}:${personId}`,
+        personId,
+        adminDetails,
+      );
+    }
+  }
+  return { date: parts.date, enqueued };
+}
+
 /** DB-backed lease prevents overlapping manual and scheduled runs across instances. */
 export async function runOpsTick(): Promise<Record<string, unknown>> {
   const token = randomUUID();
@@ -199,7 +294,7 @@ export async function runOpsTick(): Promise<Record<string, unknown>> {
   const failed: string[] = [];
   try {
     for (const [name, job] of Object.entries({
-      reminders: remindDue, followups: createFollowups, sla: runSlaTick,
+      reminders: remindDue, followups: createFollowups, sla: runSlaTick, digest: enqueueDailyDigest,
       notifications: dispatchNotifications, messages: purgeMessageBodies, attachments: purgeExpiredAttachments,
     })) {
       try {

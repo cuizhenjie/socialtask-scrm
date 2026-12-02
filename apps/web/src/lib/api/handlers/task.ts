@@ -142,7 +142,7 @@ function canonicalDouyin(input: unknown): string {
   }
 }
 
-async function recordAudit(actor: number | null, entity: string, entityId: number, action: string, after: unknown): Promise<void> {
+async function recordAudit(actor: number | null, entity: string, entityId: number | string, action: string, after: unknown): Promise<void> {
   await execute(
     "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,after_json) VALUES(?,?,?,?,CAST(? AS jsonb))",
     actor,
@@ -558,20 +558,13 @@ export async function listMyTasks(ctx: Ctx): Promise<Row[]> {
   return taskList(ctx, false);
 }
 
-export async function createTicket(ctx: Ctx): Promise<Record<string, unknown>> {
-  const actor = requireAdmin(who(ctx));
-  const body = ctx.body;
+async function prepareTicketSpec(body: Record<string, unknown>) {
   const priority = body.priority ?? "NORMAL";
-  if (typeof priority !== "string" || !["NORMAL", "HIGH", "URGENT"].includes(priority)) throw new ApiError(400, "优先级不合法");
+  if (typeof priority !== "string" || !["NORMAL", "HIGH", "URGENT"].includes(priority)) {
+    throw new ApiError(400, "优先级不合法");
+  }
   const title = required(body.title, "工单标题", 240);
   const description = required(body.description, "工单描述", 3000);
-  const assigneeId = intOrDefault(body.assigneeId, 0);
-  const assignee = await one("SELECT person_type,status FROM people WHERE id=?", assigneeId);
-  ensure(
-    str(assignee.status) === "ACTIVE" && (str(assignee.person_type) === "support" || str(assignee.person_type) === "assistant"),
-    "普通服务工单须分配给在用客服或官方助理",
-  );
-  const source = body.sourceMessageId === undefined || body.sourceMessageId === null ? null : intOf(body.sourceMessageId);
   const payload: Record<string, unknown> = { description };
   let snapshot: TemplateSnapshot | null = null;
   const hasTemplate = (body.templateKey !== undefined && body.templateKey !== null) || (body.templateVersion !== undefined && body.templateVersion !== null);
@@ -584,19 +577,170 @@ export async function createTicket(ctx: Ctx): Promise<Record<string, unknown>> {
     snapshot = await dispatchTemplate(body.templateKey, body.templateVersion, fieldValues);
     payload.template_snapshot = snapshot;
   }
-  const started=new Date(), due=parseDeadline(body.deadline);
+  const due = parseDeadline(body.deadline);
   // 缺 SLA 策略时 RPC 只返回 NULL，必须在建单前指名是哪个优先级没有策略。
-  const slaCheck=await checkSlaPolicy("SERVICE_TICKET",priority);
-  if (!slaCheck.ok) throw new ApiError(400,slaCheck.error??`未配置 SLA 策略：${priorityLabel(priority)}`);
-  const sla=await buildInitialSla("SERVICE_TICKET",priority,started,slaCheck.policy);
-  const planned=due.getTime()-30*60_000;
-  const fields={number:taskNumber("TKT"),title,priority,started:stamp(started),due:stamp(due),
-    first:stamp(new Date(planned<started.getTime()?started.getTime()+60_000:planned)),payload};
-  const result=await one("SELECT public.socialtask_create_service_ticket(?,?,?,?::jsonb,?::jsonb,?::jsonb) AS id",
-    actor.id,assigneeId,source,json(fields),json(sla),json(snapshot?snapshotAssetIds(snapshot.values):[]));
-  ensure(result.id!=null,"报单未创建：来源消息已失效（已派发、已清理或归属已变化），或操作者、执行人与 SLA 策略已变化，请刷新后重试");
-  const id=Number(result.id);
+  const slaCheck = await checkSlaPolicy("SERVICE_TICKET", priority);
+  if (!slaCheck.ok) throw new ApiError(400, slaCheck.error ?? `未配置 SLA 策略：${priorityLabel(priority)}`);
+  return { priority, title, payload, snapshot, due, slaPolicy: slaCheck.policy };
+}
+
+async function createPreparedTicket(
+  actorId: number,
+  assigneeId: number,
+  source: number | null,
+  spec: Awaited<ReturnType<typeof prepareTicketSpec>>,
+  failMessage: string,
+): Promise<number> {
+  const started = new Date();
+  const sla = await buildInitialSla("SERVICE_TICKET", spec.priority, started, spec.slaPolicy);
+  const planned = spec.due.getTime() - 30 * 60_000;
+  const fields = {
+    number: taskNumber("TKT"),
+    title: spec.title,
+    priority: spec.priority,
+    started: stamp(started),
+    due: stamp(spec.due),
+    first: stamp(new Date(planned < started.getTime() ? started.getTime() + 60_000 : planned)),
+    payload: spec.payload,
+  };
+  const result = await one(
+    "SELECT public.socialtask_create_service_ticket(?,?,?,?::jsonb,?::jsonb,?::jsonb) AS id",
+    actorId,
+    assigneeId,
+    source,
+    json(fields),
+    json(sla),
+    json(spec.snapshot ? snapshotAssetIds(spec.snapshot.values) : []),
+  );
+  ensure(result.id != null, failMessage);
+  return Number(result.id);
+}
+
+export async function createTicket(ctx: Ctx): Promise<Record<string, unknown>> {
+  const actor = requireAdmin(who(ctx));
+  const body = ctx.body;
+  const assigneeId = intOrDefault(body.assigneeId, 0);
+  const assignee = await one("SELECT person_type,status FROM people WHERE id=?", assigneeId);
+  ensure(
+    str(assignee.status) === "ACTIVE" && (str(assignee.person_type) === "support" || str(assignee.person_type) === "assistant"),
+    "普通服务工单须分配给在用客服或官方助理",
+  );
+  const source = body.sourceMessageId === undefined || body.sourceMessageId === null ? null : intOf(body.sourceMessageId);
+  const spec = await prepareTicketSpec(body);
+  const id = await createPreparedTicket(
+    actor.id,
+    assigneeId,
+    source,
+    spec,
+    "报单未创建：来源消息已失效（已派发、已清理或归属已变化），或操作者、执行人与 SLA 策略已变化，请刷新后重试",
+  );
   return getTaskById(id, actor);
+}
+
+export async function createTicketBatch(ctx: Ctx): Promise<Record<string, unknown>> {
+  const actor = requireAdmin(who(ctx));
+  const body = ctx.body;
+  if (body.sourceMessageId !== undefined && body.sourceMessageId !== null) {
+    throw new ApiError(400, "批量派单不支持关联单条会话来源消息");
+  }
+  const spec = await prepareTicketSpec(body);
+  let recipientIds: number[] = [];
+  let resolvedGroupId: number | null = null;
+  let resolvedGroupName: string | null = null;
+  let resolvedTagId: number | null = null;
+
+  if (body.assigneeIds !== undefined && body.assigneeIds !== null) {
+    if (!Array.isArray(body.assigneeIds)) throw new ApiError(400, "接收人列表须为数组");
+    const parsed = body.assigneeIds.map((item) => {
+      const id = intOf(item);
+      if (id <= 0) throw new ApiError(400, "接收人编号不合法");
+      return id;
+    });
+    recipientIds = [...new Set(parsed)];
+    if (recipientIds.length === 0) throw new ApiError(400, "请至少选择一名接收人");
+    if (recipientIds.length > 100) throw new ApiError(400, "单次批量派单最多 100 人");
+    const placeholders = recipientIds.map(() => "?").join(",");
+    const rows = await list(
+      `SELECT id,person_type,status FROM people WHERE id IN (${placeholders})`,
+      ...recipientIds,
+    );
+    const activeEligible = rows.filter(
+      (r) => str(r.status) === "ACTIVE" && (str(r.person_type) === "support" || str(r.person_type) === "assistant"),
+    );
+    ensure(activeEligible.length === recipientIds.length, "批量派单接收人须全部为在用客服或官方助理");
+  } else {
+    if (body.groupId !== undefined && body.groupId !== null && body.groupId !== "") {
+      resolvedGroupId = intOf(body.groupId);
+      const group = await optional("SELECT id,name,active FROM people_groups WHERE id=?", resolvedGroupId);
+      if (group === null || !bool(group.active)) throw new ApiError(400, "分组不存在或已停用");
+      resolvedGroupName = str(group.name);
+    }
+    const rawGroupName = typeof body.groupName === "string" ? nonBlank(body.groupName) : null;
+    if (rawGroupName !== null) {
+      const trimmed = rawGroupName.trim();
+      if (resolvedGroupName !== null && resolvedGroupName !== trimmed) {
+        throw new ApiError(400, "分组编号与分组名称不一致");
+      }
+      resolvedGroupName = trimmed;
+    }
+    if (body.tagId !== undefined && body.tagId !== null && body.tagId !== "") {
+      resolvedTagId = intOf(body.tagId);
+      const tag = await optional("SELECT id FROM tags WHERE id=?", resolvedTagId);
+      if (tag === null) throw new ApiError(400, "标签不存在");
+    }
+    if (resolvedGroupName === null && resolvedTagId === null) {
+      throw new ApiError(400, "请选择接收人，或按分组/标签筛选");
+    }
+    let sql = "SELECT p.id FROM people p WHERE p.status='ACTIVE' AND p.person_type IN ('support','assistant')";
+    const args: unknown[] = [];
+    if (resolvedGroupName !== null) {
+      sql += " AND p.group_name=?";
+      args.push(resolvedGroupName);
+    }
+    if (resolvedTagId !== null) {
+      sql += " AND EXISTS(SELECT 1 FROM people_tag_links l WHERE l.person_id=p.id AND l.tag_id=?)";
+      args.push(resolvedTagId);
+    }
+    sql += " ORDER BY p.person_no,p.id";
+    const rows = await list(sql, ...args);
+    if (rows.length === 0) throw new ApiError(400, "未找到符合条件的在用客服或官方助理");
+    if (rows.length > 100) throw new ApiError(400, "单次批量派单最多 100 人");
+    recipientIds = rows.map((r) => num(r.id));
+  }
+
+  const createdIds: number[] = [];
+  for (const assigneeId of recipientIds) {
+    const id = await createPreparedTicket(
+      actor.id,
+      assigneeId,
+      null,
+      spec,
+      "批量派单未创建：操作者、执行人或 SLA 策略已变化，请刷新后重试",
+    );
+    createdIds.push(id);
+  }
+  const batchKey = randomUUID();
+  await recordAudit(actor.id, "ticket_batch", batchKey, "BATCH_CREATE", {
+    count: createdIds.length,
+    task_ids: createdIds,
+    assignee_ids: recipientIds,
+    priority: spec.priority,
+    group_id: resolvedGroupId,
+    group_name: resolvedGroupName,
+    tag_id: resolvedTagId,
+  });
+  const placeholders = createdIds.map(() => "?").join(",");
+  const tasks = await list(
+    `SELECT t.id,t.task_no,t.title,t.assignee_id,p.person_no,p.name AS assignee_name,t.status,t.priority,t.due_at ` +
+      `FROM tasks t JOIN people p ON p.id=t.assignee_id WHERE t.id IN (${placeholders}) ORDER BY t.id`,
+    ...createdIds,
+  );
+  return {
+    batch_key: batchKey,
+    created_count: createdIds.length,
+    task_ids: createdIds,
+    tasks,
+  };
 }
 
 export async function getTask(ctx: Ctx): Promise<Record<string, unknown>> {

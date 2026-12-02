@@ -78,6 +78,7 @@ POST tasks/:parameter/submissions
 POST tasks/:parameter/transfer
 POST ticket-templates
 POST tickets
+POST tickets/batch
 POST wecom/callback
 POST wecom/inbox/conversations/:parameter/read
 POST wecom/inbox/conversations/:parameter/reply

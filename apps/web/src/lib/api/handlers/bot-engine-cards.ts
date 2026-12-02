@@ -25,13 +25,16 @@ export function card(title: string, desc: string, lines: Line[] = [], buttons: B
     ...(lines.length ? {horizontal_content_list:lines.slice(0,6)} : {}), button_list:buttons.slice(0,6),
   };
 }
-function mobileAction(taskId: unknown) {
-  if (!Number.isSafeInteger(Number(taskId)) || Number(taskId) <= 0) return {};
+function publicMobileAction(path: string) {
   try {
     const base = new URL(process.env.APP_PUBLIC_URL || "");
     if (base.protocol !== "https:" || base.username || base.password) return {};
-    return {card_action:{type:1,url:new URL("/m/tasks/"+taskId, base.origin).href}};
+    return {card_action:{type:1,url:new URL(path, base.origin).href}};
   } catch { return {}; }
+}
+function mobileAction(taskId: unknown) {
+  if (!Number.isSafeInteger(Number(taskId)) || Number(taskId) <= 0) return {};
+  return publicMobileAction("/m/tasks/"+taskId);
 }
 function time(raw: unknown) {
   const date = new Date(String(raw));
@@ -90,5 +93,14 @@ export function notificationCard(task: Row, title: string, detail?: string): Bot
       row("工单",`#${task.id} · ${task.task_no ?? ""}`),row("状态",states[String(task.status)] ?? task.status),
       ...(task.due_at ? [row("截止·北京时间",time(task.due_at))] : []),
     ],[button("查看详情",taskKey("view",task))]), ...mobileAction(task.id),
+  };
+}
+export function digestCard(title: string, details: string, admin: boolean): BotCard {
+  const buttons = admin
+    ? [button("待审核", "st:queue:1"), button("待派报单", "st:reports:1"), button("我的工单", "st:mine:1")]
+    : [button("我的工单", "st:mine:1"), button("我的报单", "st:ownreports:1"), homeButton()];
+  return {
+    ...card(title, details, [], buttons),
+    ...publicMobileAction("/m"),
   };
 }

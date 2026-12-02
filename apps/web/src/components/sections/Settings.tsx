@@ -9,7 +9,7 @@ import LlmProfileEditor from "./LlmProfileEditor";
 import WecomGuide from "@/components/WecomGuide";
 type Check={id:string;label:string;enabled:boolean;configured:boolean;state:string;hint:string};
 type Setup={public_url:string;callback_url:string;oauth_callback_url:string;trust_domain:string;env:{send:string[];callback:string[];oauth:string[];media:string[]}};
-type Config={configuration_source:string;connection_tested:boolean;checks:Check[];wecom:{corp_id_configured:boolean;agent_id:number;secret_configured:boolean;callback_token_configured:boolean;encoding_aes_key_configured:boolean;public_https:boolean;retention_days:number;retention_valid:boolean};wecom_setup?:Setup;wecom_bot?:Check&{bot_id_configured:boolean;bridge_secret_configured:boolean;media_retention_configured:boolean;sla_reminders_enabled:boolean;app_fallback_configured:boolean;bot_media_retention_days:number|null;members_without_bot_chat:number|null};attachments?:{pm_retention_days:number;content_retention_days:number;retention_valid:boolean};scheduler_enabled:boolean;followup_max_active_tasks:number;external_channels:{id:string;label:string;state:string;hint:string}[];model:{source:string;protocol:string;state:string;variables:string[]}};
+type Config={configuration_source:string;connection_tested:boolean;checks:Check[];wecom:{corp_id_configured:boolean;agent_id:number;secret_configured:boolean;callback_token_configured:boolean;encoding_aes_key_configured:boolean;public_https:boolean;retention_days:number;retention_valid:boolean};wecom_setup?:Setup;wecom_bot?:Check&{bot_id_configured:boolean;bridge_secret_configured:boolean;media_retention_configured:boolean;sla_reminders_enabled:boolean;daily_digest_enabled:boolean;daily_digest_hour:number;daily_digest_workdays_only:boolean;app_fallback_configured:boolean;bot_media_retention_days:number|null;members_without_bot_chat:number|null};attachments?:{pm_retention_days:number;content_retention_days:number;retention_valid:boolean};scheduler_enabled:boolean;followup_max_active_tasks:number;external_channels:{id:string;label:string;state:string;hint:string}[];model:{source:string;protocol:string;state:string;variables:string[]}};
 const stateLabel:Record<string,string>={DISABLED:"未启用",CONFIGURED:"配置齐备（未联调）",INCOMPLETE:"配置不完整",NOT_CONNECTED:"未接入",EXTERNAL_CONFIGURATION:"宿主独立配置"};
 const yn=(v:boolean)=>v?"已设置":"未设置";
 function ConfigurationPanel({id,title,subtitle,icon,children}:{id:string;title:string;subtitle:string;icon:ReactNode;children:ReactNode}){
@@ -39,6 +39,7 @@ export default function Settings(){
      <div><dt>入站媒体原件留存</dt><dd>{data.wecom_bot.media_retention_configured?"已配置":"未配置"}</dd></div>
      <div><dt>机器人原件保留周期</dt><dd>{data.wecom_bot.bot_media_retention_days!=null?data.wecom_bot.bot_media_retention_days+" 天":"—"}</dd></div>
      <div><dt>向执行人发送 SLA 提醒</dt><dd>{data.wecom_bot.sla_reminders_enabled?"开启":"关闭"}</dd></div>
+     <div><dt>每日待办汇总卡片</dt><dd>{data.wecom_bot.daily_digest_enabled?`开启（北京时间 ${data.wecom_bot.daily_digest_hour}:00 起${data.wecom_bot.daily_digest_workdays_only?" · 仅工作日":" · 每日"}）`:"关闭"}</dd></div>
      <div><dt>应用通道回落</dt><dd>{data.wecom_bot.app_fallback_configured?"已配置：未建聊成员走自建应用通知":"未配置：未建聊成员将收不到通知"}</dd></div>
      {data.wecom_bot.members_without_bot_chat!=null&&<div><dt>尚未与机器人单聊的成员</dt><dd>{data.wecom_bot.members_without_bot_chat} 人</dd></div>}
    </dl>

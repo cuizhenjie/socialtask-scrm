@@ -125,10 +125,16 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
       continue;
     }
     const taskId = notice.task_id === null || notice.task_id === undefined ? null : num(notice.task_id);
+    const cardTitle =
+      notice.event_type === "DAILY_DIGEST_ADMIN"
+        ? "SocialTask 管理员每日待办汇总"
+        : notice.event_type === "DAILY_DIGEST"
+          ? "SocialTask 每日待办汇总"
+          : "SocialTask 任务通知";
     try {
       const providerMsgid = broadcast
         ? await sendText(userid, str(notice.details))
-        : await sendTextCard(userid, "SocialTask 任务通知", str(notice.details), taskId);
+        : await sendTextCard(userid, cardTitle, str(notice.details), taskId);
       await execute(
         "UPDATE notifications SET state='SENT',sent_at=CURRENT_TIMESTAMP,provider_msgid=?,last_error=NULL WHERE id=? AND state='SENDING'",
         providerMsgid,

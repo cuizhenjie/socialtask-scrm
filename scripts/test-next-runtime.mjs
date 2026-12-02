@@ -407,6 +407,8 @@ try {
     console.log("PASS readiness rejects missing publish migration without marking the process unhealthy");
     const {workbenchBusinessQa}=await import("./qa-dsh-business.mjs");
     await workbenchBusinessQa({api,post,auth,admin,workerToken,worker,material,password,pg});
+    const {managementOpsQa}=await import("./qa-management-ops.mjs");
+    await managementOpsQa({api,post,admin,workerToken,pg});
   }
   if (process.env.SOCIALTASK_DSH_QA === "1") {
     const manager=await post("people",admin,{personNo:"DSH-MANAGER-01",name:"Synthetic Manager",personType:"support"});
@@ -472,6 +474,43 @@ try {
       const {verifyBotWire}=await import("./qa-wecom-bot-wire.mjs");
       await verifyBotWire({base,botId,secret,pg,admin,api,post});
     }
+    const digestStopped=once(child,"exit"); child.kill(); await digestStopped;
+    await startApp("false",{
+      ...botFallbackMock.env,
+      WECOM_BOT_ENABLED:"true",
+      WECOM_BOT_ID:botId,
+      WECOM_BOT_BRIDGE_SECRET:secret,
+      WECOM_DAILY_DIGEST_ENABLED:"true",
+      WECOM_DAILY_DIGEST_HOUR:"0",
+      WECOM_DAILY_DIGEST_WORKDAYS_ONLY:"false",
+    });
+    const digestSettings=await api("settings",{token:admin});
+    assert.equal(digestSettings.wecom_bot.daily_digest_enabled,true);
+    assert.equal(digestSettings.wecom_bot.daily_digest_hour,0);
+    assert.equal(digestSettings.wecom_bot.daily_digest_workdays_only,false);
+    await post("tickets",admin,{
+      title:"每日汇总待办验收工单",
+      description:"用于触发每日待办汇总卡片",
+      assigneeId:worker.id,
+      priority:"HIGH",
+      deadline:new Date(Date.now()+86_400_000).toISOString(),
+    });
+    const tick1=await post("ops/tick",admin,{});
+    assert.ok(Number(tick1.digest?.enqueued)>0,"first ops tick enqueues daily digest");
+    const tick2=await post("ops/tick",admin,{});
+    assert.equal(Number(tick2.digest?.enqueued),0,"second ops tick is idempotent within the same Asia/Shanghai day");
+    const hdr={"x-wecom-bot-id":botId};
+    const claimedDigests=[];
+    for(let i=0;i<16;i++){
+      const {delivery}=await call("/api/internal/wecom-bot/claim",{method:"POST",headers:hdr,token:secret,body:{}});
+      if(!delivery)break;
+      claimedDigests.push(delivery);
+      await call("/api/internal/wecom-bot/ack",{method:"POST",headers:hdr,token:secret,body:{id:delivery.id,lease_token:delivery.lease_token,status:"SENT"}});
+    }
+    const digestCardDelivery=claimedDigests.find(d=>d.card?.card_type==="button_interaction"&&String(d.card?.main_title?.title||"").includes("每日待办汇总"));
+    assert.ok(digestCardDelivery,"bot bridge claims interactive daily digest card");
+    assert.ok(digestCardDelivery.card.button_list?.some(b=>b.key==="st:mine:1"),"digest card includes quick action button");
+    console.log("PASS bot daily digest: settings flags, idempotent ops tick, interactive bot digest card claim");
     if(process.env.SOCIALTASK_WECOM_BOT_UI_QA==="1"){
       const browser=spawn(process.env.QA_PYTHON||"python3",["scripts/qa-wecom-bot-ui.py"],{stdio:"inherit",
         env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});

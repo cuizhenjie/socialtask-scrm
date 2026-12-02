@@ -64,7 +64,7 @@ export function Table({head,rows}:{head:string[],rows:ReactNode[][]}){
 export function Feedback({message,error}:{message?:string,error?:string}){
   return <>{error&&<div className="form-alert error" role="alert">{error}</div>}{message&&<div className="form-alert success" role="status">{message}</div>}</>;
 }
-export function SubmitButton({busy,children}:{busy:boolean,children:ReactNode}){
-  return <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy}>{busy?<><LoaderCircle size={14} className="spin"/>提交中</>:children}</button>;
+export function SubmitButton({busy,disabled=false,children}:{busy:boolean,disabled?:boolean,children:ReactNode}){
+  return <button type="submit" className="btn btn-primary" disabled={busy||disabled} aria-busy={busy}>{busy?<><LoaderCircle size={14} className="spin"/>提交中</>:children}</button>;
 }
 export function DateCell({value}:{value:unknown}){return <span className="nowrap small">{formatDate(value)}</span>}

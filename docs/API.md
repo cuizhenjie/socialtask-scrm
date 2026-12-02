@@ -11,7 +11,7 @@
 | 认证 | POST | `/auth/logout` | 撤销会话 |
 | 认证 | GET | `/me` | 当前用户 |
 | 人员 | GET | `/people` | 管理员/经理查询 |
-| 人员 | GET | `/people/assignees` | 可分派在用人员 |
+| 人员 | GET | `/people/assignees` | 可分派在用人员（含 `tag_ids` 与 `tag_names`） |
 | 人员 | POST | `/people` | 创建人员档案 |
 | 人员 | POST | `/people/import` | 批量导入人员（单次最多 500 条，逐行校验，重复行不覆盖历史并返回失败明细） |
 | 人员 | PATCH | `/people/{id}` | 更新人员状态/企业微信绑定 |
@@ -101,6 +101,7 @@ curl -sS "$BASE/publish-batches" -X POST -H "Authorization: Bearer $TOKEN" -H 'C
 | POST | `/wecom/inbox/conversations/{id}/read` | 管理员 | 将该会话设为已读（工作台级别） |
 | POST | `/wecom/inbox/conversations/{id}/reply` | 管理员 | 对**已绑定内部成员**发送企业微信自建应用文本消息 |
 | POST | `/tickets` | 管理员 | 创建人工服务工单，支持 `sourceMessageId` 关联真实已接收消息 |
+| POST | `/tickets/batch` | 管理员 | 批量创建服务工单，支持 `assigneeIds` 或 `groupId`/`groupName` + `tagId` 筛选（≤100 人），仅分配给在用客服/官方助理，支持模板与下发字段，写入 `ticket_batch` 审计 |
 | POST | `/notifications/{id}/retry` | 管理员 | 将失败/未配置通知重新放入待发送队列 |
 | GET | `/wecom/bot-reach` | 管理员 | 列出已绑定企微、在职、但尚未与当前机器人建立单聊的成员（启用前排障） |
 | POST | `/notifications/internal-broadcast` | 管理员 | 按分组/标签筛选的**内部**群发（≤100 人、正文 ≤800 字符且 ≤2048 字节、排除 @all），仅经成员已建立的单聊通道投递 |
@@ -110,6 +111,8 @@ curl -sS "$BASE/publish-batches" -X POST -H "Authorization: Bearer $TOKEN" -H 'C
 ### 通知双通道路由（启用智能机器人后）
 
 启用 `WECOM_BOT_ENABLED=true` 后，通知队列按**收件人互补谓词**分流，两条谓词同源导出、构造上互斥：与机器人建立过单聊的成员由 wecom-bot worker 经长连接投递（`SENT` 仍只代表桥接回执），其余可送达成员回落自建应用通道；成员停用、绑定漂移、群发快照不符等仍为终态 `NOT_CONFIGURED`，不改道、不双发。应用通道未配置时，未建聊成员同样进入 `NOT_CONFIGURED`——启用机器人前用 `GET /wecom/bot-reach` 核对名单。
+
+每日待办汇总通知（`DAILY_DIGEST` / `DAILY_DIGEST_ADMIN`）由 `WECOM_DAILY_DIGEST_ENABLED`、`WECOM_DAILY_DIGEST_HOUR`、`WECOM_DAILY_DIGEST_WORKDAYS_ONLY` 控制，按 `Asia/Shanghai` 自然日与 `event_key` 幂等入队并同样遵循双通道路由（机器人投递交互式待办汇总卡片，应用通道回落 `textcard`）。
 
 ### 机器人内部桥接（非公开 API）
 
@@ -150,7 +153,7 @@ APP_PUBLIC_URL=https://your-approved-domain.example
 | PUT | `/people/{id}/tags` | 管理员 | 全量替换人员标签 `{tagIds:[1,2]}` |
 | GET | `/people?q=&role=&group=&status=&tagId=` | 管理员 | 人员角色、分组、标签筛选 |
 | GET | `/tasks?q=&type=&status=&group=&tagId=&priority=&sla=` | 管理员/本人 | 统一工单筛选，`sla=BREACHED/AT_RISK/ON_TRACK/MET` |
-| GET | `/reports/tickets?from=&to=&group=&tagId=&type=&status=&priority=` | 管理员 | 工单量、完成、首次响应/解决违约、分组、类型、人员、日趋势 |
+| GET | `/reports/tickets?from=&to=&group=&tagId=&type=&status=&priority=` | 管理员 | 按 `Asia/Shanghai` 北京时间口径统计工单量、完成、逾期、平均解决耗时、首次响应/解决违约、分组、标签（`by_tag`）、优先级、类型、人员绩效、日趋势与 CRM 转化漏斗（`crm_funnel`，含分群统计） |
 
 示例 SLA：
 

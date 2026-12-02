@@ -216,7 +216,12 @@ export async function setPersonTags(ctx: Ctx) {
 
 export async function listAssignees(ctx: Ctx) {
   requireAdmin(ctx.user!);
-  return list("SELECT id,person_no,name,person_type,group_name,wecom_userid FROM people WHERE status='ACTIVE' ORDER BY person_no");
+  return list(
+    "SELECT p.id,p.person_no,p.name,p.person_type,p.group_name,p.wecom_userid," +
+      "(SELECT STRING_AGG(t.name, ',' ORDER BY t.name) FROM people_tag_links l JOIN tags t ON t.id=l.tag_id WHERE l.person_id=p.id) AS tag_names," +
+      "(SELECT STRING_AGG(l.tag_id::text, ',' ORDER BY l.tag_id) FROM people_tag_links l WHERE l.person_id=p.id) AS tag_ids " +
+      "FROM people p WHERE p.status='ACTIVE' ORDER BY p.person_no",
+  );
 }
 
 export async function createPerson(ctx: Ctx) {

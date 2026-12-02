@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sha256, type RequestUser, requireAdmin } from "../context";
 import { execute, one, optional, str, type Row } from "../db";
 import { ApiError } from "../errors";
-import { notificationCard } from "./bot-engine-cards";
+import { digestCard, notificationCard } from "./bot-engine-cards";
 import { resolveWecomUser } from "./auth";
 import { outboundConfigured } from "./wecom";
 
@@ -86,11 +86,19 @@ async function claimNotice(token:string) {
         recipientStillAuthorized=false;
       }
     }
+    if (n.event_type==="DAILY_DIGEST_ADMIN") {
+      recipientStillAuthorized = !!(await optional(
+        "SELECT 1 FROM users u WHERE u.person_id=? AND u.active=TRUE AND LOWER(u.role) IN ('admin','manager') LIMIT 1",
+        n.person_id,
+      ));
+    }
     if((broadcast && userid!==n.wecom_target_userid) || !recipientStillAuthorized){
       await execute(NOT_CONFIGURED,n.id,token);
       continue;
     }
     const head={id:`n:${n.id}`,lease_token:token,chat_id:userid};
+    if(n.event_type==="DAILY_DIGEST")return {...head,card:digestCard("每日待办汇总",String(n.details),false)};
+    if(n.event_type==="DAILY_DIGEST_ADMIN")return {...head,card:digestCard("管理员每日待办汇总",String(n.details),true)};
     if(task && task.type==="SERVICE_TICKET")return {...head,card:notificationCard(task,"SocialTask 工单通知",String(n.details))};
     return {...head,text:String(n.details || "SocialTask 内部通知")};
   }

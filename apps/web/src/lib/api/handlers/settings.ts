@@ -5,6 +5,7 @@ import type { RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
 import { botConfigured, botEnabled, botId } from "./bot-delivery";
 import { botMediaRetentionDays } from "./bot-media";
+import { dailyDigestConfig } from "./ops";
 import { outboundConfigured } from "./wecom";
 
 /**
@@ -187,6 +188,9 @@ export async function settingsView(ctx: Ctx) {
         "在工作台处理机器人单聊和群聊，通知通过已绑定成员的机器人单聊发送。"),
       media_retention_configured: present(process.env.WECOM_BOT_MEDIA_HOSTS),
       sla_reminders_enabled: process.env.WECOM_SLA_REMINDERS_ENABLED === "true",
+      daily_digest_enabled: dailyDigestConfig().enabled,
+      daily_digest_hour: dailyDigestConfig().hour,
+      daily_digest_workdays_only: dailyDigestConfig().workdaysOnly,
       bot_id_configured: present(process.env.WECOM_BOT_ID),
       bridge_secret_configured: (process.env.WECOM_BOT_BRIDGE_SECRET?.length || 0) >= 32,
       // 启用机器人前的可见性：应用通道是否可作为回落，以及还有多少成员未与机器人建立单聊。

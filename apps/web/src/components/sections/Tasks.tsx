@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState,type FormEvent,type ReactNode} from "react";
-import {RefreshCcw,Search,Check,RotateCcw,ArrowRightLeft,Ban,ExternalLink,Plus,SlidersHorizontal,ListTodo} from "lucide-react";
+import {RefreshCcw,Search,Check,RotateCcw,ArrowRightLeft,Ban,ExternalLink,Plus,Send,SlidersHorizontal,ListTodo} from "lucide-react";
 import {api,jsonPost,formatDate,display,typeMap,dateInputFuture,type RecordRow} from "@/lib/api";
 import {TicketFields,DispatchSnapshot,type TicketTemplate,type TicketSnapshot} from "@/components/TicketFields";
 import {PageFrame} from "@/components/DesignSystem";
@@ -39,17 +39,45 @@ export default function Tasks(){
  const[ticket,setTicket]=useState({title:"",description:"",assigneeId:"",deadline:dateInputFuture(24),priority:"NORMAL"});
  const [templates,setTemplates]=useState<TicketTemplate[]>([]),[packages,setPackages]=useState<RecordRow[]>([]),[templateKey,setTemplateKey]=useState(""),[templateError,setTemplateError]=useState("");
  const [fieldValues,setFieldValues]=useState<Record<string,string|number|boolean>>({});
+ const [batchOpen,setBatchOpen]=useState(false);
+ const [batchForm,setBatchForm]=useState({title:"",description:"",deadline:dateInputFuture(24),priority:"NORMAL",groupName:"",tagId:""});
+ const [batchSelected,setBatchSelected]=useState<number[]>([]);
  const template=templates.find(t=>t.key===templateKey);
- async function openCreate(){
-  action.reset();setTemplateKey("");setFieldValues({});setTemplateError("");setNewTicket(true);
+ async function loadTicketOptions(){
   try{const [t,p]=await Promise.all([api<TicketTemplate[]>("ticket-templates"),api<RecordRow[]>("content-packages")]);setTemplates(t);setPackages(p.filter(x=>x.review_status==="APPROVED"));}
   catch(e){setTemplateError((e as Error).message);setTemplates([]);setPackages([]);}
  }
+ async function openCreate(){
+  action.reset();setTemplateKey("");setFieldValues({});setTemplateError("");setBatchOpen(false);setNewTicket(true);
+  await loadTicketOptions();
+ }
+ async function openBatch(){
+  action.reset();setTemplateKey("");setFieldValues({});setTemplateError("");setNewTicket(false);
+  setBatchForm({title:"",description:"",deadline:dateInputFuture(24),priority:"NORMAL",groupName:"",tagId:""});
+  setBatchSelected([]);setBatchOpen(true);
+  await loadTicketOptions();
+ }
+ const supportStaff=people.filter(p=>["support","assistant"].includes(String(p.person_type)));
+ const filteredBatchStaff=supportStaff.filter(p=>(!batchForm.groupName||String(p.group_name??"")===batchForm.groupName)&&(!batchForm.tagId||String(p.tag_ids??"").split(",").filter(Boolean).includes(batchForm.tagId)));
+ function toggleBatchPerson(id:number){setBatchSelected(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);}
+ function selectAllBatchFiltered(){const ids=filteredBatchStaff.map(p=>Number(p.id));setBatchSelected(s=>Array.from(new Set([...s,...ids])));}
  useEffect(()=>{api<RecordRow[]>("people/assignees").then(setPeople).catch(()=>{});api<RecordRow[]>("people/groups").then(setGroups).catch(()=>{});api<RecordRow[]>("people/tags").then(setTags).catch(()=>{});},[]);
  useEffect(()=>{const id=Number(new URLSearchParams(window.location.search).get("task"));if(Number.isSafeInteger(id)&&id>0)api<RecordRow>(`tasks/${id}`).then(x=>{setDetail(x);setChosenPriority(String(x.priority));}).catch(()=>{});},[]);
  async function open(row:RecordRow){action.reset();setReason("");setTransferTo("");setPauseReason("");const t=await action.run(()=>api<RecordRow>(`tasks/${row.id}`),"");if(t){setDetail(t);setChosenPriority(String(t.priority));}}
  async function act(path:string,data?:unknown){if(!detail)return;const result=await action.run(()=>data===undefined?api(path,{method:"POST"}):jsonPost(path,data),"工单已更新");if(result){const refreshed=await api<RecordRow>(`tasks/${detail.id}`);setDetail(refreshed);setChosenPriority(String(refreshed.priority));reload();}}
  async function create(e:FormEvent){e.preventDefault();const created=await action.run(()=>jsonPost<RecordRow>("tickets",{title:ticket.title,description:ticket.description,assigneeId:Number(ticket.assigneeId),deadline:new Date(ticket.deadline).toISOString(),priority:ticket.priority,...(template?{templateKey:template.key,templateVersion:template.version,fieldValues}:{})}),"服务工单已创建");if(created){setNewTicket(false);reload();setDetail(created);setChosenPriority(String(created.priority));}}
+ async function createBatchTickets(e:FormEvent){
+  e.preventDefault();
+  const res=await action.run(()=>jsonPost<{created_count:number}>("tickets/batch",{
+   title:batchForm.title,
+   description:batchForm.description,
+   assigneeIds:batchSelected,
+   deadline:new Date(batchForm.deadline).toISOString(),
+   priority:batchForm.priority,
+   ...(template?{templateKey:template.key,templateVersion:template.version,fieldValues}:{}),
+  }),"批量工单已下发");
+  if(res){setBatchOpen(false);reload();}
+ }
  let payload:RecordRow|null=null;try{if(detail?.payload_json)payload=typeof detail.payload_json==="string"?JSON.parse(String(detail.payload_json)):detail.payload_json as RecordRow;}catch{}
  const fieldLabels:Record<string,string>={notes:"处理结果"};
  for(const field of ((payload?.template_snapshot as TicketSnapshot|undefined)?.template.fields??[]))fieldLabels[field.key]=field.label;
@@ -58,7 +86,7 @@ export default function Tasks(){
  const [advanced,setAdvanced]=useState(false);
  const isFiltered=Boolean(q||state||type||group||tag||priority||slaState);
  const clearFilters=()=>{setQ("");setState("");setType("");setGroup("");setTag("");setPriority("");setSlaState("");};
- return <div className="st-ticket-workspace"><PageHeading eyebrow="3COOL / 工单队列" title="工单中心" description="在同一队列跟进任务、服务工单与 SLA。业务截止时间和 SLA 分开记录。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload} disabled={loading}><RefreshCcw size={15}/> 刷新</button><button className="btn btn-primary" onClick={openCreate}><Plus size={15}/> 新建服务工单</button></div>}/>
+ return <div className="st-ticket-workspace"><PageHeading eyebrow="3COOL / 工单队列" title="工单中心" description="在同一队列跟进任务、服务工单与 SLA。业务截止时间和 SLA 分开记录。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload} disabled={loading}><RefreshCcw size={15}/> 刷新</button><button type="button" className="btn" onClick={openBatch}><Send size={15}/> 批量派单</button><button className="btn btn-primary" onClick={openCreate}><Plus size={15}/> 新建服务工单</button></div>}/>
  <PageFrame kind="workbench" label="工单队列"><div className="st-ticket-queue">
  <nav className="st-queue-tabs" aria-label="工单状态快捷筛选">{QUEUES.map(queue=><button type="button" key={queue.value} aria-pressed={state===queue.value} onClick={()=>setState(queue.value)}>{queue.label}</button>)}</nav>
  <div className="st-queue-toolbar">
@@ -99,6 +127,30 @@ export default function Tasks(){
  <Feedback error={templateError}/>
  <div className="info-note">创建时将按工单类型和优先级快照 SLA，业务截止时间与 SLA 解决时限分别记录。</div>
  <Feedback error={action.error} message={action.message}/><div className="form-actions"><button type="button" className="btn" onClick={()=>setNewTicket(false)}>取消</button><SubmitButton busy={action.busy}>创建并下发</SubmitButton></div>
+ </form></Modal>}
+ {batchOpen&&<Modal title="批量派发服务工单" onClose={()=>setBatchOpen(false)}><form onSubmit={createBatchTickets}>
+ <Field label="工单标题"><input required maxLength={240} value={batchForm.title} onChange={e=>setBatchForm(v=>({...v,title:e.target.value}))} placeholder="例如 本周客诉巡检工单"/></Field>
+ <Field label="详细内容"><textarea required maxLength={3000} rows={3} value={batchForm.description} onChange={e=>setBatchForm(v=>({...v,description:e.target.value}))}/></Field>
+ <div className="form-grid">
+  <Field label="优先级"><select value={batchForm.priority} onChange={e=>setBatchForm(v=>({...v,priority:e.target.value}))}><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select></Field>
+  <Field label="工单业务截止时间"><input required type="datetime-local" value={batchForm.deadline} onChange={e=>setBatchForm(v=>({...v,deadline:e.target.value}))}/></Field>
+ </div>
+ <Field label={`按分组或标签筛选执行人（在用客服/官方助理 · 符合 ${filteredBatchStaff.length} 人 · 已选 ${batchSelected.length} 人）`}>
+  <div className="form-grid" style={{marginBottom:8}}>
+   <select aria-label="批量派单分组筛选" className="filter-select" value={batchForm.groupName} onChange={e=>setBatchForm(v=>({...v,groupName:e.target.value}))}><option value="">全部分组</option>{groups.map(g=><option key={String(g.id)} value={String(g.name)}>{String(g.name)}</option>)}</select>
+   <select aria-label="批量派单标签筛选" className="filter-select" value={batchForm.tagId} onChange={e=>setBatchForm(v=>({...v,tagId:e.target.value}))}><option value="">全部标签</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select>
+  </div>
+  <div className="inline-actions" style={{marginBottom:8}}>
+   <button type="button" className="btn btn-sm" onClick={selectAllBatchFiltered} disabled={filteredBatchStaff.length===0}>全选当前筛选 ({filteredBatchStaff.length})</button>
+   <button type="button" className="btn btn-sm" onClick={()=>setBatchSelected([])} disabled={batchSelected.length===0}>清空已选</button>
+  </div>
+  <div className="multi-picker">{filteredBatchStaff.map(p=><label key={String(p.id)} className="person-choice"><input type="checkbox" checked={batchSelected.includes(Number(p.id))} onChange={()=>toggleBatchPerson(Number(p.id))}/><span>{String(p.person_no)} · {String(p.name)} <small>{String(p.group_name??"未分组")}{p.tag_names?` · ${String(p.tag_names)}`:""}</small></span></label>)}{filteredBatchStaff.length===0&&<p className="muted small">当前分组/标签下无可用客服或官方助理。</p>}</div>
+ </Field>
+ <Field label="工单模板"><select value={templateKey} onChange={e=>{setTemplateKey(e.target.value);setFieldValues({});}}><option value="">普通工单（不使用模板）</option>{templates.map(t=><option key={t.key} value={t.key}>{t.title} · v{t.version}</option>)}</select></Field>
+ {template&&<TicketFields fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={fieldValues} onChange={setFieldValues} packages={packages}/>}
+ <Feedback error={templateError}/>
+ <div className="info-note">将为每位已选执行人生成独立工单及 SLA 计时，并自动进入通知投递队列（单次最多 100 人）。</div>
+ <Feedback error={action.error} message={action.message}/><div className="form-actions"><button type="button" className="btn" onClick={()=>setBatchOpen(false)}>取消</button><SubmitButton busy={action.busy} disabled={batchSelected.length===0}><Send size={15}/> 批量派发 {batchSelected.length} 条工单</SubmitButton></div>
  </form></Modal>}
  {detail&&<Modal title={`工单详情 · ${String(detail.task_no)}`} onClose={()=>setDetail(null)}>
  <div className="detail-list">{[["工单名称",detail.title],["工单类型",display(detail.type,typeMap)],["状态",display(detail.status)],["执行人员",detail.assignee_name],["优先级",display(detail.priority)],["业务截止时间",formatDate(detail.due_at)]].map(([k,v])=><div className="detail-field" key={String(k)}><label>{String(k)}</label><strong>{String(v)}</strong></div>)}</div>
