@@ -169,28 +169,43 @@ function expired(row: Record<string, unknown>): boolean {
   return row.purged_at != null || (row.retention_until != null && (instant(row.retention_until)?.getTime() ?? 0) <= Date.now());
 }
 
+/** 越权下载拒绝留痕，便于安全审计。 */
+async function denyDownload(actorId: number, attachmentId: number, purpose: string | null, reason: string): Promise<never> {
+  await execute(
+    "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,after_json) VALUES(?,?,?,?,CAST(? AS jsonb))",
+    actorId,
+    "attachment",
+    String(attachmentId),
+    "DOWNLOAD_DENIED",
+    JSON.stringify({ purpose, reason }),
+  );
+  throw new ApiError(403, reason);
+}
+
 export async function attachmentDownload(ctx: Ctx): Promise<Response> {
   const actor = caller(ctx);
   const attachmentId = longParam(ctx.params.id);
   const meta = await one("SELECT * FROM attachments WHERE id=?", attachmentId);
   const purpose = str(meta.purpose);
-  if (purpose === "PRIVATE_MESSAGE" && !isAdmin(actor)) throw new ApiError(403, "私信截图仅管理人员可下载");
+  if (purpose === "PRIVATE_MESSAGE" && !isAdmin(actor)) {
+    return denyDownload(actor.id, attachmentId, purpose, "私信截图仅管理人员可下载");
+  }
   if (purpose === "TICKET_MEDIA" && !isAdmin(actor)) {
     const owner = num(meta.owner_user_id);
     if (owner === actor.id) {
       // 上传者本人在提交前即可预览自己刚上传的媒体。
     } else {
-      if (actor.personId === null) throw new ApiError(403, "无附件访问权限");
+      if (actor.personId === null) return denyDownload(actor.id, attachmentId, purpose, "无附件访问权限");
       const allowed = await optional(
         "SELECT t.id FROM tasks t JOIN ticket_material_assets m ON m.task_id=t.id WHERE t.assignee_id=? AND m.attachment_id=? AND t.status NOT IN ('CANCELLED','STOPPED') LIMIT 1",
         actor.personId,
         attachmentId,
       );
-      if (allowed === null) throw new ApiError(403, "无附件访问权限");
+      if (allowed === null) return denyDownload(actor.id, attachmentId, purpose, "无附件访问权限");
     }
   }
   if (purpose === "CONTENT" && !isAdmin(actor)) {
-    if (actor.personId === null) throw new ApiError(403, "无素材访问权限");
+    if (actor.personId === null) return denyDownload(actor.id, attachmentId, purpose, "无素材访问权限");
     const jsonId = JSON.stringify(attachmentId);
     let allowed = await optional(
       "SELECT t.id FROM tasks t JOIN publish_batches b ON b.id=t.batch_id JOIN content_packages p ON p.id=b.content_id WHERE t.assignee_id=? AND (p.asset_ids_json @> CAST(? AS jsonb)) LIMIT 1",
@@ -204,7 +219,7 @@ export async function attachmentDownload(ctx: Ctx): Promise<Response> {
         attachmentId,
       );
     }
-    if (allowed === null) throw new ApiError(403, "无素材访问权限");
+    if (allowed === null) return denyDownload(actor.id, attachmentId, purpose, "无素材访问权限");
   }
   if (expired(meta)) {
     throw new ApiError(410, "该附件已超过保留期并按隐私策略清理");

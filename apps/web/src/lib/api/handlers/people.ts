@@ -371,7 +371,15 @@ export async function createAccount(ctx: Ctx) {
   const platform = platformRaw === null ? "douyin" : platformRaw.trim();
   if (platform !== "douyin") throw new ApiError(400, "首版仅支持抖音账号档案");
   const url = canonicalProfileDouyin(String(ctx.body.profileUrl));
-  const externalUid = textValue(ctx.body.externalUid);
+  const externalUid = blank(textValue(ctx.body.externalUid)) ? null : String(ctx.body.externalUid).trim();
+  if (externalUid !== null) {
+    const bound = await optional(
+      "SELECT id,person_id FROM social_accounts WHERE platform=? AND external_uid=? AND status='ACTIVE' LIMIT 1",
+      platform,
+      externalUid,
+    );
+    if (bound) throw new ApiError(409, "该平台 UID 已绑定其他启用账号；请先在账号管理中停用原账号或复用同一人员档案");
+  }
   const id = await insert(
     "INSERT INTO social_accounts(person_id,platform,nickname,external_uid,profile_url) VALUES(?,?,?,?,?)",
     personId,
@@ -380,8 +388,99 @@ export async function createAccount(ctx: Ctx) {
     externalUid,
     url,
   );
+  await execute(
+    "INSERT INTO social_account_history(account_id,person_id,action,after_json,actor_user_id) VALUES(?,?,?,CAST(? AS jsonb),?)",
+    id,
+    personId,
+    "BIND",
+    JSON.stringify({ platform, nickname, external_uid: externalUid, profile_url: url }),
+    actor.id,
+  );
   await record(actor.id, "social_account", id, "BIND", { person_id: personId });
   return one("SELECT * FROM social_accounts WHERE id=?", id);
+}
+
+/** 账号总览：管理端按人员查看全部绑定账号与状态。 */
+export async function listAllAccounts(ctx: Ctx) {
+  requireAdmin(ctx.user!);
+  return list(
+    "SELECT a.*,p.name AS person_name,p.person_no,p.person_type,p.group_name,p.status AS person_status "
+      + "FROM social_accounts a JOIN people p ON p.id=a.person_id "
+      + "ORDER BY p.id DESC,a.id DESC LIMIT 1000",
+  );
+}
+
+/** 账号变更（昵称/主页/UID/状态）；变更写入 history，UID 冲突返回 409。 */
+export async function updateAccount(ctx: Ctx) {
+  const actor = requireAdmin(ctx.user!);
+  const accountId = pathId(ctx.params.id);
+  const account = await one("SELECT * FROM social_accounts WHERE id=? FOR UPDATE", accountId);
+  const before = {
+    nickname: account.nickname,
+    external_uid: account.external_uid,
+    profile_url: account.profile_url,
+    status: account.status,
+  };
+  const next: Record<string, unknown> = { ...before };
+  if (ctx.body.nickname !== null && ctx.body.nickname !== undefined) {
+    next.nickname = required(ctx.body.nickname, "账号昵称", 160);
+  }
+  if (ctx.body.profileUrl !== null && ctx.body.profileUrl !== undefined) {
+    next.profile_url = canonicalProfileDouyin(String(ctx.body.profileUrl));
+  }
+  if (ctx.body.externalUid !== null && ctx.body.externalUid !== undefined) {
+    const raw = String(ctx.body.externalUid).trim();
+    next.external_uid = raw === "" ? null : raw;
+  }
+  if (ctx.body.status !== null && ctx.body.status !== undefined) {
+    const status = String(ctx.body.status);
+    if (!["ACTIVE", "INACTIVE", "CONFLICT"].includes(status)) throw new ApiError(400, "账号状态不合法");
+    next.status = status;
+  }
+  if (next.external_uid !== null && next.status === "ACTIVE") {
+    const bound = await optional(
+      "SELECT id FROM social_accounts WHERE platform=? AND external_uid=? AND status='ACTIVE' AND id<>? LIMIT 1",
+      account.platform,
+      next.external_uid,
+      accountId,
+    );
+    if (bound) throw new ApiError(409, "该平台 UID 已绑定其他启用账号");
+  }
+  try {
+    await execute(
+      "UPDATE social_accounts SET nickname=?,external_uid=?,profile_url=?,status=? WHERE id=?",
+      next.nickname,
+      next.external_uid,
+      next.profile_url,
+      next.status,
+      accountId,
+    );
+  } catch (error) {
+    if (error instanceof DbConflictError) throw new ApiError(409, "该平台 UID 已绑定其他启用账号");
+    throw error;
+  }
+  const action = next.external_uid !== before.external_uid ? "REBIND" : "UPDATE";
+  await execute(
+    "INSERT INTO social_account_history(account_id,person_id,action,before_json,after_json,actor_user_id) VALUES(?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?)",
+    accountId,
+    account.person_id,
+    action,
+    JSON.stringify(before),
+    JSON.stringify(next),
+    actor.id,
+  );
+  await record(actor.id, "social_account", accountId, action, { before, after: next });
+  return one("SELECT * FROM social_accounts WHERE id=?", accountId);
+}
+
+export async function listAccountHistory(ctx: Ctx) {
+  requireAdmin(ctx.user!);
+  const accountId = pathId(ctx.params.id);
+  await one("SELECT id FROM social_accounts WHERE id=?", accountId);
+  return list(
+    "SELECT h.*,u.username AS actor_name FROM social_account_history h LEFT JOIN users u ON u.id=h.actor_user_id WHERE h.account_id=? ORDER BY h.id DESC LIMIT 200",
+    accountId,
+  );
 }
 
 export async function createCredentials(ctx: Ctx) {

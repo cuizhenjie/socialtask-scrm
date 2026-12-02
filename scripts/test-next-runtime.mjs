@@ -51,6 +51,8 @@ try {
   await execSql("migrations/20261201_wecom_bot.sql");
   await execSql("migrations/20261202_wecom_bot_worker_status.sql");
   await execSql("migrations/20261202_wecom_bot_worker_status.sql");
+  await execSql("migrations/20261203_p0_identity_transactions.sql");
+  await execSql("migrations/20261203_p0_identity_transactions.sql"); // safe re-application
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
@@ -281,6 +283,85 @@ try {
   await post(`tasks/${ticket.id}/submissions`, workerToken, { payload: { notes: "完成", fieldValues: { response: "已处理" } } });
   assert.equal((await post(`tasks/${ticket.id}/review`, admin, { decision: "APPROVE" })).status, "COMPLETED");
   statusReport++;
+
+  // --- P0/P1 core scenarios: identity, dual first contact, stop, next-day followup ---
+  const authorPerson = await post("people", admin, { personNo: "101", name: "Synthetic Author", personType: "author", groupName: "测试组", wecomUserId: "fixture_author" });
+  await post(`people/${authorPerson.id}/credentials`, admin, { username: "fixture-author", password: standby });
+  const authorToken = (await auth("fixture-author", standby)).access_token;
+  const assistantPerson = await post("people", admin, { personNo: "102", name: "Synthetic Assistant", personType: "assistant", groupName: "测试组", wecomUserId: "fixture_assistant" });
+  await post(`people/${assistantPerson.id}/credentials`, admin, { username: "fixture-assistant", password: standby });
+  const assistantToken = (await auth("fixture-assistant", standby)).access_token;
+  const followupStaff = await post("people", admin, { personNo: "103", name: "Synthetic Followup", personType: "support", groupName: "第三组", wecomUserId: "fixture_followup" });
+  await post(`people/${followupStaff.id}/accounts`, admin, { nickname: "回访客服号", externalUid: "followup-uid", profileUrl: "https://www.douyin.com/user/followup" });
+
+  // 账号 UID 唯一：另一人员重复绑定同一 UID 必须 409。
+  const authorAccount = await post(`people/${authorPerson.id}/accounts`, admin, { nickname: "作者号", externalUid: "author-uid", profileUrl: "https://www.douyin.com/user/author" });
+  await post(`people/${assistantPerson.id}/accounts`, admin, { nickname: "重复号", externalUid: "author-uid", profileUrl: "https://www.douyin.com/user/dup" }, 409);
+  const history = await api(`accounts/${authorAccount.id}/history`, { token: admin });
+  assert.equal(history.length, 1);
+
+  const customerPath = (id) => `customers/${id}`;
+  const createCustomer = (extra) => post("customers", admin, { nickname: "匿名客户", contactAllowed: true, consentBasis: "客户主动留言咨询并同意平台私信答复", ...extra });
+  const c1 = await createCustomer({ externalUid: "customer-uid-1" });
+  const c1Again = await createCustomer({ externalUid: "customer-uid-1" });
+  assert.equal(c1Again.id, c1.id, "同 UID 客户必须复用同一档案");
+  assert.equal(c1Again.identity_status, "VERIFIED");
+
+  // 客户跨作品：手工准备两个已核验作品与一条评论，再验证 comment → customer 来源打通。
+  const workA = await pg.query("INSERT INTO tasks(task_no,title,type,assignee_id,due_at,payload_json) VALUES('PUB-CROSS-A','跨作品 A','PUBLISH',$1,now()+interval '1 day','{}') RETURNING id", [authorPerson.id]);
+  const workB = await pg.query("INSERT INTO tasks(task_no,title,type,assignee_id,due_at,payload_json) VALUES('PUB-CROSS-B','跨作品 B','PUBLISH',$1,now()+interval '1 day','{}') RETURNING id", [authorPerson.id]);
+  const crossA = await pg.query("INSERT INTO works(task_id,author_person_id,work_url,url_hash,verify_status) VALUES($1,$2,'https://www.douyin.com/video/cross-a',$3,'VERIFIED') RETURNING id", [workA.rows[0].id, authorPerson.id, "a".repeat(63) + "1"]);
+  const crossB = await pg.query("INSERT INTO works(task_id,author_person_id,work_url,url_hash,verify_status) VALUES($1,$2,'https://www.douyin.com/video/cross-b',$3,'VERIFIED') RETURNING id", [workB.rows[0].id, authorPerson.id, "b".repeat(63) + "2"]);
+  const crossComment = await post(`works/${crossA.rows[0].id}/comments`, admin, { nickname: "匿名客户", content: "想咨询一下" });
+  await createCustomer({ externalUid: "customer-uid-1", sourceWorkId: Number(crossB.rows[0].id) });
+  await createCustomer({ externalUid: "customer-uid-1", sourceCommentId: crossComment.id });
+  const crossDetail = await api(customerPath(c1.id), { token: admin });
+  assert.ok(crossDetail.sources.length >= 2, "客户来源应包含评论来源与另一作品来源");
+  assert.equal(Number(crossDetail.sources.find((s) => Number(s.comment_id) === crossComment.id).work_id), Number(crossA.rows[0].id), "评论来源应自动推导所属作品");
+
+  const round1 = (customer) => post(`${customerPath(customer.id)}/contact-rounds`, admin, { authorId: authorPerson.id, assistantId: assistantPerson.id, privateMessage: "您好，这里是官方账号，针对您主动咨询的问题为您答复。", deadline: new Date(Date.now() + 86_400_000).toISOString() });
+  const stopRound = await round1(c1);
+  const c2 = await createCustomer({ externalUid: "customer-uid-2" });
+  const followRound = await round1(c2);
+
+  // 首轮双路联系：作者与助理各一条任务。
+  const stopTasks = await api("tasks", { token: admin });
+  assert.equal(stopTasks.filter((t) => Number(t.round_id) === Number(stopRound.id)).length, 2);
+
+  async function submitContact(taskId, token, replyStatus) {
+    const shot = await upload("PRIVATE_MESSAGE", token);
+    return post(`tasks/${taskId}/submissions`, token, { payload: { reply_status: replyStatus, note: "自动化验收", identity_confirmed: true, intent: "LOW", continue_contact: replyStatus === "NO_REPLY" ? "UNKNOWN" : "NO" }, attachmentId: shot.id });
+  }
+  const stopAuthor = await submitContact(stopRound.author_task_id, authorToken, "REPLIED");
+  assert.equal(stopAuthor.status, "SUBMITTED");
+  const stoppedOther = await api(`tasks/${stopRound.assistant_task_id}`, { token: admin });
+  assert.equal(stoppedOther.status, "STOPPED", "任一方回复后其他联系任务必须停止");
+  const stoppedCustomer = await api(customerPath(c1.id), { token: admin });
+  assert.equal(stoppedCustomer.status, "RESPONDED");
+  const stopTransitions = stoppedOther.transitions.map((t) => t.to_status);
+  assert.ok(stopTransitions.includes("STOPPED"));
+
+  // 次日回访：两路均未回复、审核通过且首轮完成于昨日，调度器创建回访轮次。
+  const followCustomerId = c2.id;
+  assert.ok(followCustomerId, "回访客户轮次必须存在");
+  await submitContact(followRound.author_task_id, authorToken, "NO_REPLY");
+  await submitContact(followRound.assistant_task_id, assistantToken, "NO_REPLY");
+  await post(`tasks/${followRound.author_task_id}/review`, admin, { decision: "APPROVE" });
+  await post(`tasks/${followRound.assistant_task_id}/review`, admin, { decision: "APPROVE" });
+  await pg.exec("ALTER TABLE tasks DISABLE TRIGGER trg_tasks_updated_at");
+  await pg.query("UPDATE tasks SET updated_at=CURRENT_TIMESTAMP - INTERVAL '1 day' WHERE round_id=$1", [followRound.id]);
+  await pg.exec("ALTER TABLE tasks ENABLE TRIGGER trg_tasks_updated_at");
+  const tick = await post("ops/tick", admin, {});
+  assert.ok(!tick.failed.includes("followups"), "回访调度不能失败");
+  assert.ok(Number(tick.followups.created) >= 1, "应创建次日回访任务");
+  const followups = await api("customers/followups", { token: admin });
+  const followRow = followups.find((row) => Number(row.id) === Number(followCustomerId));
+  assert.ok(followRow && ["PENDING", "REWORK"].includes(String(followRow.task_status)), "回访工作台应显示待回访任务");
+  const followDetail = await api(customerPath(c2.id), { token: admin });
+  assert.ok(followDetail.attempts.length >= 2, "联系证据应按次留存");
+  assert.ok(followDetail.contact_rounds.some((r) => Number(r.round_no) === 2 && r.round_type === "FOLLOWUP"), "应存在次日回访轮次");
+  statusReport++;
+
   await post("ticket-templates", admin, { key: "media", expectedVersion: 0, title: "媒体模板",
     fields: [
       { key: "photo", label: "图片", kind: "IMAGE", phase: "DISPATCH", required: true },

@@ -6,12 +6,15 @@ import {
   createGroup,
   createPerson,
   createTag,
+  listAccountHistory,
   listAccounts,
+  listAllAccounts,
   listAssignees,
   listGroups,
   listPeople,
   listTags,
   setPersonTags,
+  updateAccount,
   updatePerson,
 } from "./handlers/people";
 
@@ -29,5 +32,8 @@ export const routes: Route[] = [
   { method: "PUT", path: "people/:id/tags", handler: (ctx) => setPersonTags(ctx) },
   { method: "GET", path: "people/:id/accounts", handler: (ctx) => listAccounts(ctx) },
   { method: "POST", path: "people/:id/accounts", handler: (ctx) => createAccount(ctx) },
+  { method: "GET", path: "accounts", handler: (ctx) => listAllAccounts(ctx) },
+  { method: "PATCH", path: "accounts/:id", handler: (ctx) => updateAccount(ctx) },
+  { method: "GET", path: "accounts/:id/history", handler: (ctx) => listAccountHistory(ctx) },
   { method: "POST", path: "people/:id/credentials", handler: (ctx) => createCredentials(ctx) },
 ];

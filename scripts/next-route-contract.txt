@@ -1,9 +1,12 @@
 # Normalized HTTP method and route. Update intentionally with API changes.
+GET accounts
+GET accounts/:parameter/history
 GET attachments/:parameter
 GET audit-logs
 GET comments
 GET content-packages
 GET customers
+GET customers/followups
 GET customers/:parameter
 GET customers/:parameter/timeline
 GET customers/segments
@@ -41,6 +44,7 @@ GET wecom/inbox/conversations/:parameter/tickets
 GET wecom/inbox/messages/:parameter/media
 GET works
 GET works/:parameter/comments
+PATCH accounts/:parameter
 PATCH people/:parameter
 POST attachments
 POST auth/login
@@ -53,6 +57,8 @@ POST customers
 POST customers/:parameter/contact-permission
 POST customers/:parameter/contact-rounds
 POST customers/:parameter/do-not-contact
+POST customers/:parameter/merge
+POST customers/:parameter/verify-identity
 POST customers/segments
 POST customers/tags
 POST kf/sync

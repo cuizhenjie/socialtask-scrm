@@ -62,7 +62,7 @@ export async function remindDue(): Promise<Record<string, number>> {
     if (dueAt && dueAt < now && (task.overdue_at === null || task.overdue_at === undefined)) {
       await execute("UPDATE tasks SET overdue_at=? WHERE id=?", now.toISOString(), id);
       overdue++;
-      await notifyTask(id, Number(task.assignee_id), "TASK_OVERDUE", "任务已超时", `TASK:${id}:OVERDUE`);
+      await notifyTask(id, Number(task.assignee_id), "TASK_OVERDUE", "任务已超时", `TASK:${id}:A${num(task.assignee_version)}:OVERDUE`);
     }
     const nextRemind = task.next_remind_at ? instant(task.next_remind_at) : null;
     if (!nextRemind || nextRemind > now) continue;
@@ -76,11 +76,19 @@ export async function remindDue(): Promise<Record<string, number>> {
       atLimit ? null : new Date(now.getTime() + interval * 60_000).toISOString(),
       id,
     );
-    await notifyTask(id, Number(task.assignee_id), "TASK_REMINDER", `第${next}次催办，请打开任务处理`, `TASK:${id}:REMIND:${next}`);
+    await notifyTask(id, Number(task.assignee_id), "TASK_REMINDER", `第${next}次催办，请打开任务处理`, `TASK:${id}:A${num(task.assignee_version)}:REMIND:${next}`);
+    await execute(
+      "INSERT INTO reminder_history(task_id,assignee_id,assignee_version,reminder_no,event_key) VALUES(?,?,?,?,?) ON CONFLICT (event_key) DO NOTHING",
+      id,
+      Number(task.assignee_id),
+      num(task.assignee_version),
+      next,
+      `TASK:${id}:A${num(task.assignee_version)}:REMIND:${next}`,
+    );
     if (atLimit) {
       await execute(
         "INSERT INTO notifications(event_key,task_id,person_id,event_type,details,state) VALUES(?,?,NULL,'ADMIN_ESCALATION',?,'WORKBENCH') ON CONFLICT (event_key) DO NOTHING",
-        `TASK:${id}:LIMIT`,
+        `TASK:${id}:A${num(task.assignee_version)}:LIMIT`,
         id,
         "任务已达到催办上限，需要管理员人工处理",
       );
@@ -110,7 +118,7 @@ export async function createFollowups(): Promise<Record<string, number>> {
     }
     if (await optional("SELECT id FROM contact_rounds WHERE customer_id=? AND round_no=2", customerId)) continue;
     const attempts: Row[] = await list(
-      "SELECT t.type,t.status,t.updated_at,a.reply_status FROM tasks t LEFT JOIN contact_attempts a ON a.task_id=t.id WHERE t.round_id=? AND t.type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT')",
+      "SELECT t.type,t.status,t.updated_at,a.reply_status FROM tasks t LEFT JOIN LATERAL (SELECT reply_status FROM contact_attempts ca WHERE ca.task_id=t.id ORDER BY ca.attempt_no DESC LIMIT 1) a ON TRUE WHERE t.round_id=? AND t.type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT')",
       num(row.round_id),
     );
     if (attempts.length !== 2 || attempts.some((item) => str(item.status) !== "COMPLETED")) continue;
@@ -136,7 +144,7 @@ export async function createFollowups(): Promise<Record<string, number>> {
       noStaff++;
       continue;
     }
-    const round = await insert("INSERT INTO contact_rounds(customer_id,round_no) VALUES(?,2)", customerId);
+    const round = await insert("INSERT INTO contact_rounds(customer_id,round_no,round_type,eligibility_date) VALUES(?,2,'FOLLOWUP',CURRENT_DATE)", customerId);
     const task = await newTask(
       "FOLLOWUP",
       "次日授权客服回访",
@@ -155,7 +163,7 @@ export async function createFollowups(): Promise<Record<string, number>> {
       3,
       null,
     );
-    await execute("UPDATE customers SET status='FOLLOWUP_PENDING' WHERE id=?", customerId);
+    await execute("UPDATE customers SET status='FOLLOWUP_PENDING',current_owner_id=? WHERE id=?", Number(staff.id), customerId);
     await execute(
       "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,after_json) VALUES(?,?,?,?,CAST(? AS jsonb))",
       null,

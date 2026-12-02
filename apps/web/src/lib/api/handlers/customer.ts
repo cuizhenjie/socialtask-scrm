@@ -105,13 +105,14 @@ async function notifyTask(taskId: number, personId: number, event: string, messa
   );
 }
 
-async function audit(actorId: number, entity: string, entityId: number, action: string, after: unknown): Promise<void> {
+async function audit(actorId: number, entity: string, entityId: number, action: string, after: unknown, before: unknown = null): Promise<void> {
   await execute(
-    "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,after_json) VALUES(?,?,?,?,CAST(? AS jsonb))",
+    "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,before_json,after_json) VALUES(?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb))",
     actorId,
     entity,
     String(entityId),
     action,
+    before === null ? null : JSON.stringify(before),
     after === null ? null : JSON.stringify(after),
   );
 }
@@ -267,26 +268,28 @@ export async function createCustomer(ctx: Ctx): Promise<Row> {
   const user = requireAdmin(caller(ctx));
   const body = ctx.body;
   const nickname = required(body.nickname, "客户昵称", 160);
-  const identityVerified = flag(body.identityVerified);
   const contactAllowed = flag(body.contactAllowed);
   const consentBasis = optionalText(body.consentBasis);
   if (contactAllowed) requirePermission(true, false, consentBasis);
-  const sourceWorkId = optionalLong(body.sourceWorkId);
+  // 身份是否核验由服务端判定：命中既有身份=已核验；仅录入 UID/主页=待核验；都没提供=未核验。
+  let sourceWorkId = optionalLong(body.sourceWorkId);
   const sourceCommentId = optionalLong(body.sourceCommentId);
-  if (sourceCommentId !== null && sourceWorkId === null) {
-    throw new ApiError(400, "关联评论时必须指定来源作品");
+  if (sourceCommentId !== null) {
+    const comment = await one("SELECT work_id FROM comments WHERE id=?", sourceCommentId);
+    const commentWorkId = num(comment.work_id);
+    if (sourceWorkId !== null && sourceWorkId !== commentWorkId) {
+      throw new ApiError(409, "原始评论不属于指定作品");
+    }
+    sourceWorkId = commentWorkId;
   }
   const identities = new Map<string, string>();
-  if (identityVerified) {
-    const externalUid = optionalText(body.externalUid);
-    if (externalUid !== null && externalUid.trim() !== "") {
-      identities.set("UID", sha256(externalUid.trim()));
-    }
-    const profileUrl = optionalText(body.profileUrl);
-    if (profileUrl !== null && profileUrl.trim() !== "") {
-      identities.set("PROFILE", sha256(canonicalProfileDouyin(profileUrl)));
-    }
-    if (identities.size === 0) throw new ApiError(400, "已核验客户必须提供 UID 或账号主页");
+  const externalUid = optionalText(body.externalUid);
+  if (externalUid !== null && externalUid.trim() !== "") {
+    identities.set("UID", sha256(externalUid.trim()));
+  }
+  const profileUrl = optionalText(body.profileUrl);
+  if (profileUrl !== null && profileUrl.trim() !== "") {
+    identities.set("PROFILE", sha256(canonicalProfileDouyin(profileUrl)));
   }
   const matches = new Set<number>();
   for (const [kind, hash] of identities) {
@@ -300,19 +303,31 @@ export async function createCustomer(ctx: Ctx): Promise<Row> {
   if (matches.size > 1) {
     throw new ApiError(409, "身份信息指向不同客户，需要管理员核验合并，系统不会自动覆盖档案");
   }
+  const identityStatus = matches.size > 0 ? "VERIFIED" : identities.size > 0 ? "PENDING" : "UNVERIFIED";
   let customerId: number;
   if (matches.size === 0) {
     customerId = await insert(
-      "INSERT INTO customers(customer_no,nickname,status,contact_allowed,consent_basis) VALUES(?,?,?,?,?)",
+      "INSERT INTO customers(customer_no,nickname,status,contact_allowed,consent_basis,identity_status) VALUES(?,?,?,?,?,?)",
       businessNumber("C"),
       nickname,
       "NEW",
       contactAllowed,
       consentBasis,
+      identityStatus,
     );
-    await audit(user.id, "customer", customerId, "CREATE", { identity_verified: identityVerified });
+    await audit(user.id, "customer", customerId, "CREATE", {
+      identity_status: identityStatus,
+      source_work_id: sourceWorkId,
+      source_comment_id: sourceCommentId,
+    });
   } else {
     customerId = [...matches][0];
+    if (identityStatus === "VERIFIED") {
+      await execute(
+        "UPDATE customers SET identity_status='VERIFIED' WHERE id=? AND identity_status<>'VERIFIED'",
+        customerId,
+      );
+    }
   }
   for (const [kind, hash] of identities) {
     const found = await optional(
@@ -322,11 +337,15 @@ export async function createCustomer(ctx: Ctx): Promise<Row> {
     );
     if (!found) {
       await execute(
-        "INSERT INTO customer_identities(customer_id,platform,identity_kind,identity_hash) VALUES(?,?,?,?)",
+        "INSERT INTO customer_identities(customer_id,platform,identity_kind,identity_hash,verified,verification_source,verified_at,verified_by) VALUES(?,?,?,?,?,?,?,?)",
         customerId,
         "douyin",
         kind,
         hash,
+        matches.size > 0,
+        matches.size > 0 ? "MATCHED_EXISTING" : "PENDING_REVIEW",
+        matches.size > 0 ? new Date().toISOString() : null,
+        matches.size > 0 ? user.id : null,
       );
     } else if (num(found.customer_id) !== customerId) {
       throw new ApiError(409, "身份标识冲突，需要人工核验");
@@ -334,10 +353,6 @@ export async function createCustomer(ctx: Ctx): Promise<Row> {
   }
   if (sourceWorkId !== null) {
     await one("SELECT id FROM works WHERE id=?", sourceWorkId);
-    if (sourceCommentId !== null) {
-      const comment = await one("SELECT work_id FROM comments WHERE id=?", sourceCommentId);
-      if (num(comment.work_id) !== sourceWorkId) throw new ApiError(409, "原始评论不属于指定作品");
-    }
     const source = `W${sourceWorkId}-C${sourceCommentId === null ? 0 : sourceCommentId}`;
     await execute(
       "INSERT INTO customer_sources(customer_id,work_id,comment_id,source_key) VALUES(?,?,?,?) ON CONFLICT (customer_id,source_key) DO NOTHING",
@@ -348,6 +363,94 @@ export async function createCustomer(ctx: Ctx): Promise<Row> {
     );
   }
   return customerDetail(ctx, customerId);
+}
+
+/** 管理员人工核验客户身份；冲突状态必须先合并再核验。 */
+export async function verifyCustomer(ctx: Ctx): Promise<Row> {
+  const user = requireAdmin(caller(ctx));
+  const customerId = pathId(ctx.params.id);
+  const target = String(ctx.body.identityStatus ?? "VERIFIED");
+  if (!["VERIFIED", "CONFLICT", "PENDING"].includes(target)) throw new ApiError(400, "身份核验状态不合法");
+  const customer = await one("SELECT * FROM customers WHERE id=? FOR UPDATE", customerId);
+  if (str(customer.status) === "MERGED") throw new ApiError(409, "已合并客户不能单独核验");
+  const reason = optionalText(ctx.body.reason);
+  if (target === "CONFLICT" && (reason === null || reason.trim().length < 4)) {
+    throw new ApiError(400, "标记冲突时必须说明原因");
+  }
+  if (target === "VERIFIED") {
+    const identity = await optional("SELECT id FROM customer_identities WHERE customer_id=? LIMIT 1", customerId);
+    if (!identity) throw new ApiError(400, "客户尚未录入 UID 或主页，无法核验身份");
+  }
+  await execute("UPDATE customers SET identity_status=? WHERE id=?", target, customerId);
+  if (target === "VERIFIED") {
+    await execute(
+      "UPDATE customer_identities SET verified=TRUE,verification_source='MANUAL',verified_at=CURRENT_TIMESTAMP,verified_by=? WHERE customer_id=?",
+      user.id,
+      customerId,
+    );
+  }
+  await execute(
+    "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,before_json,after_json) VALUES(?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb))",
+    user.id,
+    "customer",
+    String(customerId),
+    "VERIFY_IDENTITY",
+    JSON.stringify({ identity_status: customer.identity_status }),
+    JSON.stringify({ identity_status: target, reason: reason ?? "" }),
+  );
+  return customerDetail(ctx, customerId);
+}
+
+/** 客户合并：迁移来源、轮次、任务、标签与身份，并保留合并审计。 */
+export async function mergeCustomer(ctx: Ctx): Promise<Row> {
+  const user = requireAdmin(caller(ctx));
+  const sourceId = pathId(ctx.params.id);
+  const targetId = requiredLong(ctx.body.targetCustomerId);
+  const reason = required(ctx.body.reason, "合并原因", 500);
+  const result = await one(
+    "SELECT public.socialtask_customer_merge(?,?,?,?) AS result",
+    sourceId,
+    targetId,
+    user.id,
+    reason,
+  );
+  const code = str(result.result) ?? "";
+  if (code === "NOT_FOUND") throw new ApiError(404, "客户不存在");
+  if (code === "INVALID_TARGET") throw new ApiError(400, "目标客户不合法");
+  if (code === "ALREADY_MERGED") throw new ApiError(409, "该客户已经合并");
+  if (code !== "OK") throw new ApiError(409, "客户合并失败，请刷新后重试");
+  return customerDetail(ctx, targetId);
+}
+
+/** 回访工作台：聚合次日回访轮次、执行人、截止时间与最近一次联系结果。 */
+export async function followupList(ctx: Ctx): Promise<Row[]> {
+  requireAdmin(caller(ctx));
+  const q = ctx.query.get("q");
+  const state = ctx.query.get("state");
+  let sql =
+    "SELECT c.id,c.customer_no,c.nickname,c.status,c.contact_allowed,c.do_not_contact,c.identity_status,"
+    + "r.id AS round_id,r.status AS round_status,r.eligibility_date,"
+    + "t.id AS task_id,t.task_no,t.status AS task_status,t.assignee_id,p.name AS assignee_name,t.due_at,"
+    + "(SELECT COUNT(*) FROM contact_attempts a WHERE a.task_id=t.id) AS attempt_count,"
+    + "(SELECT a.reply_status FROM contact_attempts a WHERE a.task_id=t.id ORDER BY a.attempt_no DESC LIMIT 1) AS latest_reply "
+    + "FROM customers c JOIN contact_rounds r ON r.customer_id=c.id AND r.round_no=2 "
+    + "LEFT JOIN tasks t ON t.round_id=r.id AND t.type='FOLLOWUP' LEFT JOIN people p ON p.id=t.assignee_id "
+    + "WHERE c.status<>'MERGED'";
+  const args: unknown[] = [];
+  if (q !== null && q.trim() !== "") {
+    sql += " AND (c.customer_no LIKE ? OR c.nickname LIKE ?)";
+    const pattern = `%${q.trim()}%`;
+    args.push(pattern, pattern);
+  }
+  if (state !== null && state.trim() !== "") {
+    if (state === "PENDING") sql += " AND (t.status IS NULL OR t.status IN ('PENDING','REWORK'))";
+    else if (state === "SUBMITTED") sql += " AND t.status='SUBMITTED'";
+    else if (state === "DONE") sql += " AND t.status='COMPLETED'";
+    else if (state === "BLOCKED") sql += " AND (c.do_not_contact=TRUE OR c.status IN ('REFUSED','RESPONDED'))";
+    else throw new ApiError(400, "回访筛选值不合法");
+  }
+  sql += " ORDER BY COALESCE(r.eligibility_date, CURRENT_DATE) ASC,r.id DESC LIMIT 500";
+  return list(sql, ...args);
 }
 
 export async function customerDetail(ctx: Ctx, customerId: number): Promise<Row> {
@@ -372,13 +475,30 @@ export async function customerDetail(ctx: Ctx, customerId: number): Promise<Row>
     );
     result.tags = tags;
     result.tag_ids = tags.map((tag) => num(tag.id));
+    result.identities = await list(
+      "SELECT id,platform,identity_kind,verified,verification_source,verified_at,created_at FROM customer_identities WHERE customer_id=? ORDER BY id",
+      customerId,
+    );
+    result.owner = customer.current_owner_id === null || customer.current_owner_id === undefined
+      ? null
+      : await optional("SELECT id,name,person_no FROM people WHERE id=?", customer.current_owner_id);
+    result.merged_from = await list(
+      "SELECT id,customer_no,nickname,status FROM customers WHERE merged_into_id=? ORDER BY id",
+      customerId,
+    );
   }
   result.sources = await list(
     "SELECT s.id,s.work_id,s.comment_id,w.work_url FROM customer_sources s JOIN works w ON w.id=s.work_id WHERE s.customer_id=? ORDER BY s.id",
     customerId,
   );
   result.contact_rounds = await list(
-    "SELECT id,round_no,status,created_at FROM contact_rounds WHERE customer_id=? ORDER BY round_no",
+    "SELECT id,round_no,round_type,eligibility_date,status,created_at FROM contact_rounds WHERE customer_id=? ORDER BY round_no",
+    customerId,
+  );
+  result.attempts = await list(
+    "SELECT a.id,a.task_id,a.round_id,a.person_id,p.name AS person_name,a.reply_status,a.attachment_id,a.attempt_no,a.note,a.created_at "
+      + "FROM contact_attempts a JOIN tasks t ON t.id=a.task_id LEFT JOIN people p ON p.id=a.person_id "
+      + "WHERE t.customer_id=? ORDER BY a.id DESC LIMIT 100",
     customerId,
   );
   result.timeline = await list(
@@ -408,7 +528,10 @@ export async function updatePermission(ctx: Ctx): Promise<Row> {
   }
   if (contactAllowed) requirePermission(true, false, consentBasis);
   await execute("UPDATE customers SET contact_allowed=?,consent_basis=? WHERE id=?", contactAllowed, consentBasis, customerId);
-  await audit(user.id, "customer", customerId, "CONTACT_PERMISSION", { allowed: contactAllowed });
+  await audit(user.id, "customer", customerId, "CONTACT_PERMISSION", { allowed: contactAllowed, consent_basis: consentBasis }, {
+    contact_allowed: bool(customer.contact_allowed),
+    consent_basis: str(customer.consent_basis),
+  });
   return customerDetail(ctx, customerId);
 }
 
@@ -416,7 +539,7 @@ export async function customerDoNotContact(ctx: Ctx): Promise<Row> {
   const user = requireAdmin(caller(ctx));
   const customerId = pathId(ctx.params.id);
   const reason = required(ctx.body.reason, "停止联系原因", 500);
-  await one("SELECT id FROM customers WHERE id=? FOR UPDATE", customerId);
+  const before = await one("SELECT status,contact_allowed,do_not_contact FROM customers WHERE id=? FOR UPDATE", customerId);
   await execute("UPDATE customers SET do_not_contact=TRUE,contact_allowed=FALSE,status='REFUSED' WHERE id=?", customerId);
   const active = await list(
     "SELECT id,assignee_id FROM tasks WHERE customer_id=? AND status IN ('PENDING','REWORK') AND type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT','FOLLOWUP') FOR UPDATE",
@@ -428,7 +551,11 @@ export async function customerDoNotContact(ctx: Ctx): Promise<Row> {
     await notifyTask(taskId, num(task.assignee_id), "TASK_STOPPED", "客户拒绝联系，禁止继续联系", `TASK:${taskId}:STOP`);
   }
   await execute("UPDATE contact_rounds SET status='REFUSED' WHERE customer_id=? AND status='ACTIVE'", customerId);
-  await audit(user.id, "customer", customerId, "DO_NOT_CONTACT", { reason, stopped: active.length });
+  await audit(user.id, "customer", customerId, "DO_NOT_CONTACT", { reason, stopped: active.length }, {
+    status: str(before.status),
+    contact_allowed: bool(before.contact_allowed),
+    do_not_contact: bool(before.do_not_contact),
+  });
   return customerDetail(ctx, customerId);
 }
 
@@ -457,7 +584,8 @@ export async function firstRound(ctx: Ctx): Promise<Row> {
   const authorMessage = required(optionalText(body.authorMessage) ?? privateMessage, "作者私信内容", 2000);
   const assistantMessage = required(optionalText(body.assistantMessage) ?? privateMessage, "助理私信内容", 2000);
   const due = futureDeadline(body.deadline);
-  const roundId = await insert("INSERT INTO contact_rounds(customer_id,round_no) VALUES(?,1)", customerId);
+  const roundId = await insert("INSERT INTO contact_rounds(customer_id,round_no,round_type,eligibility_date) VALUES(?,1,'FIRST',CURRENT_DATE)", customerId);
+  await execute("UPDATE customers SET current_owner_id=? WHERE id=?", authorId, customerId);
   const authorTask = await createTask(
     "CONTACT_AUTHOR",
     "客户首次联系·作者",

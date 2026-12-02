@@ -412,25 +412,15 @@ async function getTaskById(id: number, user: RequestUser): Promise<Record<string
     "SELECT id,revision,payload_json,attachment_id,review_status,submitted_at FROM task_submissions WHERE task_id=? ORDER BY revision DESC LIMIT 10",
     id,
   );
-  return result;
-}
-
-async function stopOtherContacts(excludingTask: number, customerId: number, reply: string, actorId: number): Promise<void> {
-  const refused = reply === "REFUSED";
-  const status = refused ? "REFUSED" : "RESPONDED";
-  await execute("UPDATE customers SET status=?,do_not_contact=? WHERE id=?", status, refused, customerId);
-  const others = await list(
-    "SELECT id,assignee_id FROM tasks WHERE customer_id=? AND id<>? AND type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT','FOLLOWUP') AND status IN ('PENDING','REWORK') FOR UPDATE",
-    customerId,
-    excludingTask,
+  result.transitions = await list(
+    "SELECT id,from_status,to_status,action,actor_user_id,actor_person_id,assignee_version,reason,created_at FROM task_transition WHERE task_id=? ORDER BY id",
+    id,
   );
-  for (const target of others) {
-    const otherId = num(target.id);
-    await execute("UPDATE tasks SET status='STOPPED',next_remind_at=NULL WHERE id=?", otherId);
-    await notifyTask(otherId, num(target.assignee_id), "TASK_STOPPED", "客户已经回复或拒绝联系，停止重复联系", `TASK:${otherId}:STOP`);
-  }
-  await execute("UPDATE contact_rounds SET status=? WHERE customer_id=? AND status='ACTIVE'", status, customerId);
-  await recordAudit(actorId, "customer", customerId, refused ? "DO_NOT_CONTACT" : "RESPONDED", { stop_count: others.length });
+  result.reminders = await list(
+    "SELECT id,assignee_id,assignee_version,reminder_no,channel,created_at FROM reminder_history WHERE task_id=? ORDER BY id DESC LIMIT 20",
+    id,
+  );
+  return result;
 }
 
 /* ------------------------------------------------------------------ */
@@ -760,10 +750,8 @@ async function applyTicketChange(ctx:Ctx, task:Row, actor:RequestUser, op:string
 export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
   const actor = who(ctx);
   const taskId = parseId(ctx.params.id);
-  const preview = await one("SELECT customer_id,type FROM tasks WHERE id=?", taskId);
-  const isContact = CONTACT_TYPES.has(str(preview.type) ?? "");
-  if (isContact) await one("SELECT * FROM customers WHERE id=? FOR UPDATE", preview.customer_id);
-  const task = await one("SELECT * FROM tasks WHERE id=? FOR UPDATE", taskId);
+  const task = await one("SELECT * FROM tasks WHERE id=?", taskId);
+  const isContact = CONTACT_TYPES.has(str(task.type) ?? "");
   if (actor.personId === null || actor.personId !== num(task.assignee_id)) throw new ApiError(403, "任务只能由当前执行人员提交");
   ensure(maySubmit(str(task.status)), "该任务不能再次提交");
   await requireSlaRunning(taskId);
@@ -772,27 +760,15 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
   }
   const payload: Record<string, unknown> = { ...((ctx.body.payload as Record<string, unknown> | undefined) ?? {}) };
   const attachmentId = ctx.body.attachmentId === undefined || ctx.body.attachmentId === null ? null : intOf(ctx.body.attachmentId);
+  const expectedVersion = ctx.body.expectedVersion === undefined || ctx.body.expectedVersion === null ? null : intOf(ctx.body.expectedVersion);
   const type = str(task.type) ?? "";
+  let workUrl: string | null = null;
+  let workHash: string | null = null;
   if (!isContact && attachmentId !== null) throw new ApiError(400, "当前任务类型不需要截图附件");
   if (type === "PUBLISH") {
-    const url = canonicalDouyin(payload.work_url);
-    const hash = sha256(url);
-    const current = await optional("SELECT id FROM works WHERE task_id=?", taskId);
-    const another = await optional("SELECT id,task_id FROM works WHERE url_hash=?", hash);
-    ensure(another === null || num(another.task_id) === taskId, "该作品链接已经被其他任务使用");
-    if (current === null) {
-      const workId = await insert(
-        "INSERT INTO works(task_id,author_person_id,work_url,url_hash) VALUES(?,?,?,?)",
-        taskId,
-        task.assignee_id,
-        url,
-        hash,
-      );
-      await execute("UPDATE tasks SET work_id=? WHERE id=?", workId, taskId);
-    } else {
-      await execute("UPDATE works SET work_url=?,url_hash=?,verify_status='PENDING' WHERE task_id=?", url, hash, taskId);
-    }
-    payload.work_url = url;
+    workUrl = canonicalDouyin(payload.work_url);
+    workHash = sha256(workUrl);
+    payload.work_url = workUrl;
   } else if (type === "OFFICIAL_COMMENT") {
     if (payload.confirmed !== true) throw new ApiError(400, "必须由执行人确认已发布官方评论");
     if (attachmentId !== null) throw new ApiError(400, "官方助理评论无需上传截图");
@@ -809,15 +785,6 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
     }
     const reply = str(payload.reply_status);
     if (reply === null || !["REPLIED", "NO_REPLY", "UNKNOWN", "REFUSED"].includes(reply)) throw new ApiError(400, "联系结果无效");
-    await execute(
-      "INSERT INTO contact_attempts(round_id,task_id,person_id,reply_status,attachment_id) VALUES(?,?,?,?,?) ON CONFLICT (task_id) DO UPDATE SET reply_status=EXCLUDED.reply_status,attachment_id=EXCLUDED.attachment_id,created_at=now()",
-      task.round_id,
-      taskId,
-      task.assignee_id,
-      reply,
-      attachmentId,
-    );
-    if (reply === "REPLIED" || reply === "REFUSED") await stopOtherContacts(taskId, num(task.customer_id), reply, actor.id);
   } else if (type === "SERVICE_TICKET") {
     required(payload.notes, "工单处理结果", 3000);
     let assetIds:number[]=[];
@@ -834,22 +801,30 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
     } else {
       if (Object.prototype.hasOwnProperty.call(payload, "fieldValues")) throw new ApiError(400, "工单未配置自定义回传字段");
     }
-    return applyTicketChange(ctx,task,actor,"SUBMIT",{payload,assets:assetIds});
+    return applyTicketChange(ctx, task, actor, "SUBMIT", { payload, assets: assetIds });
   } else {
     throw new ApiError(400, "未知任务类型");
   }
-  const revision = num(task.version);
-  await insert(
-    "INSERT INTO task_submissions(task_id,actor_user_id,revision,payload_json,attachment_id) VALUES(?,?,?,CAST(? AS jsonb),?)",
+  // 单事务完成：状态、提交记录、联系证据、停止其他联系、流转历史与审计。
+  const result = await one(
+    "SELECT public.socialtask_task_submit(?,?,?,?,CAST(? AS jsonb),?,?,?) AS result",
     taskId,
     actor.id,
-    revision,
+    actor.personId,
+    expectedVersion,
     json(payload),
     attachmentId,
+    workUrl,
+    workHash,
   );
-  await execute("UPDATE tasks SET status='SUBMITTED',next_remind_at=NULL,version=version+1 WHERE id=?", taskId);
+  const code = str(result.result) ?? "";
+  if (code === "WORK_CONFLICT") throw new ApiError(409, "该作品链接已经被其他任务使用");
+  if (code === "VERSION") throw new ApiError(409, "任务已被其他人更新，请刷新后重试");
+  if (code === "INVALID_STATE") throw new ApiError(409, "该任务不能再次提交");
+  if (code === "FORBIDDEN") throw new ApiError(403, "任务只能由当前执行人员提交");
+  if (code === "CONTACT_EVIDENCE_REQUIRED") throw new ApiError(400, "联系任务必须上传真实沟通截图");
+  if (code !== "OK") throw new ApiError(409, "任务提交失败，请刷新后重试");
   await markSlaResponded(taskId);
-  await recordAudit(actor.id, "task", taskId, "SUBMIT", { revision });
   return getTaskById(taskId, actor);
 }
 
@@ -862,55 +837,57 @@ function requireContactPermission(allowed: boolean, doNotContact: boolean, basis
 export async function reviewTask(ctx: Ctx): Promise<Record<string, unknown>> {
   const actor = requireAdmin(who(ctx));
   const id = parseId(ctx.params.id);
-  const task = await one("SELECT * FROM tasks WHERE id=? FOR UPDATE", id);
+  const task = await one("SELECT * FROM tasks WHERE id=?", id);
   ensure(mayReview(str(task.status)), "仅已提交任务可审核");
   await requireSlaRunning(id);
   const decision = str(ctx.body.decision);
   if (decision !== "APPROVE" && decision !== "REJECT") throw new ApiError(400, "审核状态错误");
   const reason = typeof ctx.body.reason === "string" ? ctx.body.reason : null;
   if (decision === "REJECT" && (reason === null || reason.trim() === "")) throw new ApiError(400, "退回原因必填");
-  if (task.type==="SERVICE_TICKET") return applyTicketChange(ctx,task,actor,decision,{reason:reason?.slice(0,500)??""});
-  const approved = decision === "APPROVE";
-  await execute(
-    "UPDATE tasks SET status=?,next_remind_at=?,version=version+1 WHERE id=?",
-    approved ? "COMPLETED" : "REWORK",
-    approved ? null : stamp(new Date(Date.now() + 60_000)),
+  if (task.type === "SERVICE_TICKET") return applyTicketChange(ctx, task, actor, decision, { reason: reason?.slice(0, 500) ?? "" });
+  const expectedVersion = ctx.body.expectedVersion === undefined || ctx.body.expectedVersion === null ? null : intOf(ctx.body.expectedVersion);
+  const result = await one(
+    "SELECT public.socialtask_task_review(?,?,?,?,?) AS result",
     id,
+    actor.id,
+    decision,
+    reason?.slice(0, 500) ?? "",
+    expectedVersion,
   );
-  await execute(
-    "UPDATE task_submissions SET review_status=? WHERE task_id=? AND revision=(SELECT mx FROM (SELECT MAX(revision) mx FROM task_submissions WHERE task_id=?) d)",
-    approved ? "APPROVED" : "REJECTED",
-    id,
-    id,
-  );
-  if (approved) await markSlaResolved(id);
-  if (str(task.type) === "PUBLISH") await execute("UPDATE works SET verify_status=? WHERE task_id=?", approved ? "VERIFIED" : "REJECTED", id);
-  await notifyTask(
-    id,
-    num(task.assignee_id),
-    approved ? "REVIEW_APPROVED" : "REVIEW_REWORK",
-    approved ? "任务审核已通过" : `任务被退回：${reason ?? ""}`,
-    `TASK:${id}:REVIEW:${num(task.version)}`,
-  );
-  await recordAudit(actor.id, "task", id, approved ? "APPROVE" : "REJECT", { reason: reason ?? "" });
+  const code = str(result.result) ?? "";
+  if (code === "VERSION") throw new ApiError(409, "任务已被其他人更新，请刷新后重试");
+  if (code === "INVALID_STATE") throw new ApiError(409, "仅已提交任务可审核");
+  if (code !== "OK") throw new ApiError(409, "任务审核失败，请刷新后重试");
+  if (decision === "APPROVE") await markSlaResolved(id);
   return getTaskById(id, actor);
 }
 
 export async function cancelTask(ctx: Ctx): Promise<Record<string, unknown>> {
   const actor = requireAdmin(who(ctx));
   const id = parseId(ctx.params.id);
-  const task = await one("SELECT * FROM tasks WHERE id=? FOR UPDATE", id);
+  const task = await one("SELECT * FROM tasks WHERE id=?", id);
   ensure(!TERMINAL.has(str(task.status) ?? ""), "终态任务不能取消");
-  if (task.type==="SERVICE_TICKET") return applyTicketChange(ctx,task,actor,"CANCEL",{});
-  await execute("UPDATE tasks SET status='CANCELLED',next_remind_at=NULL,version=version+1 WHERE id=?", id);
-  await recordAudit(actor.id, "task", id, "CANCEL", { previous_status: task.status });
+  if (task.type === "SERVICE_TICKET") return applyTicketChange(ctx, task, actor, "CANCEL", {});
+  const expectedVersion = ctx.body.expectedVersion === undefined || ctx.body.expectedVersion === null ? null : intOf(ctx.body.expectedVersion);
+  const reason = typeof ctx.body.reason === "string" ? ctx.body.reason.slice(0, 500) : "";
+  const result = await one(
+    "SELECT public.socialtask_task_cancel(?,?,?,?) AS result",
+    id,
+    actor.id,
+    expectedVersion,
+    reason,
+  );
+  const code = str(result.result) ?? "";
+  if (code === "VERSION") throw new ApiError(409, "任务已被其他人更新，请刷新后重试");
+  if (code === "INVALID_STATE") throw new ApiError(409, "终态任务不能取消");
+  if (code !== "OK") throw new ApiError(409, "任务取消失败，请刷新后重试");
   return getTaskById(id, actor);
 }
 
 export async function transferTask(ctx: Ctx): Promise<Record<string, unknown>> {
   const actor = requireAdmin(who(ctx));
   const id = parseId(ctx.params.id);
-  const task = await one("SELECT * FROM tasks WHERE id=? FOR UPDATE", id);
+  const task = await one("SELECT * FROM tasks WHERE id=?", id);
   ensure(maySubmit(str(task.status)) || str(task.status) === "PAUSED", "仅未提交或暂停的任务可转派");
   const assigneeId = intOrDefault(ctx.body.assigneeId, 0);
   const person = await one("SELECT * FROM people WHERE id=?", assigneeId);
@@ -933,16 +910,22 @@ export async function transferTask(ctx: Ctx): Promise<Record<string, unknown>> {
   }
   const reason = required(ctx.body.reason, "转派原因", 500);
   const due = ctx.body.deadline === undefined || ctx.body.deadline === null ? at(task.due_at) : parseDeadline(ctx.body.deadline);
-  if (task.type==="SERVICE_TICKET") return applyTicketChange(ctx,task,actor,"TRANSFER",{assigneeId,reason,deadline:stamp(due)});
-  await execute(
-    "UPDATE tasks SET assignee_id=?,due_at=?,next_remind_at=?,reminder_count=0,status=CASE WHEN status='PAUSED' THEN 'PENDING' ELSE status END,version=version+1 WHERE id=?",
+  if (task.type === "SERVICE_TICKET") return applyTicketChange(ctx, task, actor, "TRANSFER", { assigneeId, reason, deadline: stamp(due) });
+  const expectedVersion = ctx.body.expectedVersion === undefined || ctx.body.expectedVersion === null ? null : intOf(ctx.body.expectedVersion);
+  const result = await one(
+    "SELECT public.socialtask_task_transfer(?,?,?,?::timestamptz,?,?) AS result",
+    id,
+    actor.id,
     assigneeId,
     stamp(due),
-    stamp(new Date(Date.now() + 60_000)),
-    id,
+    reason,
+    expectedVersion,
   );
-  await notifyTask(id, assigneeId, "TASK_TRANSFERRED", "任务转派给您", `TASK:${id}:TRANSFER:${num(task.version)}`);
-  await recordAudit(actor.id, "task", id, "TRANSFER", { from: task.assignee_id, to: assigneeId, reason });
+  const code = str(result.result) ?? "";
+  if (code === "VERSION") throw new ApiError(409, "任务已被其他人更新，请刷新后重试");
+  if (code === "INVALID_STATE") throw new ApiError(409, "仅未提交或暂停的任务可转派");
+  if (code === "ASSIGNEE_INVALID") throw new ApiError(409, "人员不在用");
+  if (code !== "OK") throw new ApiError(409, "任务转派失败，请刷新后重试");
   return getTaskById(id, actor);
 }
 
