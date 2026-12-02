@@ -90,7 +90,7 @@ export function taskCard(task: Row, actor: RequestUser, notice?: string) {
 export function notificationCard(task: Row, title: string, detail?: string): BotCard {
   return {
     ...card(title, [task.title,detail].filter(Boolean).join("\n"), [
-      row("工单",`#${task.id} · ${task.task_no ?? ""}`),row("状态",states[String(task.status)] ?? task.status),
+      row("任务",`#${task.id} · ${task.task_no ?? ""}`),row("状态",states[String(task.status)] ?? task.status),
       ...(task.due_at ? [row("截止·北京时间",time(task.due_at))] : []),
     ],[button("查看详情",taskKey("view",task))]), ...mobileAction(task.id),
   };

@@ -49,6 +49,8 @@ try {
   await execSql("migrations/20261130_wecom_broadcast.sql");
   await execSql("migrations/20261201_wecom_bot.sql");
   await execSql("migrations/20261201_wecom_bot.sql");
+  await execSql("migrations/20261202_wecom_bot_worker_status.sql");
+  await execSql("migrations/20261202_wecom_bot_worker_status.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
@@ -468,6 +470,15 @@ try {
     const {startWecomTransport}=await import("./test-wecom-transport.mjs");
     botFallbackMock=await startWecomTransport({corp});
     await startApp("false",{...botFallbackMock.env,WECOM_BOT_ENABLED:"true",WECOM_BOT_ID:botId,WECOM_BOT_BRIDGE_SECRET:secret,WECOM_BOT_MEDIA_HOSTS:"imagedownload.fixture.invalid"});
+    assert.deepEqual(await call("/api/internal/wecom-bot/heartbeat",{method:"POST",headers:{"x-wecom-bot-id":botId},token:secret,body:{worker_id:"qa-worker",connected:true,claimed:false}}),{ok:true});
+    const botHeartbeatSettings=await api("settings",{token:admin});
+    assert.equal(botHeartbeatSettings.wecom_bot.worker.state,"ONLINE","heartbeat marks the worker online in settings");
+    assert.equal(botHeartbeatSettings.wecom_bot.worker.connected,true);
+    assert.equal(botHeartbeatSettings.wecom_bot.worker_secret_in_web,false,"web must not hold the bot secret");
+    assert.ok(botHeartbeatSettings.minimum_set.modes.includes("智能机器人"));
+    const botRequirements=botHeartbeatSettings.minimum_set.groups.find(g=>g.id==="bot").items;
+    assert.equal(botRequirements.find(i=>i.env==="WECOM_BOT_SECRET").configured,null,"worker-only secret is not inspected by web");
+    assert.equal(botRequirements.filter(i=>i.level==="required"&&i.configured===false).length,0,"required bot items are configured");
     const {verifyBotFlow}=await import("./qa-wecom-bot-flow.mjs");
     await verifyBotFlow({call,pg,api,post,admin,worker,workerToken,botId,secret,mock:botFallbackMock});
     if(process.env.SOCIALTASK_BOT_WIRE_QA==="1"){
@@ -510,6 +521,10 @@ try {
     const digestCardDelivery=claimedDigests.find(d=>d.card?.card_type==="button_interaction"&&String(d.card?.main_title?.title||"").includes("每日待办汇总"));
     assert.ok(digestCardDelivery,"bot bridge claims interactive daily digest card");
     assert.ok(digestCardDelivery.card.button_list?.some(b=>b.key==="st:mine:1"),"digest card includes quick action button");
+    await call("/api/internal/wecom-bot/heartbeat",{method:"POST",headers:{"x-wecom-bot-id":botId},token:secret,body:{worker_id:"qa-worker",connected:true,claimed:true}});
+    const claimedHeartbeatSettings=await api("settings",{token:admin});
+    assert.ok(claimedHeartbeatSettings.wecom_bot.worker.last_claim_at,"heartbeat records the last successful claim");
+    assert.equal(claimedHeartbeatSettings.minimum_set.groups.find(g=>g.id==="bot").items.filter(i=>i.level==="required"&&i.configured===false).length,0,"every required bot item is configured");
     console.log("PASS bot daily digest: settings flags, idempotent ops tick, interactive bot digest card claim");
     if(process.env.SOCIALTASK_WECOM_BOT_UI_QA==="1"){
       const browser=spawn(process.env.QA_PYTHON||"python3",["scripts/qa-wecom-bot-ui.py"],{stdio:"inherit",

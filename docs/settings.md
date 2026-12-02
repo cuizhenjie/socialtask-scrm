@@ -10,7 +10,9 @@ DSH 宿主模型设置与 SocialTask 登录独立。插件已有 OpenAI Chat Com
 
 ## 企业微信智能机器人面板
 
-配置页含「企业微信智能机器人」面板，展示 `WECOM_BOT_ENABLED` 开关、`WECOM_BOT_ID`、桥接密钥（≥32 字符）是否就绪、入站媒体原件留存（`WECOM_BOT_MEDIA_HOSTS`）、机器人原件保留周期、SLA 提醒开关、每日待办汇总卡片配置（`WECOM_DAILY_DIGEST_ENABLED`、`WECOM_DAILY_DIGEST_HOUR`、`WECOM_DAILY_DIGEST_WORKDAYS_ONLY`），以及两项路由就绪指标：**应用通道回落**（自建应用出站是否已配置）与**尚未与机器人单聊的成员数**。全部为本地检查，不连接企业微信。
+配置页顶部有「当前通道最小集」，按机器人、自建应用、微信客服、运行策略分组折叠，逐项标注本通道必需/可选/其他通道，并显示当前模式与仍缺项数。机器人面板展示 `WECOM_BOT_ENABLED` 开关、`WECOM_BOT_ID`、桥接密钥（≥32 字符）是否就绪、worker 在线状态与最近心跳/最近领取/最近失败原因、卡片通知范围（`WECOM_BOT_CARD_TASK_TYPES`，默认仅 `SERVICE_TICKET`）、入站媒体原件留存（`WECOM_BOT_MEDIA_HOSTS`）、机器人原件保留周期、SLA 提醒开关、每日待办汇总卡片配置（`WECOM_DAILY_DIGEST_ENABLED`、`WECOM_DAILY_DIGEST_HOUR`、`WECOM_DAILY_DIGEST_WORKDAYS_ONLY`），以及两项路由就绪指标：**应用通道回落**（自建应用出站是否已配置）与**尚未与机器人单聊的成员数**。全部为本地检查，不连接企业微信。
+
+SLA 提醒与每日汇总默认关闭；只配置机器人 ID/Secret 不会产生任何提醒，页面会提示并给出可复制的环境变量。`WECOM_BOT_SECRET` 只配置在 worker，Web 仅需 `WECOM_BOT_ENABLED`、`WECOM_BOT_ID` 和 `WECOM_BOT_BRIDGE_SECRET`；若 Web 环境误配 Secret，面板会显式告警。worker 每 25 秒写入一次心跳，超过 90 秒无心跳显示离线，从未上报显示从未连接。
 
 机器人凭据真相源是环境变量（`WECOM_BOT_*`，见 .env.example），管理台不提供在线写入。原件保留周期优先读 `WECOM_BOT_MEDIA_RETENTION_DAYS`（1–3650），留空回落 `WECOM_RETENTION_DAYS`——两者独立：前者只管 `socialtask_bot_media` 原件过期，后者还驱动应用消息脱敏。启用机器人前先核对 `GET /api/v1/wecom/bot-reach` 的未建聊名单；未建聊成员的通知会回落自建应用通道，应用通道未配置时会收不到（详见 architecture.md 的双通道路由）。
 

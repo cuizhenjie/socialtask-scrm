@@ -8,9 +8,10 @@
 |---|---|---|
 | WECOM_BOT_ENABLED=true | web 和 worker | 启用新通道。Compose 还要启动 wecom-bot profile。 |
 | WECOM_BOT_ID | web 和 worker | 指向同一个智能机器人。与自建应用 AgentId 不通用。 |
-| WECOM_BOT_SECRET | 仅 worker | **机器人**的长连接凭证，不是 WECOM_AGENT_SECRET。只在私有环境输入。 |
+| WECOM_BOT_SECRET | 仅 worker | **机器人**的长连接凭证，不是 WECOM_AGENT_SECRET。只在私有环境输入，不要放进 Web 服务环境。 |
 | WECOM_BOT_BRIDGE_SECRET | web 和 worker | 两端相同、独立随机生成，至少 32 个字符；不用机器人密钥、用户令牌或 CRON_SECRET 代替。 |
-| WECOM_BOT_API_BASE_URL | worker | 内网 Next 根地址。Compose 默认为 http://web:3000；同机独立运行默认为 http://localhost:3000。跨网络请走 HTTPS。 |
+| WECOM_BOT_API_BASE_URL | 仅 worker | 内网 Next 根地址。Compose 默认为 http://web:3000；同机独立运行默认为 http://localhost:3000。跨网络请走 HTTPS。 |
+| WECOM_BOT_CARD_TASK_TYPES | web，可选 | 卡片的通知任务类型，逗号分隔；默认仅 `SERVICE_TICKET`。填 `ALL` 表示全部任务类型，未列入的类型回退为文本通知。 |
 | WECOM_BOT_WS_URL | worker，可选 | 通常留空，由官方 SDK 连接 wss://openws.work.weixin.qq.com。私有部署使用企微管理员确认的 WSS 地址。 |
 | WECOM_BOT_MEDIA_HOSTS | web 和 worker，可选 | 经过管理员核验的精确企微媒体 HTTPS 主机名，逗号分隔。留空只登记消息类型，不下载原件。不要填通配符、任意网盘或发送者提供的网址。 |
 | APP_PUBLIC_URL | web，可选 | 成员手机可访问的 HTTPS SocialTask 根地址，用于详情/复杂表单。打开详情按原有网页认证规则登录。 |
@@ -31,6 +32,7 @@
 ## 投递、原件和运维
 
 - 每个机器人只运行一个常驻实例。收到重复事件不会重复派单。卡片更新沿用本次回调的 req_id 和 task_id；临近 5 秒响应期限时改发一张新卡片。旧卡写操作重新检查操作者、归属和业务版本。
+- worker 每 25 秒向 `heartbeat` 上报一次，记录在线/离线、最近领取投递时间和最近桥接错误；设置页的“配置齐备”只表示环境变量齐全，是否真的在线以心跳为准。超过 90 秒没有心跳显示离线，从未上报显示从未连接。startup 后先上报一次，无需等长连接认证。
 - 工作台出站有请求幂等键；worker 领到一条唯一租约后才发送。SENT 表示平台 API 已接受，不能证明手机送达/已读；网络结果不明或租约过期进入 UNKNOWN，不能自动重发。管理员应对照企微记录人工核对。同一张通知不可由两个通道竞争发送。
 - 可选入站原件只处理已绑定成员、已接收入站事件，最多三件，每件最多 4 MiB。只从官方回调的媒体字段取来源，用每件独立密钥解密；不将短期 URL 或密钥写入 SocialTask。原件以受限的数据库字节存储，独立于业务素材库，只通过管理员下载接口以附件形式返回。过期不可下载，调度清理物理字节。原消息保留/脱敏受 WECOM_RETENTION_DAYS 控制。关闭调度后须另行运行清理任务；容量按原件数量和保留天数估算。
 - 出站附件复用工作台上传校验，机器人额外总上限 4 MiB。已确认完成/失败或结果未知后清理待发的原件；不持久化官方原始回调或认证帧。入站语音使用平台转写；并非所有文件格式都能作为工单模板附件。

@@ -68,7 +68,7 @@ function main() {
     botId, secret, maxReconnectAttempts: -1, maxAuthFailureAttempts: -1,
     logger: { debug: silent, info: silent, warn: silent, error: silent },
   });
-  const worker = createWorker({ client, botId, bridge, log, media });
+  const worker = createWorker({ client, botId, bridge, log, media, heartbeatMs: 25000 });
   let shutdown;
   const stop = () => {
     if (shutdown) return;

@@ -3,7 +3,7 @@ import { DbConflictError, ApiError } from "../errors";
 import { bool, execute, num, object, one, optional, required, str, type Row } from "../db";
 import type { RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { botConfigured, botEnabled, botId } from "./bot-delivery";
+import { botConfigured, botEnabled, botId, botCardTaskTypes } from "./bot-delivery";
 import { botMediaRetentionDays } from "./bot-media";
 import { dailyDigestConfig } from "./ops";
 import { outboundConfigured } from "./wecom";
@@ -110,6 +110,44 @@ function check(id: string, label: string, enabled: boolean, configured: boolean,
   };
 }
 
+type Requirement = {
+  env: string;
+  label: string;
+  level: "required" | "optional" | "other";
+  configured: boolean | null;
+  owner: "web" | "worker" | "both";
+};
+
+function requirement(
+  env: string,
+  label: string,
+  level: Requirement["level"],
+  configured: boolean | null,
+  owner: Requirement["owner"] = "web",
+): Requirement {
+  return { env, label, level, configured, owner };
+}
+
+async function botWorkerStatus() {
+  const table = await optional("SELECT to_regclass('public.socialtask_bot_worker_status')::text AS name");
+  if (!table?.name) return null;
+  const row = await optional(
+    "SELECT worker_id,connected,last_seen_at,last_claim_at,last_error,(last_seen_at>now()-interval '90 seconds') AS online FROM socialtask_bot_worker_status WHERE bot_id=?",
+    botId(),
+  );
+  if (!row) {
+    return { state: "NEVER", worker_id: null, connected: false, last_seen_at: null, last_claim_at: null, last_error: null };
+  }
+  return {
+    state: bool(row.online) ? "ONLINE" : "OFFLINE",
+    worker_id: str(row.worker_id),
+    connected: bool(row.connected),
+    last_seen_at: row.last_seen_at,
+    last_claim_at: row.last_claim_at,
+    last_error: str(row.last_error),
+  };
+}
+
 export async function settingsView(ctx: Ctx) {
   const user = ctx.user!;
   if (user.role !== "admin") throw new ApiError(403, "仅系统管理员可以查看全局配置");
@@ -127,15 +165,17 @@ export async function settingsView(ctx: Ctx) {
 
   const kfSecret = process.env.WECOM_KF_SECRET;
   const kfRetention = envInt("WECOM_KF_RETENTION_DAYS", 30);
-  const kfReady =
-    flag("WECOM_KF_ENABLED", false) &&
-    flag("WECOM_KF_AUTHORIZED", false) &&
-    corp.trim() !== "" &&
-    KF_ACCOUNT.test(process.env.WECOM_KF_ACCOUNT_ID ?? "") &&
-    present(kfSecret) &&
-    (kfSecret ?? "") !== (secret ?? "") &&
-    kfRetention >= 1 &&
-    kfRetention <= 90;
+  const kfEnabled = flag("WECOM_KF_ENABLED", false);
+  const kfAuthorized = flag("WECOM_KF_AUTHORIZED", false);
+  const kfAccount = KF_ACCOUNT.test(process.env.WECOM_KF_ACCOUNT_ID ?? "");
+  const kfSecretOk = present(kfSecret) && (kfSecret ?? "") !== (secret ?? "");
+  const kfRetentionValid = kfRetention >= 1 && kfRetention <= 90;
+  const kfReady = kfEnabled && kfAuthorized && corp.trim() !== "" && kfAccount && kfSecretOk && kfRetentionValid;
+
+  const botsEnabled = botEnabled();
+  const botIdPresent = present(process.env.WECOM_BOT_ID);
+  const bridgeReady = (process.env.WECOM_BOT_BRIDGE_SECRET?.length || 0) >= 32;
+  const botWorker = await botWorkerStatus();
 
   const pmDays = envInt("ATTACHMENT_PM_RETENTION_DAYS", 90);
   const contentDays = envInt("ATTACHMENT_CONTENT_RETENTION_DAYS", 0);
@@ -184,15 +224,19 @@ export async function settingsView(ctx: Ctx) {
       retention_valid: retention >= 1 && retention <= 3650,
     },
     wecom_bot: {
-      ...check("WECOM_BOT", "智能机器人长连接", botEnabled(), botConfigured(),
+      ...check("WECOM_BOT", "智能机器人长连接", botsEnabled, botConfigured(),
         "在工作台处理机器人单聊和群聊，通知通过已绑定成员的机器人单聊发送。"),
       media_retention_configured: present(process.env.WECOM_BOT_MEDIA_HOSTS),
       sla_reminders_enabled: process.env.WECOM_SLA_REMINDERS_ENABLED === "true",
       daily_digest_enabled: dailyDigestConfig().enabled,
       daily_digest_hour: dailyDigestConfig().hour,
       daily_digest_workdays_only: dailyDigestConfig().workdaysOnly,
-      bot_id_configured: present(process.env.WECOM_BOT_ID),
-      bridge_secret_configured: (process.env.WECOM_BOT_BRIDGE_SECRET?.length || 0) >= 32,
+      bot_id_configured: botIdPresent,
+      bridge_secret_configured: bridgeReady,
+      // Web 不持有机器人 Secret；该变量只应配置在 worker 进程。
+      worker_secret_in_web: present(process.env.WECOM_BOT_SECRET),
+      card_task_types: [...botCardTaskTypes()],
+      worker: botWorker,
       // 启用机器人前的可见性：应用通道是否可作为回落，以及还有多少成员未与机器人建立单聊。
       app_fallback_configured: outboundConfigured(),
       bot_media_retention_days: botMediaRetentionDays(),
@@ -225,11 +269,81 @@ export async function settingsView(ctx: Ctx) {
       content_retention_days: contentDays,
       retention_valid: pmDays >= 1 && pmDays <= 3650 && contentDays >= 0 && contentDays <= 3650,
     },
+    minimum_set: (() => {
+      const groups = [
+        {
+          id: "bot",
+          label: "智能机器人",
+          active: botsEnabled,
+          items: [
+            requirement("WECOM_BOT_ENABLED", "启用机器人", "required", botsEnabled, "web"),
+            requirement("WECOM_BOT_ID", "机器人 ID", "required", botIdPresent, "both"),
+            requirement("WECOM_BOT_BRIDGE_SECRET", "桥接密钥（至少 32 字符）", "required", bridgeReady, "both"),
+            requirement("WECOM_BOT_SECRET", "机器人长连接 Secret", "required", null, "worker"),
+            requirement("WECOM_BOT_API_BASE_URL", "worker 访问 Web 的根地址", "optional", null, "worker"),
+            requirement("WECOM_BOT_MEDIA_HOSTS", "入站媒体主机白名单", "optional", present(process.env.WECOM_BOT_MEDIA_HOSTS), "both"),
+            requirement("APP_PUBLIC_URL", "详情与表单的 HTTPS 根地址", "other", https, "web"),
+          ],
+        },
+        {
+          id: "app",
+          label: "企业微信自建应用",
+          active: flag("WECOM_ENABLED", false),
+          items: [
+            requirement("WECOM_ENABLED", "启用应用发送", "required", flag("WECOM_ENABLED", false), "web"),
+            requirement("WECOM_CORP_ID", "企业 CorpID", "required", corp.trim() !== "", "both"),
+            requirement("WECOM_AGENT_ID", "应用 AgentID", "required", agent > 0, "both"),
+            requirement("WECOM_AGENT_SECRET", "应用 Secret", "required", present(secret), "both"),
+            requirement("WECOM_CALLBACK_ENABLED", "启用加密回调", "optional", flag("WECOM_CALLBACK_ENABLED", false), "web"),
+            requirement("WECOM_CALLBACK_TOKEN", "回调 Token", "optional", present(process.env.WECOM_CALLBACK_TOKEN), "both"),
+            requirement("WECOM_ENCODING_AES_KEY", "回调 EncodingAESKey", "optional", present(process.env.WECOM_ENCODING_AES_KEY), "both"),
+            requirement("WECOM_OAUTH_ENABLED", "启用 OAuth 登录", "optional", flag("WECOM_OAUTH_ENABLED", false), "web"),
+            requirement("WECOM_MEDIA_ENABLED", "启用临时媒体能力", "optional", flag("WECOM_MEDIA_ENABLED", false), "web"),
+            requirement("WECOM_KF_SECRET", "微信客服 Secret", "other", kfSecretOk, "web"),
+          ],
+        },
+        {
+          id: "kf",
+          label: "微信客服",
+          active: kfEnabled,
+          items: [
+            requirement("WECOM_KF_ENABLED", "启用微信客服", "required", kfEnabled, "web"),
+            requirement("WECOM_KF_AUTHORIZED", "确认账号已授权", "required", kfAuthorized, "web"),
+            requirement("WECOM_KF_ACCOUNT_ID", "客服账号 ID（wk 开头）", "required", kfAccount, "web"),
+            requirement("WECOM_KF_SECRET", "独立客服 Secret", "required", kfSecretOk, "web"),
+            requirement("WECOM_KF_RETENTION_DAYS", "消息保留天数（1–90）", "optional", kfRetentionValid, "web"),
+            requirement("WECOM_AGENT_SECRET", "应用 Secret", "other", present(secret), "both"),
+          ],
+        },
+        {
+          id: "runtime",
+          label: "运行策略",
+          active: true,
+          items: [
+            requirement("SCHEDULER_ENABLED", "自动调度", "optional", flag("SCHEDULER_ENABLED", true), "web"),
+            requirement("WECOM_SLA_REMINDERS_ENABLED", "SLA 预警与违约提醒", "optional", process.env.WECOM_SLA_REMINDERS_ENABLED === "true", "web"),
+            requirement("WECOM_DAILY_DIGEST_ENABLED", "每日待办汇总", "optional", dailyDigestConfig().enabled, "web"),
+            requirement("WECOM_DAILY_DIGEST_HOUR", "汇总起始小时（北京时间）", "optional", present(process.env.WECOM_DAILY_DIGEST_HOUR), "web"),
+            requirement("WECOM_BOT_CARD_TASK_TYPES", "卡片任务类型（逗号分隔）", "optional", present(process.env.WECOM_BOT_CARD_TASK_TYPES), "web"),
+          ],
+        },
+      ];
+      const modes = [
+        botsEnabled ? "智能机器人" : "",
+        flag("WECOM_ENABLED", false) ? "自建应用" : "",
+        kfEnabled ? "微信客服" : "",
+      ].filter(Boolean);
+      const missing = groups
+        .filter((group) => group.active)
+        .flatMap((group) => group.items)
+        .filter((item) => item.level === "required" && item.configured === false).length;
+      return { modes, missing, groups };
+    })(),
     external_channels: [
       {
         id: "WECHAT_KF",
         label: "微信客服",
-        state: kfReady ? "CONFIGURED" : flag("WECOM_KF_ENABLED", false) ? "INCOMPLETE" : "DISABLED",
+        state: kfReady ? "CONFIGURED" : kfEnabled ? "INCOMPLETE" : "DISABLED",
         hint: "独立客服 Secret 与账号授权；已实现手动只读 sync_msg，不使用自建应用 Secret",
       },
       {

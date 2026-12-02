@@ -10,7 +10,7 @@
 | 数据库里还没有用户 | 设置 `BOOTSTRAP_ADMIN_USERNAME` 和 `BOOTSTRAP_ADMIN_PASSWORD`。密码至少 16 个字符且最多 72 个 UTF-8 字节。用这组凭据首次登录会创建管理员，随后可移除这两项并重启 Web。已有用户可直接登录。 |
 | 默认 Compose 或外部 HTTP 调度 | 运行 `openssl rand -hex 32`，将结果填入 `CRON_SECRET`。Web 和调度器使用同一个值。仅用单进程内置调度可留空。 |
 | 生产 HTTPS 站点 | 设置 `APP_PUBLIC_URL` 为使用者能访问的 HTTPS 根地址，并设置 `SESSION_COOKIE_SECURE=true`。本机 HTTP 开发可省略这两项。 |
-| 企微智能机器人 | 设置 `WECOM_BOT_ENABLED=true`，填写机器人提供的 `WECOM_BOT_ID` 和 `WECOM_BOT_SECRET`。再次独立运行 `openssl rand -hex 32` 得到 `WECOM_BOT_BRIDGE_SECRET`，供 Web 验证 worker 的内部请求。独立运行的 worker 如果无法通过 `http://localhost:3000` 访问 Web，还需设置 `WECOM_BOT_API_BASE_URL` 为可达的 Web 根地址。 |
+| 企微智能机器人 | Web 设置 `WECOM_BOT_ENABLED=true` 和 `WECOM_BOT_ID`；worker 另需 `WECOM_BOT_SECRET`（不要放进 Web 服务环境）。再次独立运行 `openssl rand -hex 32` 得到 `WECOM_BOT_BRIDGE_SECRET`，Web 和 worker 共用。独立运行的 worker 如果无法通过 `http://localhost:3000` 访问 Web，还需设置 `WECOM_BOT_API_BASE_URL` 为可达的 Web 根地址。卡片默认仅服务工单，可用 `WECOM_BOT_CARD_TASK_TYPES` 按任务类型扩展。 |
 
 其他设置可直接在 `infra/.env` 中追加覆盖。分配回访前会检查客服当前的未完成任务数，达到 `FOLLOWUP_MAX_ACTIVE_TASKS`（默认 10）即跳过该客服。私信截图保留期 `ATTACHMENT_PM_RETENTION_DAYS` 默认为 90 天，内容素材保留期 `ATTACHMENT_CONTENT_RETENTION_DAYS` 默认为 0（长期保留）。
 

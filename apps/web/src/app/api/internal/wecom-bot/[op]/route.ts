@@ -3,7 +3,7 @@ import { ApiError, errorResponse, jsonResponse } from "@/lib/api/errors";
 import { execute, optional, type Row } from "@/lib/api/db";
 import { sha256 } from "@/lib/api/context";
 import { permitBotMedia, saveBotMedia } from "@/lib/api/handlers/bot-media";
-import { botId, botConfigured, claimBotDelivery, ackBotDelivery } from "@/lib/api/handlers/bot-delivery";
+import { botId, botConfigured, claimBotDelivery, ackBotDelivery, recordBotHeartbeat } from "@/lib/api/handlers/bot-delivery";
 import { runBotEvent, type BotEvent } from "@/lib/api/handlers/bot-engine";
 
 export const runtime = "nodejs";
@@ -60,6 +60,7 @@ export async function POST(request:Request,{params}:{params:Promise<{op:string}>
     if(op==="event")return jsonResponse(await onEvent(raw));
     if(op==="claim")return jsonResponse(await claimBotDelivery());
     if(op==="ack")return jsonResponse(await ackBotDelivery(raw));
+    if(op==="heartbeat")return jsonResponse(await recordBotHeartbeat(raw));
     return jsonResponse({error:"接口不存在"},404);
   }catch(e){return errorResponse(e);}
 }

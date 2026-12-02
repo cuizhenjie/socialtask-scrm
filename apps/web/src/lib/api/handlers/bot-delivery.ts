@@ -10,6 +10,44 @@ export const botEnabled = () => process.env.WECOM_BOT_ENABLED === "true";
 export const botId = () => (process.env.WECOM_BOT_ID || "").trim();
 export const botConfigured = () => botEnabled() && !!botId() && (process.env.WECOM_BOT_BRIDGE_SECRET || "").length >= 32;
 
+// Card delivery is opt-in per task type. Unset or empty keeps the historical
+// behaviour (service tickets only); ALL or * enables every task type.
+const DEFAULT_CARD_TASK_TYPES = ["SERVICE_TICKET"];
+export function botCardTaskTypes(): Set<string> {
+  const raw = (process.env.WECOM_BOT_CARD_TASK_TYPES ?? "").trim();
+  if (!raw) return new Set(DEFAULT_CARD_TASK_TYPES);
+  const types = raw.split(",").map((value) => value.trim().toUpperCase()).filter(Boolean);
+  return new Set(types.includes("ALL") || types.includes("*") ? ["ALL"] : types);
+}
+function cardEnabled(type: unknown): boolean {
+  const types = botCardTaskTypes();
+  return types.has("ALL") || types.has(String(type ?? "").toUpperCase());
+}
+
+/** Record one worker heartbeat so the workbench can tell configured from actually online. */
+export async function recordBotHeartbeat(raw: Row) {
+  const workerId = str(raw.worker_id) ?? "";
+  if (!/^[A-Za-z0-9_.:@-]{1,128}$/.test(workerId)) throw new ApiError(400, "心跳字段无效");
+  const connected = raw.connected === true;
+  const claimed = raw.claimed === true;
+  const error = typeof raw.error === "string"
+    ? raw.error.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 200)
+    : "";
+  await execute(
+    "INSERT INTO socialtask_bot_worker_status(bot_id,worker_id,connected,last_seen_at,last_claim_at,last_error) VALUES(?,?,?,now(),CASE WHEN ? THEN now() END,?) " +
+      "ON CONFLICT(bot_id) DO UPDATE SET worker_id=EXCLUDED.worker_id,connected=EXCLUDED.connected,last_seen_at=now()," +
+      "last_claim_at=CASE WHEN ? THEN now() ELSE socialtask_bot_worker_status.last_claim_at END," +
+      "last_error=COALESCE(NULLIF(EXCLUDED.last_error,''),socialtask_bot_worker_status.last_error)",
+    botId(),
+    workerId,
+    connected,
+    claimed,
+    error,
+    claimed,
+  );
+  return { ok: true };
+}
+
 // Recipient routing facts, kept apart so the two claimers select complementary rows:
 // bot-servable = the member opened a bot single chat; app-servable = the member is active,
 // bound to a unique wecom_userid and not deactivated locally.
@@ -99,7 +137,7 @@ async function claimNotice(token:string) {
     const head={id:`n:${n.id}`,lease_token:token,chat_id:userid};
     if(n.event_type==="DAILY_DIGEST")return {...head,card:digestCard("每日待办汇总",String(n.details),false)};
     if(n.event_type==="DAILY_DIGEST_ADMIN")return {...head,card:digestCard("管理员每日待办汇总",String(n.details),true)};
-    if(task && task.type==="SERVICE_TICKET")return {...head,card:notificationCard(task,"SocialTask 工单通知",String(n.details))};
+    if(task && cardEnabled(task.type))return {...head,card:notificationCard(task,"SocialTask 任务通知",String(n.details))};
     return {...head,text:String(n.details || "SocialTask 内部通知")};
   }
   return null;

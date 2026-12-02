@@ -1,15 +1,35 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { BridgeError } from './bridge.mjs';
 import { deliver, normalizeFrame, respond } from './transport.mjs';
 
-export function createWorker({ client, botId, bridge, log, media, pollMs = 5000, now = performance.now.bind(performance) }) {
+export function createWorker({ client, botId, bridge, log, media, pollMs = 5000, heartbeatMs = 0, now = performance.now.bind(performance) }) {
   let authenticated = false;
   let stopping = false;
   let pollTimer;
+  let heartbeatTimer;
   let nextPollMs = pollMs;
   let polling;
   let pendingAck;
+  let claimedSinceHeartbeat = false;
+  let lastBridgeError = '';
+  const workerId = randomUUID();
   const inbound = new Set();
+
+  async function heartbeat() {
+    try {
+      await bridge('heartbeat', {
+        worker_id: workerId,
+        connected: authenticated,
+        claimed: claimedSinceHeartbeat,
+        ...(lastBridgeError ? { error: lastBridgeError } : {}),
+      });
+      claimedSinceHeartbeat = false;
+      lastBridgeError = '';
+    } catch {
+      log('heartbeat_failed');
+    }
+  }
 
   async function submitAck() {
     try {
@@ -32,6 +52,7 @@ export function createWorker({ client, botId, bridge, log, media, pollMs = 5000,
       const { delivery } = await bridge('claim', {});
       if (!delivery) return i > 0;
       if (!delivery.id || !delivery.lease_token) throw new Error('Invalid lease');
+      claimedSinceHeartbeat = true;
       const outcome = authenticated
         ? await deliver(client, delivery)
         : { status: 'FAILED', error_code: 'unavailable_before_send' };
@@ -46,8 +67,9 @@ export function createWorker({ client, botId, bridge, log, media, pollMs = 5000,
       clearTimeout(pollTimer);
       polling = pump()
         .then(worked => { nextPollMs = worked ? pollMs : Math.min(nextPollMs * 2, 30000); })
-        .catch(() => {
+        .catch((error) => {
           log('bridge_poll_failed');
+          lastBridgeError = error instanceof BridgeError ? 'bridge_' + error.status : 'bridge_request_failed';
           nextPollMs = pendingAck ? pollMs : Math.min(nextPollMs * 2, 30000);
         }).finally(() => {
           polling = undefined;
@@ -105,12 +127,17 @@ export function createWorker({ client, botId, bridge, log, media, pollMs = 5000,
       client.on('message', receive);
       client.on('event.enter_chat', receive);
       client.on('event.template_card_event', receive);
+      if (heartbeatMs > 0) {
+        void heartbeat();
+        heartbeatTimer = setInterval(() => void heartbeat(), heartbeatMs);
+      }
       client.connect();
     },
     poll,
     async stop() {
       stopping = true;
       clearTimeout(pollTimer);
+      clearInterval(heartbeatTimer);
       client.off('message', receive);
       client.off('event.enter_chat', receive);
       client.off('event.template_card_event', receive);
