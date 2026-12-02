@@ -170,12 +170,14 @@ function workingMillis(spec: CalendarSpec, start: Date, end: Date): number {
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,9})?)?$/;
 
 function parseTime(raw: string | null): TimeOfDay {
-  const match = raw === null ? null : TIME_RE.exec(raw);
-  if (!match) throw new Error("营业时间格式无效");
+  // 先以完整形状校验，再按分隔符拆分取值；不对来源字符串执行正则捕获。
+  if (raw === null || !TIME_RE.test(raw)) throw new Error("营业时间格式无效");
+  const [clock] = raw.split(".");
+  const [hour, minute, second] = clock.split(":");
   return {
-    hour: Number(match[1]),
-    minute: Number(match[2]),
-    second: match[3] === undefined ? 0 : Number(match[3]),
+    hour: Number(hour),
+    minute: Number(minute),
+    second: second === undefined ? 0 : Number(second),
     millisecond: 0,
   };
 }
@@ -293,6 +295,16 @@ const TASK_TYPES = new Set([
   "SERVICE_TICKET",
 ]);
 const PRIORITIES = new Set(["NORMAL", "HIGH", "URGENT"]);
+/** 优先级：内部码 ↔ 运营侧名称；机器人、工作台与 SLA 策略共用同一套名称。 */
+export const PRIORITY_LABELS: Record<string, string | undefined> = { NORMAL: "普通", HIGH: "高", URGENT: "紧急" };
+export function priorityLabel(priority: string): string {
+  return PRIORITY_LABELS[priority] ?? priority;
+}
+/** 运营侧名称或内部码 → 内部码；未知值返回 null。 */
+export function priorityCode(name: string): string | null {
+  for (const [code, label] of Object.entries(PRIORITY_LABELS)) if (name === code || name === label) return code;
+  return null;
+}
 const ACTIVE_STATUSES = new Set(["PENDING", "REWORK", "SUBMITTED", "PAUSED"]);
 const CALENDAR_KEYS = ["calendar_mode", "timezone", "business_start", "business_end", "working_days", "closed_dates", "open_dates"];
 const UNITS = ["response", "resolution"] as const;
@@ -440,20 +452,38 @@ async function recordAudit(actor: number | null, entity: string, entityId: numbe
   );
 }
 
-async function findPolicy(type: string, priority: string): Promise<Row> {
-  const policy = await optional(
+/** 策略匹配规则与建单 RPC 一致：启用、优先级相同、工单类型命中本类型或 ALL。 */
+async function policyFor(type: string, priority: string): Promise<Row | null> {
+  return optional(
     "SELECT * FROM sla_policies WHERE enabled=TRUE AND priority=? AND task_type IN (?, 'ALL') ORDER BY CASE WHEN task_type=? THEN 0 ELSE 1 END LIMIT 1",
     priority,
     type,
     type,
   );
+}
+
+async function findPolicy(type: string, priority: string): Promise<Row> {
+  const policy = await policyFor(type, priority);
   if (!policy) throw new ApiError(409, `没有匹配的 SLA 策略（类型=${type}，优先级=${priority}）`);
   return policy;
 }
 
-export async function buildInitialSla(type: string, priority: string, started: Date) {
+/**
+ * SLA 策略预检：建单入口据此在调用 RPC 前指名缺哪个优先级。
+ * RPC 对权限、执行人、来源与策略变化统一返回 NULL，缺策略时若不在此拦下，
+ * 运营只会看到"报单已派发"这类指向错误成因的提示。
+ */
+export async function checkSlaPolicy(type: string, priority: string): Promise<{ ok: boolean; policy: Row | null; error: string | null }> {
+  const policy = await policyFor(type, priority);
+  if (policy) return { ok: true, policy, error: null };
+  const disabled = await optional("SELECT name FROM sla_policies WHERE priority=? AND task_type IN (?, 'ALL') AND NOT enabled ORDER BY id LIMIT 1", priority, type);
+  const hint = disabled ? `（现有策略「${String(disabled.name)}」已停用，请启用或新建）` : "（请在 SLA 策略中为该优先级新增或启用策略）";
+  return { ok: false, policy: null, error: `未配置 SLA 策略：${priorityLabel(priority)}${hint}` };
+}
+
+export async function buildInitialSla(type: string, priority: string, started: Date, resolved?: Row | null) {
   if (!PRIORITIES.has(priority)) throw new ApiError(400, "优先级不合法");
-  const policy = await findPolicy(type, priority);
+  const policy = resolved ?? (await findPolicy(type, priority));
   return {
     policyId:num(policy.id), policyUpdatedAt:stamp(at(policy.updated_at)),
     responseDue:stamp(dueAt(started,policy,"response")), resolutionDue:stamp(dueAt(started,policy,"resolution")),

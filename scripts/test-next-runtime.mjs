@@ -23,7 +23,7 @@ const password = "isolated-password-01";
 const standby = "backup-test-password";
 const objects = new Map();
 const rpcErrors = [];
-let gateway, child, wecomMock, appLog = "", brokenStorage = false, failFinish = "", statusReport = 0;
+let gateway, child, wecomMock, botFallbackMock, appLog = "", brokenStorage = false, failFinish = "", statusReport = 0;
 const forward = /^\/rest\/v1\/rpc\/(api_query|api_exec)$/;
 const gatewayRequests = [];
 const bucket = "socialtask-attachments";
@@ -232,6 +232,40 @@ try {
   const [conversation] = await api("wecom/inbox/conversations", { token: admin });
   const messages = await api(`wecom/inbox/conversations/${conversation.id}/messages`, { token: admin });
   assert.equal(messages.length, 1);
+  // Replay protection: a callback whose signature timestamp is outside the freshness window is rejected,
+  // and it must not create a new inbox row (a distinct MsgId keeps the msg_key unique constraint from masking the check).
+  const staleTimestamp = String(Math.floor(Date.now() / 1000) - 3600);
+  const staleXml = Buffer.from(`<xml><ToUserName>${corp}</ToUserName><FromUserName>fixture_worker</FromUserName><CreateTime>${staleTimestamp}</CreateTime><MsgType>text</MsgType><Content>replayed inbound</Content><MsgId>900010000004</MsgId></xml>`);
+  const staleLen = Buffer.alloc(4);
+  staleLen.writeUInt32BE(staleXml.length);
+  const stalePlain = Buffer.concat([Buffer.alloc(16, 42), staleLen, staleXml, Buffer.from(corp)]);
+  const stalePadding = 32 - stalePlain.length % 32;
+  const staleCipher = createCipheriv("aes-256-cbc", aes, aes.subarray(0, 16)).setAutoPadding(false);
+  const staleEncrypted = Buffer.concat([staleCipher.update(Buffer.concat([stalePlain, Buffer.alloc(stalePadding, stalePadding)])), staleCipher.final()]).toString("base64");
+  const staleSignature = createHash("sha1").update([cbToken, staleTimestamp, nonce, staleEncrypted].sort().join("")).digest("hex");
+  const staleCb = "wecom/callback?" + new URLSearchParams({ timestamp: staleTimestamp, nonce, msg_signature: staleSignature });
+  const staleReply = await api(staleCb, { method: "POST", headers: { "Content-Type": "text/xml" }, body: `<xml><Encrypt><![CDATA[${staleEncrypted}]]></Encrypt></xml>`, expected: 403, output: "text" });
+  assert.notEqual(staleReply, "success");
+  assert.equal(staleReply, "invalid callback");
+  assert.equal((await api(`wecom/inbox/conversations/${conversation.id}/messages`, { token: admin })).length, 1, "a stale callback must not create an inbox message");
+  // The GET URL-verification path enforces the same freshness window: a fresh timestamp returns the
+  // decrypted challenge with 200, a stale one is rejected with 403 `invalid signature` and creates nothing.
+  const freshTimestamp = String(Math.floor(Date.now() / 1000));
+  const freshEchoText = "fixture-challenge";
+  const freshEchoBody = Buffer.from(freshEchoText, "utf8");
+  const freshEchoLen = Buffer.alloc(4);
+  freshEchoLen.writeUInt32BE(freshEchoBody.length);
+  const freshEchoPlain = Buffer.concat([Buffer.alloc(16, 42), freshEchoLen, freshEchoBody, Buffer.from(corp)]);
+  const freshEchoPadding = 32 - freshEchoPlain.length % 32;
+  const freshEchoCipher = createCipheriv("aes-256-cbc", aes, aes.subarray(0, 16)).setAutoPadding(false);
+  const freshEchoEncrypted = Buffer.concat([freshEchoCipher.update(Buffer.concat([freshEchoPlain, Buffer.alloc(freshEchoPadding, freshEchoPadding)])), freshEchoCipher.final()]).toString("base64");
+  const freshEchoSignature = createHash("sha1").update([cbToken, freshTimestamp, nonce, freshEchoEncrypted].sort().join("")).digest("hex");
+  const freshEchoCb = "wecom/callback?" + new URLSearchParams({ timestamp: freshTimestamp, nonce, msg_signature: freshEchoSignature, echostr: freshEchoEncrypted });
+  assert.equal(await api(freshEchoCb, { output: "text" }), freshEchoText);
+  const staleEchoSignature = createHash("sha1").update([cbToken, staleTimestamp, nonce, freshEchoEncrypted].sort().join("")).digest("hex");
+  const staleEchoCb = "wecom/callback?" + new URLSearchParams({ timestamp: staleTimestamp, nonce, msg_signature: staleEchoSignature, echostr: freshEchoEncrypted });
+  assert.equal(await api(staleEchoCb, { expected: 403, output: "text" }), "invalid signature");
+  assert.equal((await api(`wecom/inbox/conversations/${conversation.id}/messages`, { token: admin })).length, 1, "a rejected callback verification must not create an inbox message");
   const input = {
     title: "隔离工单", description: "测试纯 Next.js 工单链路", assigneeId: worker.id,
     sourceMessageId: messages[0].id, templateKey: "fixture", templateVersion: 1,
@@ -427,9 +461,13 @@ try {
   if (process.env.SOCIALTASK_BOT_QA==="1") {
     const botId="qa-wecom-bot", secret="isolated-http-bot-bridge-for-fixtures-only";
     const stopped=once(child,"exit"); child.kill(); await stopped;
-    await startApp("false",{WECOM_BOT_ENABLED:"true",WECOM_BOT_ID:botId,WECOM_BOT_BRIDGE_SECRET:secret,WECOM_BOT_MEDIA_HOSTS:"imagedownload.fixture.invalid"});
+    // Routing QA needs BOTH channels live: the bot bridge plus the synthetic application
+    // provider, so a recipient without a bot single chat can fall back to the app channel.
+    const {startWecomTransport}=await import("./test-wecom-transport.mjs");
+    botFallbackMock=await startWecomTransport({corp});
+    await startApp("false",{...botFallbackMock.env,WECOM_BOT_ENABLED:"true",WECOM_BOT_ID:botId,WECOM_BOT_BRIDGE_SECRET:secret,WECOM_BOT_MEDIA_HOSTS:"imagedownload.fixture.invalid"});
     const {verifyBotFlow}=await import("./qa-wecom-bot-flow.mjs");
-    await verifyBotFlow({call,pg,api,post,admin,worker,workerToken,botId,secret});
+    await verifyBotFlow({call,pg,api,post,admin,worker,workerToken,botId,secret,mock:botFallbackMock});
     if(process.env.SOCIALTASK_BOT_WIRE_QA==="1"){
       const {verifyBotWire}=await import("./qa-wecom-bot-wire.mjs");
       await verifyBotWire({base,botId,secret,pg,admin,api,post});
@@ -448,5 +486,6 @@ try {
   gateway?.closeAllConnections();
   gateway?.close();
   await wecomMock?.close();
+  await botFallbackMock?.close();
   await pg.close();
 }

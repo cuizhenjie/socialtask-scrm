@@ -22,9 +22,14 @@ flowchart TD
   Outbox --> DB
   Media --> PrivateStorage[(Supabase 私有桶)]
   Outbox -->|未启用时状态 NOT_CONFIGURED| Wecom[企业微信自建应用]
+  BotWorker[wecom-bot 长连接 worker] -->|WebSocket| WeComBot[企业微信智能机器人]
+  BotWorker -->|Bearer 桥接密钥| Web
+  Outbox -->|按收件人路由互补谓词| BotWorker
 ```
 
 架构为**模块化单体**：Next.js 提供认证、后台管理与任务编排，独立定时器调用受保护的调度接口，不引入消息队列、工作流引擎、Redis 或微服务拆分。浏览器调用同源 `/api/proxy`；机器调用使用 Bearer 的 `/api/v1`。Next.js 的 `/api/auth` 和 `/api/proxy` 是 BFF，登录成功后的后台 token 留在受保护 cookie 中。
+
+**智能机器人 worker（wecom-bot）**是唯一的额外进程：用官方 `@wecom/aibot-node-sdk` 与企业微信智能机器人保持 WebSocket 长连接（无需公网回调域名与可信出口 IP），通过 `/api/internal/wecom-bot/{event,claim,ack,media}` 桥接回 Next.js（Bearer `WECOM_BOT_BRIDGE_SECRET` + `X-Wecom-Bot-Id` 双重校验）。它是 Compose 的可选 profile（`--profile wecom-bot`），`make up` 默认不启动。启用后通知按**收件人互补谓词**分流：与机器人建立过单聊的成员走机器人，其余可送达成员回落自建应用通道，两边谓词同源（`bot-delivery.ts` 导出），构造上互斥——一行通知不会被双发，也不会两边都不认领；成员停用、绑定变化等仍是终态 `NOT_CONFIGURED`，不改道。`GET /api/v1/wecom/bot-reach` 列出尚未与机器人建聊的在职成员，供启用前排查。
 
 ## 2. 核心业务表
 
@@ -34,6 +39,7 @@ flowchart TD
 | 内容 | attachments, content_packages, publish_batches | 图片非公开；内容包须审批方可派单 |
 | 客户 | customers, customer_identities, customer_sources, contact_rounds | UID/主页哈希唯一；客户+轮次唯一；一客多来源 |
 | 执行 | tasks, works, comments, task_submissions, contact_attempts | 任务编号唯一；作品 URL 哈希唯一；任务提交 revision 唯一；一任务一联系尝试 |
+| 企微机器人 | wecom_conversations(bot_id,bot_chat_type), wecom_messages, socialtask_bot_media, socialtask_bot_outgoing | bot 会话按 (bot_id, chat_type, peer) 唯一；`msg_key` 幂等；原件按 (message_id, slot) 唯一并带 `expires_at`；均启用 RLS 并对 anon/authenticated 收权 |
 | 可追溯 | notifications, audit_logs | `event_key` 唯一、变更历史审计 |
 
 > 表数可通过 `scripts/check-contract.py` 从部署约定核对；不要依赖这里的手写数量替代实际库统计。

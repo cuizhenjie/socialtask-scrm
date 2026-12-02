@@ -9,6 +9,7 @@ import socket
 import subprocess
 from urllib.parse import urlsplit
 import time
+import uuid
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect, sync_playwright
 
@@ -29,9 +30,11 @@ def main():
         port = sock.getsockname()[1]
     origin = f"http://127.0.0.1:{port}"
     env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL") if key in os.environ}
+    fixture_dsh_key_prefix = "isolated-fixture-"
+    fixture_dsh_key = fixture_dsh_key_prefix + uuid.uuid4().hex
     env.update(DSH_HOME=str(home), HOME=str(home), XDG_CACHE_HOME=str(home / "cache"), XDG_DATA_HOME=str(home / "data"),
                SOCIALTASK_APP_URL=base, DSH_TELEMETRY_DISABLED="1",
-               DEEPSEEK_API_KEY="isolated-fixture-no-external-call",
+               DEEPSEEK_API_KEY=fixture_dsh_key,
                DEEPSEEK_BASE_URL="http://127.0.0.1:1")
     with (out / "dsh-host.log").open("w") as log:
         proc = subprocess.Popen(

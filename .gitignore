@@ -16,3 +16,7 @@ var/
 
 **/*.tsbuildinfo
 **/__pycache__/
+.mimosa/
+.v2c/
+.video_agent/
+qa-evidence-socialtask/

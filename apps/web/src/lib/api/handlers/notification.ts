@@ -1,5 +1,5 @@
 import { execute, list, num, one, optional, str, type Row } from "../db";
-import { botEnabled, botConfigured } from "./bot-delivery";
+import { botEnabled, botConfigured, botId, APP_SERVABLE_SQL, BOT_SERVABLE_SQL } from "./bot-delivery";
 import { ApiError } from "../errors";
 import { requireAdmin, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
@@ -67,23 +67,43 @@ export async function auditLogs(ctx: Ctx): Promise<Row[]> {
 
 /** 定时任务/运维手动调度入口；不做登录校验，调用方必须已鉴权。 */
 export async function dispatchNotifications(): Promise<Record<string, unknown>> {
-  // A configured bot worker owns the delivery queue; the scheduler still creates due reminders.
-  // Failing closed here also prevents a partially configured bot from leaking a second application message.
-  if (botEnabled()) return {processed:0,accepted_by_api:0,failed_attempts:0,wecom_configured:botConfigured(),channel:"WECOM_BOT"};
+  // With a configured bot worker the queue is split per recipient: the bot serves members who
+  // opened a bot single chat (BOT_SERVABLE), this application path serves the rest that are
+  // still deliverable (APP_SERVABLE AND NOT BOT_SERVABLE). Both predicates come from the same
+  // exported fragments in bot-delivery.ts, so by construction they are exact complements and
+  // one row can never be claimed twice — nor stranded because neither side selects it.
+  const routed = botEnabled();
+  if (routed && !outboundConfigured()) {
+    return {
+      processed: 0,
+      accepted_by_api: 0,
+      failed_attempts: 0,
+      wecom_configured: botConfigured(),
+      channel: "WECOM_BOT",
+    };
+  }
   let processed = 0;
   let accepted = 0;
   let failed = 0;
-  // 崩溃的 worker 可能已经发出卡片；结果不明时绝不重新认领。
+  // 崩溃的 worker 可能已经发出卡片；结果不明时绝不重新认领。机器人租约的行由机器人侧自行清理。
   await execute(
-    "UPDATE notifications SET state='UNKNOWN',last_error='发送结果未知，请人工核对' WHERE state='SENDING' AND attempted_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes')",
+    "UPDATE notifications SET state='UNKNOWN',last_error='发送结果未知，请人工核对' WHERE state='SENDING' AND bot_lease IS NULL AND attempted_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes')",
   );
   for (let i = 0; i < 40; i++) {
     // 单条语句原子认领：PostgREST 每次调用即一个事务，不能依赖跨请求的行锁。
-    const notice: Row | null = await optional(
-      "UPDATE notifications SET state='SENDING',send_attempts=send_attempts+1," +
-        "attempted_at=CURRENT_TIMESTAMP WHERE id=(SELECT id FROM notifications WHERE state='PENDING' " +
-        "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
-    );
+    const notice: Row | null = routed
+      ? await optional(
+          "UPDATE notifications SET state='SENDING',send_attempts=send_attempts+1," +
+            "attempted_at=CURRENT_TIMESTAMP WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' " +
+            "AND " + APP_SERVABLE_SQL + " AND NOT " + BOT_SERVABLE_SQL + " " +
+            "ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
+          botId(),
+        )
+      : await optional(
+          "UPDATE notifications SET state='SENDING',send_attempts=send_attempts+1," +
+            "attempted_at=CURRENT_TIMESTAMP WHERE id=(SELECT id FROM notifications WHERE state='PENDING' " +
+            "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
+        );
     if (notice === null) break;
     const broadcast = notice.event_type === "INTERNAL_BROADCAST";
     let userid: string | null = null;
@@ -136,5 +156,6 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
     accepted_by_api: accepted,
     failed_attempts: failed,
     wecom_configured: outboundConfigured(),
+    ...(routed ? { channel: "WECOM_APP_FALLBACK" } : {}),
   };
 }

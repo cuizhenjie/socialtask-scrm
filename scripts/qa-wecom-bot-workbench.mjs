@@ -110,5 +110,15 @@ export async function verifyBotWorkbench({pg, api, post, admin, workerToken, bot
   // Avoid consuming unrelated synthetic events if another scenario drains the same fixture queue.
   await pg.query("UPDATE wecom_messages SET delivery_status='SENT' WHERE id IN ($1,$2)",[sent.id,media.id]);
   await pg.query("UPDATE notifications SET state='SENT' WHERE task_id=$1",[task.id]);
+  // The pre-enable reach list must name bound active members without a bot single chat — and
+  // must not leak members who already opened one. The BOT-NOCHAT fixture was created upstream
+  // in verifyBotFlow, which runs before this module.
+  const reach=await api("wecom/bot-reach",{token:admin});
+  assert.equal(typeof reach.count==="number" && reach.count>=1,true,"reach list is non-empty in this fixture");
+  assert.ok(reach.members.some(m=>m.person_no==="BOT-NOCHAT"&&m.wecom_userid==="nobot_chat_qa"),"no-chat member is listed");
+  assert.ok(!reach.members.some(m=>m.wecom_userid===peer),"bot-chat member must not appear in the reach list");
+  assert.equal(reach.app_fallback_configured,true,"both channels are live in this fixture");
+  await api("wecom/bot-reach",{token:workerToken,expected:403});
   console.log("PASS bot workbench: app/bot and historic conversation isolation, group senders, selected-source ticket + SLA, restricted, expiring originals, and idempotent text/media replies");
+  console.log("PASS bot reach: pre-enable list names only un-chatted bound members; admin-only");
 }

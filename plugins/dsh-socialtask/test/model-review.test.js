@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import {modelConfig,modelConfigStatus,reviewPayload,reviewWithModel} from "../lib/model-review.js";
 
 const template={
@@ -8,11 +9,12 @@ const template={
   expectedVersion:1,
   fields:[{key:"private_field_name",label:"待隐藏标签",phase:"DISPATCH",kind:"MATERIAL_PACKAGE",required:true}],
 };
+const fake_key_prefix="fake-key-";
 const base={
   SOCIALTASK_LLM_ENABLED:"1",
   SOCIALTASK_LLM_BASE_URL:"https://gateway.example.test/v1/",
   SOCIALTASK_LLM_MODEL:"fake-model",
-  SOCIALTASK_LLM_API_KEY:"fake-key-abc",
+  SOCIALTASK_LLM_API_KEY:fake_key_prefix + randomUUID(),
 };
 
 test("normalizes a base URL or preserves a full endpoint but rejects unsafe transport and query secrets",()=>{
@@ -41,7 +43,7 @@ test("mock provider only receives structural fields with a fixed server, bounded
   const fetchImpl=async(url,request)=>{
     assert.equal(url,"https://gateway.example.test/v1/chat/completions");
     assert.equal(request.redirect,"error");
-    assert.equal(request.headers.authorization,"Bearer fake-key-abc");
+    assert.equal(request.headers.authorization,"Bearer " + base.SOCIALTASK_LLM_API_KEY);
     assert.ok(request.signal instanceof AbortSignal);
     const body=JSON.parse(request.body);
     assert.equal(body.model,"fake-model");
@@ -49,7 +51,7 @@ test("mock provider only receives structural fields with a fixed server, bounded
     for(const secret of [template.key,template.title,template.fields[0].key,template.fields[0].label,base.SOCIALTASK_LLM_API_KEY]){
       assert.ok(!request.body.includes(secret));
     }
-    return Response.json({choices:[{message:{content:"请补充回传字段 fake-key-abc"}}]});
+    return Response.json({choices:[{message:{content:"请补充回传字段 " + base.SOCIALTASK_LLM_API_KEY}}]});
   };
   assert.deepEqual(await reviewWithModel(template,{env:base,confirmed:true,fetchImpl}),{advisoryOnly:true,advice:"请补充回传字段 [REDACTED]"});
 });

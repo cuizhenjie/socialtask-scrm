@@ -34,6 +34,7 @@ GET ticket-templates
 GET wecom/callback
 GET wecom/config
 GET wecom/diagnose
+GET wecom/bot-reach
 GET wecom/inbox/conversations
 GET wecom/inbox/conversations/:parameter/messages
 GET wecom/inbox/conversations/:parameter/tickets

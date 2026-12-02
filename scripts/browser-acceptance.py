@@ -136,7 +136,8 @@ def main():
     found=request('customers?'+urlencode({'segmentId':seg,'tagId':ct}),token=admin)
     assert any(x['id']==customer['id'] for x in found)
     members=[]
-    password='Synthetic-Only-'+uuid.uuid4().hex
+    qa_pw_prefix = 'Synthetic-Only-'
+    password = qa_pw_prefix + uuid.uuid4().hex
     for letter in 'AB':
         uid='qa_'+letter+'_'+SUFFIX
         person=post('people',{'personNo':'QA'+letter+SUFFIX,'name':'QA客服'+letter+'-'+SUFFIX,'personType':'support','groupName':group,'wecomUserId':uid},admin)

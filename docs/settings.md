@@ -8,6 +8,12 @@ DSH 宿主模型设置与 SocialTask 登录独立。插件已有 OpenAI Chat Com
 
 后续：如果需要在线修改密钥，必须提供外部主密钥、加密存储、版本控制、轮换后缓存失效、审计与回滚；本阶段不提供在线凭据写入。微信客服与会话存档需独立配置与许可。
 
+## 企业微信智能机器人面板
+
+配置页含「企业微信智能机器人」面板，展示 `WECOM_BOT_ENABLED` 开关、`WECOM_BOT_ID`、桥接密钥（≥32 字符）是否就绪、入站媒体原件留存（`WECOM_BOT_MEDIA_HOSTS`）、机器人原件保留周期、SLA 提醒开关，以及两项路由就绪指标：**应用通道回落**（自建应用出站是否已配置）与**尚未与机器人单聊的成员数**。全部为本地检查，不连接企业微信。
+
+机器人凭据真相源是环境变量（`WECOM_BOT_*`，见 .env.example），管理台不提供在线写入。原件保留周期优先读 `WECOM_BOT_MEDIA_RETENTION_DAYS`（1–3650），留空回落 `WECOM_RETENTION_DAYS`——两者独立：前者只管 `socialtask_bot_media` 原件过期，后者还驱动应用消息脱敏。启用机器人前先核对 `GET /api/v1/wecom/bot-reach` 的未建聊名单；未建聊成员的通知会回落自建应用通道，应用通道未配置时会收不到（详见 architecture.md 的双通道路由）。
+
 ## V9 服务端模型在线配置
 
 部署管理员先通过秘密管理器设置 SOCIALTASK_CONFIG_KEY（32 个随机字节的标准 Base64，妥善备份，不提交仓库）及 SOCIALTASK_LLM_ALLOWED_ORIGINS（逗号分隔的准确 HTTPS origin，无路径、查询或凭据）。建议网络层仅允许访问批准的供应商/自建模型出口，避免 DNS 或代理误配置。管理台可保存启用状态、Base URL/Chat Completions 端点、Model ID、新 API Key 或清除密钥；乐观版本控制，AES-256-GCM 随机 nonce 和版本 AAD。变更端点需重新输入或显式清除密钥。主密钥遗失不能恢复旧密钥；部署主密钥轮换须先另行迁移/重新设置。

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isAdmin, type RequestUser } from "../context";
 import { object, type Row } from "../db";
+import { priorityLabel } from "./sla";
 
 type Button = { text: string; key: string; style?: number };
 type Line = { keyname: string; value: string; type?:1; url?:string };
@@ -8,7 +9,6 @@ export type BotCard = Record<string, unknown>;
 export const states: Record<string,string> = {
   PENDING:"待处理", REWORK:"需返工", SUBMITTED:"待审核", COMPLETED:"已完成", CANCELLED:"已取消", STOPPED:"已终止", PAUSED:"已暂停",
 };
-const priorities: Record<string,string> = {NORMAL:"普通", HIGH:"高", URGENT:"紧急"};
 
 function clip(value: unknown, max: number): string {
   const chars = Array.from(String(value ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim());
@@ -41,17 +41,18 @@ function time(raw: unknown) {
 export function helpCard(admin: boolean): BotCard {
   return card("工单助手", "点按钮浏览，或直接发送下列命令。工单编号可用列表中的 #数字。",
     [row("报单","报单 打印机一直卡纸"),row("查看","详情 #12"),row("提交结果","提交 #12 已更换滚轮并测试"),
-      ...(admin ? [row("派发","建单 客服编号 | 标题 | 描述 | 24小时"),row("转派","转派 #12 客服编号 需要现场支持"),row("审核","通过 #12 或 退回 #12 请补充处理记录")] : [])],
+      ...(admin ? [row("派发","建单 客服编号 | 标题 | 描述 | 24小时 | 高 | 模板@版本"),row("转派","转派 #12 客服编号 需要现场支持"),row("审核","通过 #12 或 退回 #12 请补充处理记录")] : [])],
     [button("我的工单","st:mine:1"),button("我的报单","st:ownreports:1"),...(admin ? [button("待派报单","st:reports:1"),button("待审核","st:queue:1"),button("可派人员","st:people:1"),button("建单格式","st:new")] : [button("报单格式","st:report")])]);
 }
 export function reportCard() {
   return card("提交报单","发送「报单 问题描述」。请说明现象、影响和期望处理时间。管理员将在消息工作台确认后分派；回执编号用于查找原消息。");
 }
 export function createGuide() {
-  return card("发送建单指令","建单 人员编号 | 标题 | 描述 | 截止时间 | 优先级",
+  return card("发送建单指令","建单 人员编号 | 标题 | 描述 | 截止时间 | 优先级 | 模板标识@版本",
     [row("示例","建单 KF01 | 打印机卡纸 | 请到前台检修 | 24小时 | 高"),
+     row("模板示例","建单 KF01 | 打印机 | 检修 | 24小时 | 高 | printer_repair@2"),
      row("截止时间","24小时、2天，或北京时间 2027-03-10 18:00"),
-     row("可选项","省略截止时间、优先级时，默认为24小时、普通。")],
+     row("可选项","省略截止时间、优先级时，默认为24小时、普通；模板为第6段，版本须为已发布版本。")],
     [button("可派人员","st:people:1"), homeButton()]);
 }
 export function requiresTicketForm(task:Row):boolean {
@@ -76,7 +77,7 @@ export function taskCard(task: Row, actor: RequestUser, notice?: string) {
   const desc = [notice,form && "本单有必填回传字段，请在移动端工单详情中填写。",task.title,payload.description && `说明：${payload.description}`].filter(Boolean).join("\n");
   return {
     ...card(`#${task.id} · ${states[status] ?? status}`, desc,
-      [row("工单编号",task.task_no),row("执行人",task.assignee_name),row("优先级",priorities[String(task.priority)] ?? task.priority),
+      [row("工单编号",task.task_no),row("执行人",task.assignee_name),row("优先级",priorityLabel(String(task.priority))),
        row("截止·北京时间",time(task.due_at)),...((form || !service) && mobile.card_action ? [{...row("移动工作台","打开详情，填写表单或上传附件"),type:1 as const,url:mobile.card_action.url}] : []),...(notes ? [row("最近提交",notes)] : []),
        ...(sla?.paused_at ? [row("SLA","已暂停")] : sla?.resolution_due_at ? [row("SLA解决期限",time(sla.resolution_due_at))] : [])],
       buttons), ...mobile,

@@ -535,6 +535,7 @@ def main():
     llm_view = api_req("settings/llm", token=admin)
     if llm_view.get("master_key_configured") and llm_view.get("allowed_origins"):
         origin = llm_view["allowed_origins"][0]
+        fake_llm_key = "sk-qa-" + uuid.uuid4().hex
         saved_llm = put(
             "settings/llm",
             {
@@ -543,13 +544,13 @@ def main():
                 "endpointMode": "BASE_URL",
                 "endpointUrl": origin + "/v1",
                 "modelId": "gpt-4o-mini-qa",
-                "apiKey": "sk-qa-synthetic-secret-never-echo",
+                "apiKey": fake_llm_key,
                 "clearApiKey": False,
             },
             admin,
         )
         assert saved_llm["api_key_configured"] is True
-        assert "sk-qa-synthetic-secret-never-echo" not in json.dumps(saved_llm)
+        assert fake_llm_key not in json.dumps(saved_llm)
 
     report = api_req("reports/tickets?" + urlencode({"group": group_name}), token=admin)
     assert report["summary"]["total"] >= 1 and report["summary"]["completed"] >= 1

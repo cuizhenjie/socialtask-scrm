@@ -44,7 +44,7 @@
 | 运维 | POST | `/ops/tick` | 管理员手动触发催办/回访/SLA/通知/附件到期清理 |
 | 统计 | GET | `/dashboard` | 今日任务、客户等汇总 |
 
-**异常约定**：401 未登录；403 越权；400 非法请求/素材/时间；404 记录不存在；409 业务状态冲突（重复作品、重复回访、不可提交等）。
+**异常约定**：401 未登录；403 越权（企业微信回调的签名或时间戳校验失败同样返回 403）；400 非法请求/素材/时间；404 记录不存在；409 业务状态冲突（重复作品、重复回访、不可提交等）。
 
 ## 示例：登录、创建人员、发布任务
 
@@ -92,8 +92,8 @@ curl -sS "$BASE/publish-batches" -X POST -H "Authorization: Bearer $TOKEN" -H 'C
 | 方法 | 路径 | 鉴权 | 功能 |
 |---|---|---|---|
 | GET | `/wecom/config` | 管理员 | 返回出站开关、回调配置状态（不包含密钥） |
-| GET | `/wecom/callback?msg_signature=&timestamp=&nonce=&echostr=` | 微信签名 | 自建应用回调 URL 验证，返回解密 challenge |
-| POST | `/wecom/callback?msg_signature=&timestamp=&nonce=` | 微信签名 | 解密应用内成员消息，按 MsgId 幂等入库，返回 `success` |
+| GET | `/wecom/callback?msg_signature=&timestamp=&nonce=&echostr=` | 微信签名 | 自建应用回调 URL 验证，返回解密 challenge；时间戳超出 300 秒窗口或签名错误返回 403 `invalid signature` |
+| POST | `/wecom/callback?msg_signature=&timestamp=&nonce=` | 微信签名 | 解密应用内成员消息，按 MsgId 幂等入库，返回 `success`；时间戳超出 300 秒窗口或签名错误返回 403 `invalid callback` |
 | GET | `/wecom/inbox/conversations?q=` | 管理员 | 内部成员会话列表、未读数 |
 | GET | `/wecom/inbox/conversations/{id}/messages` | 管理员 | 最近 200 条消息，REDACTED 为保留来源 ID 的已清理正文 |
 | GET | `/wecom/inbox/conversations/{id}/tickets` | 管理员 | 最近 50 条来源消息关联的工单摘要 |
@@ -102,8 +102,18 @@ curl -sS "$BASE/publish-batches" -X POST -H "Authorization: Bearer $TOKEN" -H 'C
 | POST | `/wecom/inbox/conversations/{id}/reply` | 管理员 | 对**已绑定内部成员**发送企业微信自建应用文本消息 |
 | POST | `/tickets` | 管理员 | 创建人工服务工单，支持 `sourceMessageId` 关联真实已接收消息 |
 | POST | `/notifications/{id}/retry` | 管理员 | 将失败/未配置通知重新放入待发送队列 |
+| GET | `/wecom/bot-reach` | 管理员 | 列出已绑定企微、在职、但尚未与当前机器人建立单聊的成员（启用前排障） |
+| POST | `/notifications/internal-broadcast` | 管理员 | 按分组/标签筛选的**内部**群发（≤100 人、正文 ≤800 字符且 ≤2048 字节、排除 @all），仅经成员已建立的单聊通道投递 |
 
 企业微信消息卡片继续使用既有的 `textcard` API，跳转 `/m/tasks/{id}`。消息 `SENT` 仅代表调用接口成功，**不代表消息已被读取或实际到达终端**；额外记录 `provider_msgid`（如接口返回）。未配置的环境不标记发送成功。
+
+### 通知双通道路由（启用智能机器人后）
+
+启用 `WECOM_BOT_ENABLED=true` 后，通知队列按**收件人互补谓词**分流，两条谓词同源导出、构造上互斥：与机器人建立过单聊的成员由 wecom-bot worker 经长连接投递（`SENT` 仍只代表桥接回执），其余可送达成员回落自建应用通道；成员停用、绑定漂移、群发快照不符等仍为终态 `NOT_CONFIGURED`，不改道、不双发。应用通道未配置时，未建聊成员同样进入 `NOT_CONFIGURED`——启用机器人前用 `GET /wecom/bot-reach` 核对名单。
+
+### 机器人内部桥接（非公开 API）
+
+`POST /api/internal/wecom-bot/{event,claim,ack,media}` 仅供 wecom-bot worker 调用：要求 `Authorization: Bearer <WECOM_BOT_BRIDGE_SECRET>`（timingSafeEqual）且 `X-Wecom-Bot-Id` 与服务端 `WECOM_BOT_ID` 一致；请求体有界（事件 32 KB、原件约 5.5 MB），字段经严格校验后进入 `socialtask_bot_receive` 等原子 RPC。该路径不在 `/api/v1` 路由清单内，nginx 默认无需放行。
 
 ### 企业微信回调配置
 
@@ -122,6 +132,8 @@ APP_PUBLIC_URL=https://your-approved-domain.example
 ```
 
 将企业微信自建应用接收消息 URL 配置为 `https://your-approved-domain.example/api/v1/wecom/callback`，由**你的 HTTPS 网关直接反代至 Next.js 3000**；现有 Next.js BFF 路由 `/api/proxy/` **不是回调接入地址**。回调必须经公网 HTTPS、管理后台中相同的 Token/AESKey、正确的企业 CorpID 验证。测试完成前保持 `WECOM_ENABLED=false` 和 `WECOM_CALLBACK_ENABLED=false`。
+
+回调 `timestamp` 必须与服务器时间相差在 300 秒内：校验取绝对差，两端时钟的正常偏差（略早或略晚）都接受，超出窗口即按重放拒绝。拒绝时固定返回 403 与纯文本响应：GET 验证路径返回 `invalid signature`，POST 消息路径返回 `invalid callback`；签名校验失败时返回同样的响应体，因此仅凭响应体无法区分「签名错误」与「时间戳过期」。这类拒绝属于签名/时间戳校验失败，不是越权。
 
 ## v1.1 新增：SLA 策略、人员标签与工单统计
 

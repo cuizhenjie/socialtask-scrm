@@ -10,7 +10,7 @@ base = os.environ["QA_WEB_URL"]
 url = urlsplit(base)
 if os.environ.get("QA_CONFIRM_DISPOSABLE") != "YES" or url.scheme != "http" or url.hostname != "127.0.0.1" or not url.port:
     raise SystemExit("Loopback-only fixture required")
-out = Path(os.environ["QA_WECOM_UI_DIR"])
+out = Path(os.environ.get("QA_WECOM_UI_DIR", "/tmp/socialtask-wecom-ui"))
 out.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(

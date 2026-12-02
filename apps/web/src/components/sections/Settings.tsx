@@ -9,7 +9,7 @@ import LlmProfileEditor from "./LlmProfileEditor";
 import WecomGuide from "@/components/WecomGuide";
 type Check={id:string;label:string;enabled:boolean;configured:boolean;state:string;hint:string};
 type Setup={public_url:string;callback_url:string;oauth_callback_url:string;trust_domain:string;env:{send:string[];callback:string[];oauth:string[];media:string[]}};
-type Config={configuration_source:string;connection_tested:boolean;checks:Check[];wecom:{corp_id_configured:boolean;agent_id:number;secret_configured:boolean;callback_token_configured:boolean;encoding_aes_key_configured:boolean;public_https:boolean;retention_days:number;retention_valid:boolean};wecom_setup?:Setup;wecom_bot?:Check&{bot_id_configured:boolean;bridge_secret_configured:boolean;media_retention_configured:boolean;sla_reminders_enabled:boolean};attachments?:{pm_retention_days:number;content_retention_days:number;retention_valid:boolean};scheduler_enabled:boolean;followup_max_active_tasks:number;external_channels:{id:string;label:string;state:string;hint:string}[];model:{source:string;protocol:string;state:string;variables:string[]}};
+type Config={configuration_source:string;connection_tested:boolean;checks:Check[];wecom:{corp_id_configured:boolean;agent_id:number;secret_configured:boolean;callback_token_configured:boolean;encoding_aes_key_configured:boolean;public_https:boolean;retention_days:number;retention_valid:boolean};wecom_setup?:Setup;wecom_bot?:Check&{bot_id_configured:boolean;bridge_secret_configured:boolean;media_retention_configured:boolean;sla_reminders_enabled:boolean;app_fallback_configured:boolean;bot_media_retention_days:number|null;members_without_bot_chat:number|null};attachments?:{pm_retention_days:number;content_retention_days:number;retention_valid:boolean};scheduler_enabled:boolean;followup_max_active_tasks:number;external_channels:{id:string;label:string;state:string;hint:string}[];model:{source:string;protocol:string;state:string;variables:string[]}};
 const stateLabel:Record<string,string>={DISABLED:"未启用",CONFIGURED:"配置齐备（未联调）",INCOMPLETE:"配置不完整",NOT_CONNECTED:"未接入",EXTERNAL_CONFIGURATION:"宿主独立配置"};
 const yn=(v:boolean)=>v?"已设置":"未设置";
 function ConfigurationPanel({id,title,subtitle,icon,children}:{id:string;title:string;subtitle:string;icon:ReactNode;children:ReactNode}){
@@ -37,9 +37,12 @@ export default function Settings(){
      <div><dt>机器人 ID · WECOM_BOT_ID</dt><dd>{yn(data.wecom_bot.bot_id_configured)}</dd></div>
      <div><dt>桥接密钥 · WECOM_BOT_BRIDGE_SECRET</dt><dd>{data.wecom_bot.bridge_secret_configured?"已设置":"需设置至少 32 字符"}</dd></div>
      <div><dt>入站媒体原件留存</dt><dd>{data.wecom_bot.media_retention_configured?"已配置":"未配置"}</dd></div>
+     <div><dt>机器人原件保留周期</dt><dd>{data.wecom_bot.bot_media_retention_days!=null?data.wecom_bot.bot_media_retention_days+" 天":"—"}</dd></div>
      <div><dt>向执行人发送 SLA 提醒</dt><dd>{data.wecom_bot.sla_reminders_enabled?"开启":"关闭"}</dd></div>
+     <div><dt>应用通道回落</dt><dd>{data.wecom_bot.app_fallback_configured?"已配置：未建聊成员走自建应用通知":"未配置：未建聊成员将收不到通知"}</dd></div>
+     {data.wecom_bot.members_without_bot_chat!=null&&<div><dt>尚未与机器人单聊的成员</dt><dd>{data.wecom_bot.members_without_bot_chat} 人</dd></div>}
    </dl>
-   <p className="muted small">在长连接进程配置机器人 Secret，并与工作台使用相同的机器人 ID 和桥接密钥。配置齐备后，从企微私聊机器人，再到会话收件箱核对收发。启用机器人时，内部群发和任务提醒通过已建立的成员单聊投递。</p>
+   <p className="muted small">在长连接进程配置机器人 Secret，并与工作台使用相同的机器人 ID 和桥接密钥。配置齐备后，从企微私聊机器人，再到会话收件箱核对收发。启用机器人时，内部群发和任务提醒优先通过已建立的成员单聊投递；未与机器人单聊的成员回落到自建应用通知（若已配置）。</p>
    <Link className="btn" href="/admin/messages">会话收件箱 <ExternalLink size={14}/></Link>
  </ConfigurationPanel>}
  {data?.wecom_setup&&<WecomGuide setup={data.wecom_setup} checks={data.checks} flags={{corpId:data.wecom.corp_id_configured,agentId:data.wecom.agent_id,secret:data.wecom.secret_configured,callbackToken:data.wecom.callback_token_configured,aes:data.wecom.encoding_aes_key_configured,https:data.wecom.public_https}}/>}

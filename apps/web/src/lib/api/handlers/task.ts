@@ -19,7 +19,7 @@ import {
 import { ApiError, DbConflictError } from "../errors";
 import { isAdmin, ownsTask, requireAdmin, sha256, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { attachSla, buildInitialSla, markSlaResolved, markSlaResponded, requireSlaRunning } from "./sla";
+import { attachSla, buildInitialSla, checkSlaPolicy, markSlaResolved, markSlaResponded, priorityLabel, requireSlaRunning } from "./sla";
 
 /**
  * 移植自 services/api 的 com.socialtask.task（TaskService / TaskController /
@@ -323,7 +323,8 @@ async function dispatchTemplate(key: unknown, version: unknown, values: unknown)
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || typeof key !== "string" || key.trim() === "") {
     throw new ApiError(400, "必须指定已发布的模板及版本");
   }
-  const row = await one("SELECT schema_json FROM ticket_templates WHERE template_key=? AND version=?", key, version);
+  const row = await optional("SELECT schema_json FROM ticket_templates WHERE template_key=? AND version=?", key, version);
+  if (!row) throw new ApiError(400, `模板版本不存在或未发布：${key}@${version}`);
   const template = buildTemplateFromStored(row.schema_json);
   const provided = values === null || values === undefined ? {} : asRecord(values);
   const validated = await validateTemplate(template, "DISPATCH", provided, lookupMaterial);
@@ -584,13 +585,16 @@ export async function createTicket(ctx: Ctx): Promise<Record<string, unknown>> {
     payload.template_snapshot = snapshot;
   }
   const started=new Date(), due=parseDeadline(body.deadline);
-  const sla=await buildInitialSla("SERVICE_TICKET",priority,started);
+  // 缺 SLA 策略时 RPC 只返回 NULL，必须在建单前指名是哪个优先级没有策略。
+  const slaCheck=await checkSlaPolicy("SERVICE_TICKET",priority);
+  if (!slaCheck.ok) throw new ApiError(400,slaCheck.error??`未配置 SLA 策略：${priorityLabel(priority)}`);
+  const sla=await buildInitialSla("SERVICE_TICKET",priority,started,slaCheck.policy);
   const planned=due.getTime()-30*60_000;
   const fields={number:taskNumber("TKT"),title,priority,started:stamp(started),due:stamp(due),
     first:stamp(new Date(planned<started.getTime()?started.getTime()+60_000:planned)),payload};
   const result=await one("SELECT public.socialtask_create_service_ticket(?,?,?,?::jsonb,?::jsonb,?::jsonb) AS id",
     actor.id,assigneeId,source,json(fields),json(sla),json(snapshot?snapshotAssetIds(snapshot.values):[]));
-  ensure(result.id!=null,"报单已派发、来源已清理，或人员和 SLA 策略已变化，请刷新");
+  ensure(result.id!=null,"报单未创建：来源消息已失效（已派发、已清理或归属已变化），或操作者、执行人与 SLA 策略已变化，请刷新后重试");
   const id=Number(result.id);
   return getTaskById(id, actor);
 }

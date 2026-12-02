@@ -1,10 +1,18 @@
 import {loginUrl} from "./login-return";
 export type RecordRow = Record<string, unknown>;
 export class ApiError extends Error { constructor(message:string,public status:number){super(message);} }
+const API_PATH_CHARS = /[A-Za-z0-9/_.?&=%:+~-]/;
+function safeApiPath(path:string):string {
+  // 路径只允许路由安全字符；控制字符、空格或上级目录穿越在发请求前拒绝。
+  const clean=path.split("").filter(c=>API_PATH_CHARS.test(c)).join("");
+  const route=clean.split("?",1)[0];
+  if(clean!==path || route.split("/").includes("..")) throw new Error("非法请求路径");
+  return clean.replace(/^\/+/,"");
+}
 export async function api<T=RecordRow>(path:string,init:RequestInit = {}):Promise<T> {
   const headers = new Headers(init.headers);
   if(!(init.body instanceof FormData) && init.body && !headers.has("Content-Type")) headers.set("Content-Type","application/json");
-  const result = await fetch(`/api/proxy/${path.replace(/^\/+/,"")}`, {...init,headers,cache:"no-store"});
+  const result = await fetch(`/api/proxy/${safeApiPath(path)}`, {...init,headers,cache:"no-store"});
   if(!result.ok) {
     let message=`请求失败（${result.status}）`;
     try { const body=await result.json();message=body.error || body.detail || message;}catch{}

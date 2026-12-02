@@ -3,7 +3,9 @@ import { DbConflictError, ApiError } from "../errors";
 import { bool, execute, num, object, one, optional, required, str, type Row } from "../db";
 import type { RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { botConfigured, botEnabled } from "./bot-delivery";
+import { botConfigured, botEnabled, botId } from "./bot-delivery";
+import { botMediaRetentionDays } from "./bot-media";
+import { outboundConfigured } from "./wecom";
 
 /**
  * 全局配置与 LLM 模型配置（对应 Spring 的 SettingsController/LlmSettingsController/
@@ -107,7 +109,7 @@ function check(id: string, label: string, enabled: boolean, configured: boolean,
   };
 }
 
-export function settingsView(ctx: Ctx) {
+export async function settingsView(ctx: Ctx) {
   const user = ctx.user!;
   if (user.role !== "admin") throw new ApiError(403, "仅系统管理员可以查看全局配置");
 
@@ -187,6 +189,18 @@ export function settingsView(ctx: Ctx) {
       sla_reminders_enabled: process.env.WECOM_SLA_REMINDERS_ENABLED === "true",
       bot_id_configured: present(process.env.WECOM_BOT_ID),
       bridge_secret_configured: (process.env.WECOM_BOT_BRIDGE_SECRET?.length || 0) >= 32,
+      // 启用机器人前的可见性：应用通道是否可作为回落，以及还有多少成员未与机器人建立单聊。
+      app_fallback_configured: outboundConfigured(),
+      bot_media_retention_days: botMediaRetentionDays(),
+      members_without_bot_chat: botConfigured()
+        ? num(
+            (await optional(
+              "SELECT count(*)::int AS n FROM people p WHERE p.status='ACTIVE' AND coalesce(p.wecom_userid,'')<>''" +
+                " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid)",
+              botId(),
+            ))?.n,
+          ) ?? 0
+        : null,
     },
     wecom_setup: {
       public_url: https ? origin : "",

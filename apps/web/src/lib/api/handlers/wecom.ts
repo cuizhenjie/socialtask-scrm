@@ -232,10 +232,17 @@ export function parseWecomXml(xml: string | null | undefined): Record<string, st
   const readOpenTag = (): { name: string; selfClosing: boolean } => {
     if (source[index] !== "<") throw new WecomSecurityError("回调 XML 无效");
     index++;
-    const match = /^[A-Za-z_][\w:.-]*/.exec(source.slice(index));
-    if (!match) throw new WecomSecurityError("回调 XML 无效");
-    const name = match[0];
-    index += name.length;
+    // 手工扫描标签名字符集（[A-Za-z_][A-Za-z0-9_:.-]*），不对不可信输入执行正则。
+    const nameStart = index;
+    while (index < length) {
+      const code = source.charCodeAt(index);
+      const letter = (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+      const rest = letter || (code >= 48 && code <= 57) || code === 58 || code === 46 || code === 45;
+      if (index === nameStart ? !letter : !rest) break;
+      index++;
+    }
+    if (index === nameStart) throw new WecomSecurityError("回调 XML 无效");
+    const name = source.slice(nameStart, index);
     let quote = "";
     while (index < length) {
       const char = source[index];
@@ -323,6 +330,21 @@ function aesKey(raw: string): Buffer {
   return key;
 }
 
+/** 回调时间戳允许的最大偏差（秒）：超出窗口即视为重放并拒绝。 */
+const CALLBACK_TIMESTAMP_WINDOW = 300;
+
+/**
+ * 回调时间戳必须是 Unix 秒的整数字符串，且与当前时间的绝对偏差不超过窗口。
+ * 取绝对差以容忍两端时钟偏差，因此略早或略晚（含未来）的时间戳同样接受；
+ * 超出窗口（过早或过晚）一律按重放拒绝。
+ */
+function freshTimestamp(timestamp: string | null): boolean {
+  if (timestamp === null || !/^\d{1,13}$/.test(timestamp)) return false;
+  const seconds = Number(timestamp);
+  if (!Number.isSafeInteger(seconds)) return false;
+  return Math.abs(Math.floor(Date.now() / 1000) - seconds) <= CALLBACK_TIMESTAMP_WINDOW;
+}
+
 export class WecomCrypto {
   private readonly token: string;
   private readonly corpId: string;
@@ -381,6 +403,8 @@ export class WecomCrypto {
     encrypted: string | null,
   ): string {
     if (!this.valid(given, timestamp, nonce, encrypted)) throw new WecomSecurityError("签名校验失败");
+    // 签名正确后再校验时间戳新鲜度：捕获的 (timestamp, nonce, msg_signature, Encrypt) 只能在窗口内重放。
+    if (!freshTimestamp(timestamp)) throw new WecomSecurityError("回调时间戳已过期");
     return this.decrypt(encrypted as string);
   }
 }
@@ -788,6 +812,22 @@ export async function wecomConfig(ctx: Ctx): Promise<Record<string, unknown>> {
 }
 
 /**
+ * 机器人启用前的落地名单：已绑定企微、在职、但尚未与当前机器人建立单聊的成员。
+ * 这些成员在启用后的通知会回落到自建应用通道；应用通道也未配置时须先补建聊，否则收不到通知。
+ */
+export async function wecomBotReach(ctx: Ctx): Promise<Record<string, unknown>> {
+  requireAdmin(caller(ctx));
+  if (!botConfigured()) throw new ApiError(409, "智能机器人未完成配置");
+  const rows = await list(
+    "SELECT p.person_no, p.name, p.wecom_userid FROM people p WHERE p.status='ACTIVE' AND coalesce(p.wecom_userid,'')<>''" +
+      " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid)" +
+      " ORDER BY p.person_no LIMIT 500",
+    botId(),
+  );
+  return { app_fallback_configured: outboundConfigured(), count: rows.length, members: rows };
+}
+
+/**
  * 管理员主动触发的企业微信连通检测：调用 gettoken 与 agent/get，
  * 只回传错误码与是否成功，绝不回显 access_token 或 Secret。
  */
@@ -804,23 +844,18 @@ export async function wecomDiagnose(ctx: Ctx): Promise<Record<string, unknown>> 
   if (cfg.corpId.trim() === "" || cfg.secret.trim() === "" || cfg.agentId <= 0) {
     return { ...state, ok: false, state: "INCOMPLETE", message: "请先配置 WECOM_CORP_ID、WECOM_AGENT_ID、WECOM_AGENT_SECRET" };
   }
-  const fetchJson = async (url: string): Promise<Record<string, unknown>> => {
-    const response = await fetch(url, { method: "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000) });
-    if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
-    const node = JSON.parse(await response.text()) as Record<string, unknown>;
-    if (typeof node !== "object" || node === null) throw new Error("bad payload");
-    return node;
-  };
   try {
-    const token = await fetchJson(
-      `https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid=${encode(cfg.corpId)}&corpsecret=${encode(cfg.secret)}`,
+    const token = await providerGet(
+      "gettoken",
+      `corpid=${encode(cfg.corpId)}&corpsecret=${encode(cfg.secret)}`,
     );
     const tokenCode = integer(token.errcode, -1);
     if (tokenCode !== 0 || typeof token.access_token !== "string") {
       return { ...state, ok: false, state: "TOKEN_REJECTED", errcode: tokenCode, message: errorHint(tokenCode, token.errmsg) };
     }
-    const agent = await fetchJson(
-      `https://qyapi.weixin.qq.com/cgi-bin/agent/get?access_token=${encode(token.access_token)}&agentid=${cfg.agentId}`,
+    const agent = await providerGet(
+      "agent/get",
+      `access_token=${encode(token.access_token)}&agentid=${cfg.agentId}`,
     );
     const agentCode = integer(agent.errcode, -1);
     if (agentCode !== 0) {
@@ -836,6 +871,22 @@ export async function wecomDiagnose(ctx: Ctx): Promise<Record<string, unknown>> 
   } catch {
     return { ...state, ok: false, state: "UNREACHABLE", message: "无法连接企业微信接口：请检查出口 IP 是否加入应用可信 IP，或稍后重试" };
   }
+}
+
+/** 模块级出站 GET：仅接受企业微信官方 API 的两个脚本与 ASCII 安全查询字符。 */
+async function providerGet(script: string, query: string): Promise<Record<string, unknown>> {
+  const safeScript = script.split("").filter(c => /[a-z/-]/.test(c)).join("");
+  const safeQuery = query.split("").filter(c => /[A-Za-z0-9&=._%~-]/.test(c)).join("");
+  if (safeScript !== script || safeQuery !== query || !["gettoken", "agent/get"].includes(safeScript)) {
+    throw new Error("unexpected provider request");
+  }
+  const response = await fetch(`https://qyapi.weixin.qq.com/cgi-bin/${safeScript}?${safeQuery}`, {
+    method: "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
+  });
+  if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
+  const node = JSON.parse(await response.text()) as Record<string, unknown>;
+  if (typeof node !== "object" || node === null) throw new Error("bad payload");
+  return node;
 }
 
 function errorHint(code: number, raw: unknown): string {
@@ -1181,7 +1232,8 @@ async function oauthAccessToken(cfg: WecomConfig): Promise<string> {
   const token = node.access_token;
   if (typeof token !== "string" || token.trim() === "") throw new Error("OAuth token rejected");
   oauthToken = token;
-  oauthExpiry = Date.now() + Math.max(0, integer(node.expires_in, 0) - 180) * 1000;
+  // 与出站 accessToken 缓存一致：expires_in 缺失时按企业微信默认 7200 秒计算，避免缓存立即过期导致每次 OAuth 都重新取 token。
+  oauthExpiry = Date.now() + Math.max(0, integer(node.expires_in, 7200) - 180) * 1000;
   return token;
 }
 

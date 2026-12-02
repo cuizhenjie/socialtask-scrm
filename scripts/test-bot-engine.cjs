@@ -132,6 +132,47 @@ async function user(no,peer,role) {
   const form=await send("worker","提交 #"+special.taskId+" 已办");
   contains(form,/必填回传字段/);assert.equal(form.card.card_action.url,"https://fixture.invalid/m/tasks/"+special.taskId);
   assert.equal((await inv("SELECT status FROM tasks WHERE id=$1",[special.taskId])).status,"PENDING");
+  // The five-segment form keeps working; the template reference is an optional sixth segment.
+  const five=await send("boss","建单 KF01 | 五段建单 | 保持原格式 | 24小时 | 高");
+  assert.ok(five.taskId,JSON.stringify(five.card));
+  assert.equal((await inv("SELECT priority FROM tasks WHERE id=$1",[five.taskId])).priority,"HIGH");
+  assert.equal((await inv("SELECT (payload_json->'template_snapshot' IS NULL)::text AS no_snapshot FROM tasks WHERE id=$1",[five.taskId])).no_snapshot,"true");
+  // A priority without an enabled SLA policy must name the priority, not blame the dispatch.
+  await pg.query("UPDATE sla_policies SET enabled=false WHERE task_type='ALL' AND priority='URGENT'");
+  const noPolicy=await send("boss","建单 KF01 | 缺策略的工单 | 紧急优先级没有启用策略 | 24小时 | 紧急");
+  contains(noPolicy,/未配置 SLA 策略：紧急/);
+  assert.doesNotMatch(JSON.stringify(noPolicy.card),/报单已派发/);
+  assert.equal(await num("SELECT count(*)::int n FROM tasks WHERE title='缺策略的工单'"),0);
+  await pg.query("UPDATE sla_policies SET enabled=true WHERE task_type='ALL' AND priority='URGENT'");
+  const withPolicy=await send("boss","建单 KF01 | 有策略的工单 | 紧急优先级有启用策略 | 24小时 | 紧急");
+  assert.ok(withPolicy.taskId,JSON.stringify(withPolicy.card));
+  assert.equal((await inv("SELECT priority FROM tasks WHERE id=$1",[withPolicy.taskId])).priority,"URGENT");
+  assert.ok((await q("SELECT * FROM task_sla WHERE task_id=$1",[withPolicy.taskId])).length);
+  // The bot may reference a published template; the workbench snapshot machinery does the rest.
+  await pg.query("INSERT INTO ticket_templates(template_key,version,schema_json,published_by) VALUES($1,$2,$3::jsonb,$4)",["printer_repair",1,JSON.stringify({
+    key:"printer_repair",version:1,title:"报修单",fields:[
+      {key:"site",label:"报修地点",phase:"DISPATCH",kind:"TEXT",required:false},
+      {key:"feedback",label:"处理反馈",phase:"RESPONSE",kind:"TEXT",required:true}]}),manager.id]);
+  const templated=await send("boss","建单 KF01 | 模板工单 | 使用模板创建 | 24小时 | 普通 | printer_repair@1");
+  assert.ok(templated.taskId,JSON.stringify(templated.card));
+  const stored=await inv("SELECT payload_json FROM tasks WHERE id=$1",[templated.taskId]);
+  const snapshot=typeof stored.payload_json==="string"?JSON.parse(stored.payload_json):stored.payload_json;
+  assert.equal(snapshot.template_snapshot.template.key,"printer_repair");
+  assert.equal(snapshot.template_snapshot.template.version,1);
+  const templatedForm=await send("worker","提交 #"+templated.taskId+" 已办");
+  contains(templatedForm,/必填回传字段/);
+  assert.equal(templatedForm.card.card_action.url,"https://fixture.invalid/m/tasks/"+templated.taskId);
+  assert.equal((await inv("SELECT status FROM tasks WHERE id=$1",[templated.taskId])).status,"PENDING");
+  contains(await send("boss","建单 KF01 | 模板格式 | 缺少版本 | 24小时 | 普通 | printer_repair"),/模板引用格式为 模板标识@版本/);
+  contains(await send("boss","建单 KF01 | 模板版本 | 未发布版本 | 24小时 | 普通 | printer_repair@9"),/模板版本不存在或未发布/);
+  assert.equal(await num("SELECT count(*)::int n FROM tasks WHERE title IN ('模板格式','模板版本')"),0);
+  // The dispatch queue carries the same template reference as the direct create command.
+  const templateReport=await send("worker","报单 报修申请需要上门");
+  const dispatched=await send("boss","派单 #"+templateReport.messageId+" KF01 | 报修工单 | 24小时 | 高 | printer_repair@1");
+  assert.ok(dispatched.taskId,JSON.stringify(dispatched.card));
+  const dispatchedRow=await inv("SELECT payload_json FROM tasks WHERE id=$1",[dispatched.taskId]);
+  const dispatchedPayload=typeof dispatchedRow.payload_json==="string"?JSON.parse(dispatchedRow.payload_json):dispatchedRow.payload_json;
+  assert.equal(dispatchedPayload.template_snapshot.template.key,"printer_repair");
   taskNow=await inv("SELECT * FROM tasks WHERE id=$1",[id]);
   const notification=notificationCard(taskNow,"审核结果");
   contains(await send("other","",{action:btn({card:notification},"查看详情")}),/已完成/);

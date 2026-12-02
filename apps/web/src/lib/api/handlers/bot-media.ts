@@ -5,6 +5,16 @@ import {resolveWecomUser} from "./auth";
 import {botId} from "./bot-delivery";
 import {sha256} from "../context";
 
+export function botMediaRetentionDays(): number {
+  for (const raw of [process.env.WECOM_BOT_MEDIA_RETENTION_DAYS, process.env.WECOM_RETENTION_DAYS]) {
+    if (raw && raw.trim() !== "") {
+      const n = Number(raw);
+      if (Number.isInteger(n) && n >= 1 && n <= 3650) return n;
+    }
+  }
+  return 90;
+}
+
 const MAX_BYTES=4*1024*1024;
 const enabled=()=>!!process.env.WECOM_BOT_MEDIA_HOSTS?.trim();
 const fmt:Record<string,string>={image:"img",video:"mp4",file:"bin"};
@@ -32,9 +42,11 @@ export async function saveBotMedia(raw:Row){
     bytes[0]===255&&bytes[1]===216?"jpg":bytes.subarray(0,5).toString()==="%PDF-"?"pdf":
     bytes.subarray(4,8).toString()==="ftyp"?"mp4":"bin";
   const digest=createHash("sha256").update(bytes).digest("hex");
-  const days=Number(process.env.WECOM_RETENTION_DAYS||90);
+  // Bot originals keep their own retention: they are inbound media, independent of the
+  // application-message retention that also drives wecom_messages redaction in ops.ts.
+  const days=botMediaRetentionDays();
   const record=await optional("INSERT INTO socialtask_bot_media(message_id,slot,filename,media_bytes,digest,payload,expires_at) SELECT m.id,?,?,?,?,decode(?,'base64'),now()+?*interval '1 day' FROM wecom_messages m WHERE m.id=? AND m.bot_actor_user_id=? AND m.bot_media_allowed AND m.delivery_status<>'REDACTED' ON CONFLICT(message_id,slot) DO UPDATE SET digest=EXCLUDED.digest WHERE socialtask_bot_media.digest=EXCLUDED.digest RETURNING slot",
-    index,`bot-${m.id}-${Number(index)+1}.${ext}`,bytes.length,digest,data,Number.isInteger(days)&&days>=1&&days<=3650?days:90,m.id,u.id);
+    index,`bot-${m.id}-${Number(index)+1}.${ext}`,bytes.length,digest,data,days,m.id,u.id);
   if(!record)throw new ApiError(409,"原件编号已绑定其他内容或原消息已清理");
   return {stored:true,index};
 }

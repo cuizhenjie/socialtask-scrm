@@ -4,10 +4,22 @@ import { execute, one, optional, str, type Row } from "../db";
 import { ApiError } from "../errors";
 import { notificationCard } from "./bot-engine-cards";
 import { resolveWecomUser } from "./auth";
+import { outboundConfigured } from "./wecom";
 
 export const botEnabled = () => process.env.WECOM_BOT_ENABLED === "true";
 export const botId = () => (process.env.WECOM_BOT_ID || "").trim();
 export const botConfigured = () => botEnabled() && !!botId() && (process.env.WECOM_BOT_BRIDGE_SECRET || "").length >= 32;
+
+// Recipient routing facts, kept apart so the two claimers select complementary rows:
+// bot-servable = the member opened a bot single chat; app-servable = the member is active,
+// bound to a unique wecom_userid and not deactivated locally.
+export const BOT_SERVABLE_SQL = "EXISTS(SELECT 1 FROM people p JOIN wecom_conversations c ON c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid WHERE p.id=n.person_id AND p.status='ACTIVE')";
+export const APP_SERVABLE_SQL = "EXISTS(SELECT 1 FROM people p WHERE p.id=n.person_id AND p.status='ACTIVE' AND p.wecom_userid IS NOT NULL AND p.wecom_userid<>'' AND NOT EXISTS(SELECT 1 FROM people q WHERE q.status='ACTIVE' AND q.wecom_userid=p.wecom_userid AND q.id<>p.id) AND NOT EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active))";
+// With an application fallback the bot only claims what it can deliver or must stop; the
+// remaining rows stay PENDING for the application channel.
+const NOTICE_CLAIM = "UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT id FROM notifications WHERE state='PENDING' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
+const NOTICE_CLAIM_ROUTED = "UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' AND ("+BOT_SERVABLE_SQL+" OR NOT "+APP_SERVABLE_SQL+") ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
+const NOT_CONFIGURED = "UPDATE notifications SET state='NOT_CONFIGURED',bot_lease=NULL,last_error='机器人未建立已绑定成员的单聊，或接收范围已变化' WHERE id=? AND bot_lease=?::uuid";
 
 type Upload = {filename:string;type:string;bytes:Buffer};
 export async function enqueueBotMessage(actor:RequestUser,threadId:number,requestId:string,content:string,upload?:Upload|null):Promise<Row> {
@@ -32,10 +44,31 @@ async function claimMessage(token:string) {
 }
 async function claimNotice(token:string) {
   // Re-evaluate recipient eligibility at dispatch, including the original broadcast snapshot.
+  const appReady=outboundConfigured();
   for(let i=0;i<16;i++){
-    const n=await optional("UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT id FROM notifications WHERE state='PENDING' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",token,botId());
+    const n=appReady
+      ? await optional(NOTICE_CLAIM_ROUTED,token,botId(),botId())
+      : await optional(NOTICE_CLAIM,token,botId());
     if(!n)return null;
-    const p=await optional("SELECT p.wecom_userid FROM people p JOIN wecom_conversations c ON c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid WHERE p.status='ACTIVE' AND p.id=? AND NOT EXISTS(SELECT 1 FROM people q WHERE q.status='ACTIVE' AND q.wecom_userid=p.wecom_userid AND q.id<>p.id)",botId(),n.person_id);
+    // The member row and the bot conversation are read separately: a missing single chat is a
+    // routing gap, a stopped member or a broken binding is a deliberate stop.
+    const p=await optional("SELECT p.status,p.wecom_userid,EXISTS(SELECT 1 FROM people q WHERE q.status='ACTIVE' AND q.wecom_userid=p.wecom_userid AND q.id<>p.id) AS conflicting,EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active) AS deactivated FROM people p WHERE p.id=?",n.person_id);
+    const userid=p?str(p.wecom_userid):null;
+    const chat=userid?await optional("SELECT c.id FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=? AND c.peer_userid=?",botId(),n.person_id,userid):null;
+    if(!p||p.status!=="ACTIVE"||!userid||p.conflicting||p.deactivated){
+      await execute(NOT_CONFIGURED,n.id,token);
+      continue;
+    }
+    if(!chat){
+      // Routing gap: the member never opened a single chat with this bot. Hand the notice back
+      // to the application channel instead of stranding it; without that channel it stays stopped.
+      if(appReady){
+        await execute("UPDATE notifications SET state='PENDING',bot_lease=NULL,delivery_bot_id=NULL,send_attempts=GREATEST(send_attempts-1,0),attempted_at=NULL WHERE id=? AND bot_lease=?::uuid",n.id,token);
+        continue;
+      }
+      await execute(NOT_CONFIGURED,n.id,token);
+      continue;
+    }
     const broadcast=n.event_type==="INTERNAL_BROADCAST";
     const task=n.task_id ? await optional("SELECT t.id,t.version,t.title,t.task_no,t.status,t.type,t.assignee_id,t.due_at,p.name AS assignee_name FROM tasks t JOIN people p ON p.id=t.assignee_id WHERE t.id=?",n.task_id) : null;
     let recipientStillAuthorized = !task || Number(task.assignee_id)===Number(n.person_id);
@@ -44,20 +77,20 @@ async function claimNotice(token:string) {
         "SELECT u.id FROM users u JOIN audit_logs a ON a.actor_user_id=u.id WHERE u.person_id=? AND u.active AND u.role IN ('admin','manager') AND a.entity='task' AND a.entity_id=? AND a.action='CREATE' LIMIT 1",
         n.person_id,String(task.id)));
     }
-    if (p && task?.type==="SERVICE_TICKET" && recipientStillAuthorized) {
+    if (task?.type==="SERVICE_TICKET" && recipientStillAuthorized) {
       try {
-        const user=await resolveWecomUser(String(p.wecom_userid));
+        const user=await resolveWecomUser(userid as string);
         recipientStillAuthorized=Number(user.person_id)===Number(n.person_id);
       } catch(error) {
         if (!(error instanceof ApiError) || error.status!==403) throw error;
         recipientStillAuthorized=false;
       }
     }
-    if(!p || (broadcast && p.wecom_userid!==n.wecom_target_userid) || !recipientStillAuthorized){
-      await execute("UPDATE notifications SET state='NOT_CONFIGURED',bot_lease=NULL,last_error='机器人未建立已绑定成员的单聊，或接收范围已变化' WHERE id=? AND bot_lease=?::uuid",n.id,token);
+    if((broadcast && userid!==n.wecom_target_userid) || !recipientStillAuthorized){
+      await execute(NOT_CONFIGURED,n.id,token);
       continue;
     }
-    const head={id:`n:${n.id}`,lease_token:token,chat_id:p.wecom_userid};
+    const head={id:`n:${n.id}`,lease_token:token,chat_id:userid};
     if(task && task.type==="SERVICE_TICKET")return {...head,card:notificationCard(task,"SocialTask 工单通知",String(n.details))};
     return {...head,text:String(n.details || "SocialTask 内部通知")};
   }

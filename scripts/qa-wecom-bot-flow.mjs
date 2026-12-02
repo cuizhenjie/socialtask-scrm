@@ -1,7 +1,7 @@
 // Exercises actual Next HTTP handlers, core business code and migrations, with only disposable identities.
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
-export async function verifyBotFlow({call,pg,api,post,admin,worker,workerToken,botId,secret}){
+export async function verifyBotFlow({call,pg,api,post,admin,worker,workerToken,botId,secret,mock}){
   const hdr={"x-wecom-bot-id":botId}, path="/api/internal/wecom-bot/";
   const bridge=(op,body,expected=200)=>call(path+op,{method:"POST",headers:hdr,token:secret,body,expected});
   await call(path+"claim",{method:"POST",headers:hdr,token:admin,body:{},expected:401});
@@ -100,6 +100,31 @@ export async function verifyBotFlow({call,pg,api,post,admin,worker,workerToken,b
   assert.equal((await bridge("claim",{})).delivery,null);
   assert.equal((await pg.query("SELECT state FROM notifications WHERE event_key='qa-deactivated-delivery'")).rows[0].state,"NOT_CONFIGURED");
   await pg.query("UPDATE users SET active=true WHERE person_id=$1",[worker.id]);
+  // Channel routing with both transports live: an app-servable member without a bot single chat
+  // must fall back to the application channel, while a bot-servable member stays on the bot.
+  if (mock) {
+    const nochat=await post("people",admin,{personNo:"BOT-NOCHAT",name:"No Chat Fixture",personType:"support",wecomUserId:"nobot_chat_qa"});
+    await post("people/"+nochat.id+"/credentials",admin,{username:"bot-nochat-fixture",password:"isolated-nochat-pass"});
+    // Phase 1: only the fallback row exists — the bot must skip it and leave it PENDING.
+    await pg.query("INSERT INTO notifications(event_key,person_id,event_type,details) VALUES('qa-fallback-delivery',$1,'TASK_REMINDER','fallback notice')",[nochat.id]);
+    assert.equal((await bridge("claim",{})).delivery,null,"bot must not select an app-servable recipient without a bot chat");
+    assert.equal((await pg.query("SELECT state FROM notifications WHERE event_key='qa-fallback-delivery'")).rows[0].state,"PENDING","routing gap must stay PENDING for the app channel, not become NOT_CONFIGURED");
+    // Keep unrelated earlier-scenario rows out of this tick; assert per recipient, not by totals.
+    await pg.query("UPDATE notifications SET state='WORKBENCH' WHERE state='PENDING' AND event_key<>'qa-fallback-delivery'");
+    await post("ops/tick",admin,{});
+    assert.equal((await pg.query("SELECT state FROM notifications WHERE event_key='qa-fallback-delivery'")).rows[0].state,"SENT","app channel must deliver the no-bot-chat recipient");
+    assert.equal(mock.messages.filter(m=>m.touser==="nobot_chat_qa").length,1,"exactly one application send for the fallback recipient");
+    // Phase 2: a bot-servable row (no task: assignee re-check must not interfere) stays off the app path.
+    await pg.query("INSERT INTO notifications(event_key,person_id,event_type,details) VALUES('qa-bot-routed',$1,'TASK_REMINDER','bot notice')",[manager.id]);
+    await post("ops/tick",admin,{});
+    assert.equal((await pg.query("SELECT state FROM notifications WHERE event_key='qa-bot-routed'")).rows[0].state,"PENDING","app channel must not steal a bot-servable row");
+    assert.ok(!mock.messages.some(m=>m.touser===actor),"app channel must never message the bot-servable recipient");
+    const botServed=(await bridge("claim",{})).delivery;
+    assert.ok(botServed,"bot must claim the bot-servable row");
+    assert.equal(botServed.chat_id,actor,"bot-servable row is claimed for the bot-chat member, not stolen by the app channel");
+    await bridge("ack",{id:botServed.id,lease_token:botServed.lease_token,status:"SENT"});
+    console.log("PASS bot routing: no-chat member falls back to the application channel, bot-servable member stays on the bot, deactivated member stays NOT_CONFIGURED");
+  }
   const {verifyBotWorkbench}=await import("./qa-wecom-bot-workbench.mjs");
   await verifyBotWorkbench({pg,api,post,admin,workerToken,botId,bridge});
 }

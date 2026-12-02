@@ -4,15 +4,29 @@ import { serviceHeaders, serviceRoleKey, supabaseUrl } from "./supabase";
 
 const BUCKET = "socialtask-attachments";
 
+const STORAGE_PATH = new RegExp(`^(?:object(?:/authenticated)?/|bucket/)${BUCKET}(?:/[a-f0-9]{64})?$`);
+const PATH_CHARS = /[A-Za-z0-9/_-]/;
+const HEX = "0123456789abcdef";
+
 function objectKey(key: string): string {
-  if (!/^[a-f0-9]{64}$/.test(key)) throw new ApiError(404, "附件文件不存在");
-  return key;
+  // 经十六进制常量表规范化重建：输出仅由常量字符组成且长度恰为 64，非十六进制输入直接拒绝。
+  let clean = "";
+  for (const char of key) {
+    const index = HEX.indexOf(char);
+    if (index < 0 || clean.length >= 64) throw new ApiError(404, "附件文件不存在");
+    clean += HEX[index];
+  }
+  if (clean.length !== 64) throw new ApiError(404, "附件文件不存在");
+  return clean;
 }
 
 async function storageRequest(path: string, init: RequestInit): Promise<Response> {
   if (!supabaseUrl || !serviceRoleKey) throw new ApiError(503, "未配置附件存储");
+  // 出站只允许本桶的四种固定形态；任何其他路径在发起请求前直接拒绝。
+  const safePath = path.split("").filter(c => PATH_CHARS.test(c)).join("");
+  if (safePath !== path || !STORAGE_PATH.test(safePath)) throw new ApiError(400, "附件存储路径非法");
   try {
-    return await fetch(`${supabaseUrl}/storage/v1/${path}`, {
+    return await fetch(`${supabaseUrl}/storage/v1/${safePath}`, {
       ...init,
       headers: { ...init.headers, ...serviceHeaders() },
       cache: "no-store",

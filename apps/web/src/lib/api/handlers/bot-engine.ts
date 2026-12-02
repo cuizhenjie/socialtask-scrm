@@ -4,6 +4,7 @@ import type { Ctx } from "../dispatch";
 import { ApiError, DbConflictError } from "../errors";
 import { resolveWecomUser } from "./auth";
 import { cancelTask, createTicket, getTask, parseDeadline, reviewTask, submitTask, transferTask } from "./task";
+import { priorityCode } from "./sla";
 import { button, card, createGuide, helpCard, homeButton, reportCard, requiresTicketForm, row, states, taskCard, taskKey, type BotCard } from "./bot-engine-cards";
 
 export { notificationCard } from "./bot-engine-cards";
@@ -69,18 +70,28 @@ export function botDeadline(raw: string) {
   const cn = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(raw);
   return parseDeadline(cn ? `${cn[1]}T${cn[2]}:00+08:00` : raw).toISOString();
 }
+// 模板引用：模板标识@版本（与 #工单编号@版本 同一记法），版本须为已发布版本。
+const TEMPLATE_RE = /^([a-z][a-z0-9_]{0,39})@(\d{1,6})$/;
+function templateRef(raw?: string): {templateKey?: string; templateVersion?: number} {
+  if (!raw) return {};
+  const match = TEMPLATE_RE.exec(raw);
+  if (!match) throw new ApiError(400,"模板引用格式为 模板标识@版本，例如 printer_repair@2");
+  return {templateKey:match[1], templateVersion:Number(match[2])};
+}
 async function create(actor: RequestUser, spec: string, source: Source): Promise<Answer> {
   requireAdmin(actor);
   const parts = spec.split(/[|｜]/).map(s=>s.trim());
   return createFromParts(actor,parts,source.messageId);
 }
 async function createFromParts(actor:RequestUser, parts:string[], sourceMessageId:number):Promise<Answer> {
-  if (parts.length < 3 || parts.length > 5 || parts.some(s=>!s)) return {card:createGuide()};
-  const [person,title,description,due="24小时",priority="普通"] = parts;
-  const levels: Record<string,string> = {"普通":"NORMAL","高":"HIGH","紧急":"URGENT",NORMAL:"NORMAL",HIGH:"HIGH",URGENT:"URGENT"};
-  if (!Object.hasOwn(levels,priority)) throw new ApiError(400,"优先级须为普通、高或紧急");
+  if (parts.length < 3 || parts.length > 6 || parts.some(s=>!s)) return {card:createGuide()};
+  const [person,title,description,due="24小时",priority="普通",template] = parts;
+  const code = priorityCode(priority);
+  if (!code) throw new ApiError(400,"优先级须为普通、高或紧急");
+  const reference = templateRef(template);
   const task = await createTicket(ctx(actor,undefined,{
-    assigneeId:await eligiblePerson(person), title, description, sourceMessageId, deadline:botDeadline(due),priority:levels[priority],
+    assigneeId:await eligiblePerson(person), title, description, sourceMessageId, deadline:botDeadline(due),priority:code,
+    ...reference,
   }));
   return ticket(task,actor,"工单已创建并分派。");
 }
@@ -120,15 +131,15 @@ async function requestDetail(actor:RequestUser, source:Source, id:number):Promis
   const report = await reportById(actor,source,id);
   return {card:card(`待派报单 #${id}`,reportDetails(String(report.content),report.bot_chat_type==="group"),[
     row("报单人",report.sender_name || report.sender_userid),row("来源",report.bot_chat_type==="group" ? "群聊" : "单聊"),
-    row("派单格式",`派单 #${id} 人员编号 | 工单标题 | 24小时 | 普通`)],
+    row("派单格式",`派单 #${id} 人员编号 | 工单标题 | 24小时 | 普通 | 模板标识@版本`)],
     [button("可派人员","st:people:1"),button("待派报单","st:reports:1")])};
 }
 async function dispatchReport(actor:RequestUser, source:Source, id:number, spec:string): Promise<Answer> {
   const r = await reportById(actor,source,id);
   if (!spec) return requestDetail(actor,source,id);
   const parts=spec.split(/[|｜]/).map(s=>s.trim());
-  if (parts.length<2 || parts.length>4 || parts.some(s=>!s))
-    throw new ApiError(400,`请发送：派单 #${id} 人员编号 | 工单标题 | 24小时 | 普通`);
+  if (parts.length<2 || parts.length>5 || parts.some(s=>!s))
+    throw new ApiError(400,`请发送：派单 #${id} 人员编号 | 工单标题 | 24小时 | 普通 | 模板标识@版本（模板可选）`);
   // A receipt only enters this queue after its reporter was verified. Recheck before redispatch.
   const reporter = await resolveWecomUser(String(r.sender_userid));
   if (Number(reporter.id)!==Number(r.bot_actor_user_id)) throw new ApiError(409,"报单人的账号绑定已变化，请在工作台核实原始记录");
