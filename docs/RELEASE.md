@@ -2,15 +2,19 @@
 
 ## 环境变量
 
-从 [方舟 Agent Plan 对应 Supabase 工作区](https://docs.volcengine.com/docs/ark/agent-plan-personal-supabase?lang=zh) 获取三项参数：
+按[升级与数据迁移](migration.md)准备业务表和私有附件桶，然后复制 `.env.example` 为 `infra/.env`。
 
-| 工作区值 | 应用变量 | 用途 |
-|---|---|---|
-| Supabase Base URL | `SUPABASE_URL` | PostgREST 与 Storage 的 HTTPS 根地址，不能填 PG 连接串 |
-| Service role key | `SUPABASE_SERVICE_ROLE_KEY` | 仅服务端数据与附件访问；禁止加 `NEXT_PUBLIC_` |
-| Anon key | `SUPABASE_ANON_KEY` | 可留空；SocialTask 登录不走 Supabase Auth，业务也不用它 |
+| 何时填写 | 配置 |
+|---|---|
+| 所有部署 | 从[方舟 Supabase 工作区](https://docs.volcengine.com/docs/ark/agent-plan-personal-supabase?lang=zh)复制 HTTPS 根地址到 `SUPABASE_URL`、服务端密钥到 `SUPABASE_SERVICE_ROLE_KEY`。工作台通过这两项访问数据库和附件。可省略 `SUPABASE_ANON_KEY`。 |
+| 数据库里还没有用户 | 设置 `BOOTSTRAP_ADMIN_USERNAME` 和 `BOOTSTRAP_ADMIN_PASSWORD`。密码至少 16 个字符且最多 72 个 UTF-8 字节。用这组凭据首次登录会创建管理员，随后可移除这两项并重启 Web。已有用户可直接登录。 |
+| 默认 Compose 或外部 HTTP 调度 | 运行 `openssl rand -hex 32`，将结果填入 `CRON_SECRET`。Web 和调度器使用同一个值。仅用单进程内置调度可留空。 |
+| 生产 HTTPS 站点 | 设置 `APP_PUBLIC_URL` 为使用者能访问的 HTTPS 根地址，并设置 `SESSION_COOKIE_SECURE=true`。本机 HTTP 开发可省略这两项。 |
+| 企微智能机器人 | 设置 `WECOM_BOT_ENABLED=true`，填写机器人提供的 `WECOM_BOT_ID` 和 `WECOM_BOT_SECRET`。再次独立运行 `openssl rand -hex 32` 得到 `WECOM_BOT_BRIDGE_SECRET`，供 Web 验证 worker 的内部请求。独立运行的 worker 如果无法通过 `http://localhost:3000` 访问 Web，还需设置 `WECOM_BOT_API_BASE_URL` 为可达的 Web 根地址。 |
 
-按 [升级与数据迁移](migration.md) 准备工作区。复制 `.env.example` 为 `infra/.env` 并修改：生产开启 `SESSION_COOKIE_SECURE=true`，设置 `APP_PUBLIC_URL`；空库第一次登录需设置 `BOOTSTRAP_ADMIN_USERNAME` 和 16 字符以上、最多 72 字节的随机 `BOOTSTRAP_ADMIN_PASSWORD`。首次按该账号登录会在空库创建管理员，已有账户不会改密；创建后删除这两个环境变量并重启。没有固定默认密码。常规自托管默认启用定时任务，需配置独立 `CRON_SECRET`（如 `openssl rand -hex 32`）；企微与模型配置独立，不复用该密钥。
+其他设置可直接在 `infra/.env` 中追加覆盖。分配回访前会检查客服当前的未完成任务数，达到 `FOLLOWUP_MAX_ACTIVE_TASKS`（默认 10）即跳过该客服。私信截图保留期 `ATTACHMENT_PM_RETENTION_DAYS` 默认为 90 天，内容素材保留期 `ATTACHMENT_CONTENT_RETENTION_DAYS` 默认为 0（长期保留）。
+
+企微自建应用发送、OAuth（`WECOM_OAUTH_ENABLED`）、回调以及微信客服默认关闭，独立于智能机器人。自建应用临时媒体开关 `WECOM_MEDIA_ENABLED` 默认为 `false`。微信客服消息保留期 `WECOM_KF_RETENTION_DAYS` 默认为 30 天。[自建应用配置](API.md#企业微信回调配置) · [微信客服](wechat-kf.md) · [机器人连接与媒体](wecom-intelligent-bot.md) · [SLA 提醒、每日汇总及服务端模型配置](settings.md)
 
 ## 自托管
 
@@ -20,11 +24,17 @@ make health
 docker compose --env-file infra/.env -f infra/compose.yaml logs --tail=100 web scheduler
 ```
 
-`make up` 先等 Web 进程启动，执行一次 `/api/v1/ready`，通过后才启动调度器。若就绪失败，不会启动新调度器，Web 保留供诊断；修正配置后再运行 `make up`。不要用裸 `docker compose up` 代替这个流程。
+`make up` 先启动 Web，再请求一次 `/api/v1/ready`。检查通过后才启动独立的 `scheduler` 容器。检查失败时可通过 Web 日志诊断，修正配置后重新运行 `make up`。Web 默认也会启动内置调度。要让独立容器负责全部定时触发，可在 `infra/.env` 中为 Web 加上 `SCHEDULER_MODE=external` 再运行 `make up`。
+
+启用机器人时，先在 `infra/.env` 填好机器人配置并运行 `make up`，待就绪检查通过后再启动长连接 worker。
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yaml --profile wecom-bot up -d --build wecom-bot
+```
 
 `web` 与 `scheduler` 共用同一 Node 镜像。本地端口 3000 保持回环地址绑定，用 [示例 Nginx](../infra/nginx.example.conf) 终止 TLS。公开路由 `/api/v1/wecom/callback` 到 Next.js；示例默认屏蔽其它 `/api/v1` 及调度入口。如需要开放机器接口，按调用者和路径单独配置。
 
-托管 Next.js 时以 `apps/web` 为应用根，使用服务器运行时，不支持静态导出。使用能够发送 POST 的外部调度器，每分钟 POST `/api/internal/scheduler`，带独立 `Authorization: Bearer <CRON_SECRET>`。手动的 `POST /api/v1/ops/tick` 仍走工作台会话权限。不要同时让旧服务运行定时任务。调度失败返回 502 和任务名，重叠触发跳过；调度密钥不得用于浏览器。
+托管 Next.js 时以 `apps/web` 为应用根，需要支持 Next.js 服务端运行时的宿主，静态导出无法运行 API 路由与调度。单进程内置调度默认每 60 秒运行一次，可通过 `SCHEDULER_INTERVAL_SECONDS` 调整。接入外部调度时，在 Web 设置 `SCHEDULER_MODE=external` 并配置 `CRON_SECRET`，由调度器每分钟 POST `/api/internal/scheduler`，带独立 `Authorization: Bearer <CRON_SECRET>`。若使用仓库的调度脚本，`SOCIALTASK_SCHEDULER_URL` 指定脚本要访问的 Web 内部接口完整地址，Compose 已内置 `http://web:3000/api/internal/scheduler`。手动的 `POST /api/v1/ops/tick` 仍走工作台会话权限。不要同时让旧服务运行定时任务。调度失败返回 502 和任务名，重叠触发跳过；调度密钥不得用于浏览器。
 
 ## 隔离上传联调
 

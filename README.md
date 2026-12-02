@@ -7,9 +7,9 @@
 **Next.js 15 / React 19 / TypeScript + 火山方舟 Agent Plan Supabase**。工作台和机器接口均由 Next.js Route Handlers 处理。业务查询经服务器端 HTTPS PostgREST RPC，附件经 Supabase 私有 Storage；核心业务不需要单独的 API 服务、数据库连接串或本地上传目录。如启用企微智能机器人，另运行一个常驻的 WebSocket worker。
 
 1. 按 [数据和附件迁移](docs/migration.md) 准备托管工作区。
-2. 复制 `.env.example` 到 `infra/.env`，配置 Supabase 和首次管理员账号；常规部署默认启动调度，需配置 `CRON_SECRET`。
-3. `make up`（自动检查一次 Supabase 和私有桶，再启动调度）。工作台 `http://127.0.0.1:3000/admin`，执行端 `/m`，登录 `/login`。生产使用 HTTPS。
-4. 无 Docker：复制环境文件到 `apps/web/.env.local`，在 `apps/web` 运行 `npm ci && npm run dev`；需要调度时另按 [部署指南](docs/RELEASE.md) 接入。
+2. 复制 `.env.example` 到 `infra/.env`，填写 Supabase 项目 URL 和 service role 密钥。空库另填首次管理员账号和密码，默认 Compose 部署还需填写 `CRON_SECRET`。
+3. `make up`（自动检查一次 Supabase 和私有桶，通过后启动独立的 `scheduler` 容器）。工作台 `http://127.0.0.1:3000/admin`，执行端 `/m`，登录 `/login`。生产使用 HTTPS。
+4. 无 Docker 时，将模板复制为 `apps/web/.env.local` 并按注释填写，在 `apps/web` 运行 `npm ci && npm run dev`。单进程默认内置调度，`CRON_SECRET` 可留空。
 
 只验附件上传：用 [隔离上传联调模式](docs/RELEASE.md#隔离上传联调)，不启动调度器，不使用生产工作区。
 
