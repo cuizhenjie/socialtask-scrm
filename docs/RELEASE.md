@@ -36,6 +36,23 @@ docker compose --env-file infra/.env -f infra/compose.yaml --profile wecom-bot u
 
 托管 Next.js 时以 `apps/web` 为应用根，需要支持 Next.js 服务端运行时的宿主，静态导出无法运行 API 路由与调度。单进程内置调度默认每 60 秒运行一次，可通过 `SCHEDULER_INTERVAL_SECONDS` 调整。接入外部调度时，在 Web 设置 `SCHEDULER_MODE=external` 并配置 `CRON_SECRET`，由调度器每分钟 POST `/api/internal/scheduler`，带独立 `Authorization: Bearer <CRON_SECRET>`。若使用仓库的调度脚本，`SOCIALTASK_SCHEDULER_URL` 指定脚本要访问的 Web 内部接口完整地址，Compose 已内置 `http://web:3000/api/internal/scheduler`。手动的 `POST /api/v1/ops/tick` 仍走工作台会话权限。不要同时让旧服务运行定时任务。调度失败返回 502 和任务名，重叠触发跳过；调度密钥不得用于浏览器。
 
+## Coze 单进程部署
+
+`.cozeproj/scripts/` 提供构建与启动脚本。构建按 `package-lock.json` 执行 `npm ci`：仓库只有 npm 锁文件，且 `package.json` 用 npm 的 `overrides` 把 next 内部的 postcss 固定到 8.5.33（next 自身声明 8.4.31）；pnpm 不识别 `overrides`，会装出与门禁不同的依赖树，使部署产物没有经过同一套构建验证。启动优先使用 standalone 产物并监听 5000 端口。
+
+Coze 上只有一个 Node 进程，没有独立调度容器，定时任务完全依赖进程内调度器：
+
+- **不要**设置 `SOCIALTASK_SCHEDULER_URL` 或 `SCHEDULER_MODE=external`。二者都会让内置调度让位，而 Coze 上没有外部调度器，催办、回访、SLA、每日汇总、通知出站和保留期清理将全部停止。
+- **不要**设置 `CRON_SECRET`。内置调度不需要它；一旦设置，`/api/internal/scheduler` 会在公网受理带密钥的请求，而 Coze 没有示例 Nginx 的屏蔽规则。
+- `SCHEDULER_INTERVAL_SECONDS` 可调整内置调度间隔（30–3600 秒，默认 60）。
+- 必须把 `APP_PUBLIC_URL` 设为 Coze 站点的 HTTPS 根地址：机器人卡片的移动端详情入口只在 HTTPS 下生成。
+
+### 机器人 worker 不在 Coze 部署内
+
+`.cozeproj/scripts/` 只启动 Next.js。长连接 worker 需要常驻 WebSocket 连接，必须在 Coze 之外单独运行（自有主机或容器），并配置 `WECOM_BOT_ENABLED=true`、`WECOM_BOT_ID`、`WECOM_BOT_SECRET`、`WECOM_BOT_BRIDGE_SECRET`（与 Web 相同），以及指向 Coze 站点根地址的 `WECOM_BOT_API_BASE_URL`（示例见 `.env.example`）。
+
+因此 Coze 上的 `/api/internal/wecom-bot/*` **必须公网可达**，与自托管示例 Nginx 的屏蔽规则相反。该接口只接受同时匹配的 `WECOM_BOT_BRIDGE_SECRET`（至少 32 字符，建议 `openssl rand -hex 32`）和 `X-Wecom-Bot-Id`，请按公网凭证管理：不要复用机器人 Secret、用户令牌或调度密钥，泄漏后立即轮换。Coze 上的 `/api/v1/*` 同样没有 Nginx 屏蔽，除 `/api/v1/health`、`/api/v1/ready` 外都要求会话令牌。
+
 ## 隔离上传联调
 
 从模板创建 `infra/.env.upload-qa`，填入**独立测试工作区**的 URL、服务端密钥和测试管理员，不要复制生产凭据。设置 `APP_PUBLIC_URL=http://127.0.0.1:3001`，保持企微相关开关关闭，按 [迁移指南](migration.md) 初始化测试数据库和私有桶。`CRON_SECRET` 可留空。

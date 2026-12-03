@@ -7,5 +7,5 @@ if [ -f .next/standalone/server.js ]; then
   exec env PORT=5000 HOSTNAME=0.0.0.0 node .next/standalone/server.js
 else
   echo "Starting Next.js service on port 5000..."
-  exec pnpm exec next start -p 5000 -H 0.0.0.0
+  exec npm exec -- next start -p 5000 -H 0.0.0.0
 fi

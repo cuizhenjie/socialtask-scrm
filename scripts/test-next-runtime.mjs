@@ -123,6 +123,9 @@ try {
         SUPABASE_URL: `http://127.0.0.1:${mockPort}`, SUPABASE_SERVICE_ROLE_KEY: service,
         BOOTSTRAP_ADMIN_USERNAME: "fixture-admin", BOOTSTRAP_ADMIN_PASSWORD: password,
         CRON_SECRET: cron, SCHEDULER_ENABLED: schedulerEnabled, WECOM_ENABLED: "false", WECOM_CALLBACK_ENABLED: "true", WECOM_CORP_ID: corp,
+        // 本脚本自己扮演外部调度器：默认让内置调度让位，避免它的预热 tick 与显式 cron 抢同一个租约。
+        // 需要验证内置调度（Coze 等单进程宿主）的场景通过 wecomEnv 覆盖为空字符串。
+        SCHEDULER_MODE: "external",
         ...(process.env.SOCIALTASK_WORKBENCH_QA==="1"?{
           SOCIALTASK_CONFIG_KEY: Buffer.alloc(32,11).toString("base64"),
           SOCIALTASK_LLM_ALLOWED_ORIGINS:"https://models.fixture.invalid",
@@ -334,6 +337,8 @@ try {
   }
   const stopAuthor = await submitContact(stopRound.author_task_id, authorToken, "REPLIED");
   assert.equal(stopAuthor.status, "SUBMITTED");
+  // 审核收口：本阶段只验证「一方回复后另一方任务停止」，不留 SUBMITTED 脏数据给后续的浏览器验收。
+  await post(`tasks/${stopRound.author_task_id}/review`, admin, { decision: "APPROVE" });
   const stoppedOther = await api(`tasks/${stopRound.assistant_task_id}`, { token: admin });
   assert.equal(stoppedOther.status, "STOPPED", "任一方回复后其他联系任务必须停止");
   const stoppedCustomer = await api(customerPath(c1.id), { token: admin });
@@ -612,6 +617,32 @@ try {
         env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});
       assert.equal((await once(browser,"exit"))[0],0,"real browser bot workbench");
     }
+  }
+  // Coze 等单进程宿主没有独立调度容器，内置调度是唯一的定时来源。
+  // 先用当前实例备好数据，再起一个内置调度实例，确认它在没有任何外部 cron 请求时自己完成一次 tick。
+  await pg.query("UPDATE people SET wecom_userid=COALESCE(NULLIF(wecom_userid,''),'qa-inprocess-worker') WHERE id=$1",[worker.id]);
+  await post("tickets",admin,{
+    title:"内置调度验收工单",
+    description:"用于验证单进程宿主的内置调度能自己完成一次 tick",
+    assigneeId:worker.id,
+    priority:"NORMAL",
+    deadline:new Date(Date.now()+86_400_000).toISOString(),
+  });
+  {
+    const inProcessStopped=once(child,"exit"); child.kill(); await inProcessStopped;
+    await startApp("true",{
+      SCHEDULER_MODE:"",
+      WECOM_DAILY_DIGEST_ENABLED:"true",
+      WECOM_DAILY_DIGEST_HOUR:"0",
+      WECOM_DAILY_DIGEST_WORKDAYS_ONLY:"false",
+    });
+    let inProcessDigest=null;
+    for(let i=0;i<80&&!inProcessDigest;i++){
+      await delay(250);
+      inProcessDigest=(await pg.query("SELECT id FROM notifications WHERE event_type='DAILY_DIGEST' LIMIT 1")).rows[0]??null;
+    }
+    assert.ok(inProcessDigest,"in-process scheduler must complete a tick without any external cron request");
+    console.log("PASS in-process scheduler: single-process host runs a tick with no external cron");
   }
 } catch (e) {
   console.error(appLog, rpcErrors);
