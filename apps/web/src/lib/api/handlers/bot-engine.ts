@@ -68,7 +68,14 @@ export function botDeadline(raw: string) {
     return new Date(Date.now()+hours*3600000).toISOString();
   }
   const cn = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(raw);
-  return parseDeadline(cn ? `${cn[1]}T${cn[2]}:00+08:00` : raw).toISOString();
+  // 机器人里的截止时间只有相对时长和北京时间两种写法，报错必须说这两种，
+  // 不能把内部 API 的 ISO-8601 格式透出给同事。
+  if (!cn) throw new ApiError(400, "截止时间格式为 24小时、2天，或北京时间 2027-03-10 18:00");
+  try {
+    return parseDeadline(`${cn[1]}T${cn[2]}:00+08:00`).toISOString();
+  } catch {
+    throw new ApiError(400, "北京时间截止时间须晚于当前时间，格式如 2027-03-10 18:00");
+  }
 }
 // 模板引用：模板标识@版本（与 #工单编号@版本 同一记法），版本须为已发布版本。
 const TEMPLATE_RE = /^([a-z][a-z0-9_]{0,39})@(\d{1,6})$/;
@@ -86,11 +93,14 @@ async function create(actor: RequestUser, spec: string, source: Source): Promise
 async function createFromParts(actor:RequestUser, parts:string[], sourceMessageId:number):Promise<Answer> {
   if (parts.length < 3 || parts.length > 6 || parts.some(s=>!s)) return {card:createGuide()};
   const [person,title,description,due="24小时",priority="普通",template] = parts;
+  // 截止时间先校验：段位写错时（例如多写了一段描述），它是最先暴露错误的字段，
+  // 否则会被后面的优先级校验掩盖，报成「优先级须为普通、高或紧急」而指向错误的段落。
+  const deadline = botDeadline(due);
   const code = priorityCode(priority);
   if (!code) throw new ApiError(400,"优先级须为普通、高或紧急");
   const reference = templateRef(template);
   const task = await createTicket(ctx(actor,undefined,{
-    assigneeId:await eligiblePerson(person), title, description, sourceMessageId, deadline:botDeadline(due),priority:code,
+    assigneeId:await eligiblePerson(person), title, description, sourceMessageId, deadline, priority:code,
     ...reference,
   }));
   return ticket(task,actor,"工单已创建并分派。");
@@ -140,6 +150,10 @@ async function dispatchReport(actor:RequestUser, source:Source, id:number, spec:
   const parts=spec.split(/[|｜]/).map(s=>s.trim());
   if (parts.length<2 || parts.length>5 || parts.some(s=>!s))
     throw new ApiError(400,`请发送：派单 #${id} 人员编号 | 工单标题 | 24小时 | 普通 | 模板标识@版本（模板可选）`);
+  // 描述固定取自报单原文，不接受用户自填，因此第 3 段必须是截止时间。
+  // 用户若照搬「建单」格式多写一段描述，后续所有段位都会整体错位，这里提前拦下并说清正确格式。
+  if (parts.length>=3 && !/^\d{1,4}\s*(小时|天)$/.test(parts[2]) && !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(parts[2]))
+    throw new ApiError(400,`派单格式为：派单 #${id} 人员编号 | 工单标题 | 截止时间 | 优先级。描述取自报单原文，不要重复填写；第 3 段请写 24小时、2天或北京时间 2027-03-10 18:00`);
   // A receipt only enters this queue after its reporter was verified. Recheck before redispatch.
   const reporter = await resolveWecomUser(String(r.sender_userid));
   if (Number(reporter.id)!==Number(r.bot_actor_user_id)) throw new ApiError(409,"报单人的账号绑定已变化，请在工作台核实原始记录");
