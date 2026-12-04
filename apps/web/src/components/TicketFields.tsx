@@ -17,7 +17,12 @@ function mediaSrc(value:unknown){
  return typeof value==="number"?`/api/proxy/attachments/${value}`:String(value);
 }
 
-export function TicketFields({fields,values,onChange,packages=[]}:{fields:TicketField[];values:Values;onChange:(next:Values)=>void;packages?:RecordRow[]}){
+export function TicketResultNotes({value,onChange}:{value:string;onChange:(value:string)=>void}){
+ return <Field label="处理结果（必填）"><textarea required minLength={3} value={value}
+  onChange={event=>onChange(event.target.value)} placeholder="填写处理过程与解决结果"/></Field>;
+}
+
+export function TicketFields({fields,values,onChange,packages=[],preview=false}:{fields:TicketField[];values:Values;onChange:(next:Values)=>void;packages?:RecordRow[];preview?:boolean}){
  const read=(key:string)=>Object.hasOwn(values,key)?values[key]:"";
  const [busy,setBusy]=useState<string|null>(null);
  const [errors,setErrors]=useState<Record<string,string>>({});
@@ -27,7 +32,7 @@ export function TicketFields({fields,values,onChange,packages=[]}:{fields:Ticket
   onChange(next);
  }
  async function pick(key:string,file:File|undefined){
-  if(!file)return;
+  if(!file||preview)return;
   setBusy(key);setErrors(x=>({...x,[key]:""}));
   try{const out=await uploadAttachment(file,"TICKET_MEDIA");update(key,out.id);}
   catch(error){setErrors(x=>({...x,[key]:(error as Error).message}));}
@@ -43,7 +48,7 @@ export function TicketFields({fields,values,onChange,packages=[]}:{fields:Ticket
    <label className="upload-box media-upload">
     <UploadCloud size={20}/>
     <span>{busy===field.key?"正在上传…":`选择${field.kind==="IMAGE"?"图片":field.kind==="VIDEO"?"视频":"音频"}文件（不超过 50 MB）`}</span>
-    <input type="file" accept={MEDIA_ACCEPT[field.kind]} disabled={busy===field.key} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void pick(field.key,file);}}/>
+    <input type="file" accept={MEDIA_ACCEPT[field.kind]} disabled={preview||busy===field.key} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void pick(field.key,file);}}/>
    </label>
    {errors[field.key]?<small className="media-error" role="alert">{errors[field.key]}</small>:null}
    {Object.hasOwn(values,field.key)&&<div className="mobile-assets">

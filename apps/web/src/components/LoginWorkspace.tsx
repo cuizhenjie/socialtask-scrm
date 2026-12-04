@@ -29,14 +29,12 @@ export function LoginWorkspace(){
     <TechnologyArt/>
     <div className="brand"><BrandMark/><div><b>SocialTask SCRM</b><small>3COOL · 企业私域协同</small></div></div>
     <div><div className="eyebrow">3COOL · OPERATIONS WORKSPACE</div><h1>让协作有记录，<br/>让工单有下文。</h1><p>同步企微组织与客户，在同一个工作台派发工单、回复来信，追踪办理进度和 SLA。</p><div className="hero-steps"><span><Workflow size={14}/> 流程化工单</span><span><MessageSquare size={14}/> 企业微信通知</span><span><ShieldCheck size={14}/> 权限与审计</span></div></div>
-    <div className="bottom-copy">账号由管理员分配 · 企业内部工作区</div>
   </div><div className="login-form-side"><PageFrame kind="form" label="登录工作区"><form className="login-box" onSubmit={handleLogin}>
-    <div className="login-brand-mobile"><BrandMark/><span><b>SocialTask SCRM</b><small>3COOL · 企业私域协同</small></span></div><div className="eyebrow blue">安全工作区 / SIGN IN</div><h2>登录工作空间</h2><p>默认使用 SocialTask 账号密码登录。账号由管理员创建；不是 DSH 账号，也不是模型 API Key。</p>
+    <div className="login-brand-mobile"><BrandMark/><span><b>SocialTask SCRM</b><small>3COOL · 企业私域协同</small></span></div><div className="eyebrow blue">安全工作区 / SIGN IN</div><h2>登录工作空间</h2>
     <Field label="登录账号"><input required autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="请输入账号"/></Field>
     <Field label="登录密码"><input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="请输入密码"/></Field>
     <Feedback error={error}/><SubmitButton busy={busy}>登录系统 <ArrowRight size={17}/></SubmitButton>
     {wecom&&<div className="inline-actions"><a className="btn" href={wecomLink}>企业微信免密码登录 <ArrowRight size={16}/></a></div>}
-    <div className="login-hint"><strong><ShieldCheck size={16}/> 安全登录</strong><p>身份会话仅保存在 HttpOnly Cookie 中。执行人员仅能访问自己的任务，客户资料按最小权限展示。</p></div>
     <div className="login-footer">3COOL · SocialTask SCRM · 企业内部使用</div>
   </form></PageFrame></div></div>;
 }

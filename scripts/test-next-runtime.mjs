@@ -773,6 +773,17 @@ try {
     console.log("PASS task deletion: six types, roles, stale version, audit, notifications, reports, shared media, source messages, works and contact rounds");
   }
 
+  if (process.env.SOCIALTASK_TICKET_TEMPLATES_QA === "1" || process.env.SOCIALTASK_FULL_UI_QA === "1") {
+    const browser = spawn(process.env.QA_PYTHON || "python3", ["scripts/qa-ticket-templates.py"], {
+      stdio: "inherit",
+      env: { ...process.env, QA_WEB_URL: base, QA_CONFIRM_DISPOSABLE: "YES",
+        QA_ADMIN_USERNAME: "fixture-admin", QA_ADMIN_PASSWORD: password,
+        QA_WORKER_USERNAME: "fixture-worker", QA_WORKER_PASSWORD: standby, QA_WORKER_ID: String(worker.id) },
+    });
+    const [exitCode] = await once(browser, "exit");
+    assert.equal(exitCode, 0, "Ticket template designer and versioned submission in Chromium");
+  }
+
   // Coze 等单进程宿主没有独立调度容器，内置调度是唯一的定时来源。
   // 先用当前实例备好数据，再起一个内置调度实例，确认它在没有任何外部 cron 请求时自己完成一次 tick。
   await pg.query("UPDATE people SET wecom_userid=COALESCE(NULLIF(wecom_userid,''),'qa-inprocess-worker') WHERE id=$1",[worker.id]);

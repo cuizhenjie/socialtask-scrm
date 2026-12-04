@@ -20,3 +20,7 @@ var/
 .v2c/
 .video_agent/
 qa-evidence-socialtask/
+
+# 本地验收截图与误建的嵌套工作树
+.screenshots/
+/socialtask-scrm/

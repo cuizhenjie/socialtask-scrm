@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Layers3 } from "lucide-react";
 
 type PageFrameProps = Readonly<{
   kind: "table" | "settings" | "analytics" | "workbench" | "form";
@@ -24,6 +23,7 @@ export function SummaryBand({ items }: SummaryBandProps) {
 
 export function BrandMark({ compact = false }: Readonly<{ compact?: boolean }>) {
   return <span className={compact ? "brand-mark ds-brand-compact" : "brand-mark"} aria-hidden="true">
-    <Layers3 size={compact ? 18 : 20} strokeWidth={1.7} />
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/brand/socialtask-mark.svg" alt="" width={compact ? 20 : 22} height={compact ? 20 : 22} />
   </span>;
 }

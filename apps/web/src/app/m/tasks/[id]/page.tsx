@@ -8,7 +8,7 @@ import {PageFrame} from "@/components/DesignSystem";
 import {AuthGate} from "@/components/AuthGate";
 import {api,jsonPost,display,typeMap,formatDate,type RecordRow} from "@/lib/api";
 import {uploadAttachment} from "@/lib/upload-attachment";
-import {DispatchSnapshot,TicketFields,type TicketSnapshot} from "@/components/TicketFields";
+import {DispatchSnapshot,TicketFields,TicketResultNotes,type TicketSnapshot} from "@/components/TicketFields";
 import {Status,Field,Feedback,SubmitButton} from "@/components/Ui";
 export default function MobileTaskDetail(){
  const {id}=useParams<{id:string}>();const router=useRouter();const[task,setTask]=useState<RecordRow|null>(null);const[error,setError]=useState("");const[busy,setBusy]=useState(false);const[link,setLink]=useState("");const[confirmed,setConfirmed]=useState(false);const[file,setFile]=useState<File|null>(null);const[reply,setReply]=useState("NO_REPLY");const[note,setNote]=useState("");
@@ -82,7 +82,7 @@ export default function MobileTaskDetail(){
  {task.type==="PUBLISH"&&<Field label="抖音作品 HTTPS 链接"><input type="url" required value={link} onChange={e=>setLink(e.target.value)} placeholder="https://www.douyin.com/video/..."/><small>作品链接由管理员人工审核，重复链接不可建档。</small></Field>}
  {task.type==="PUBLISH"&&<Field label="发布时间来源"><select value={publishSource} onChange={e=>setPublishSource(e.target.value)}><option value="PLATFORM">平台显示发布时间</option><option value="MANUAL">人工记录发布时间</option><option value="UNKNOWN">无法确认</option></select></Field>}
  {task.type==="OFFICIAL_COMMENT"&&<label className="check-line"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> 我已用真实官方助理身份在作品评论区发布上述内容</label>}
- {task.type==="SERVICE_TICKET"&&<><Field label="服务工单说明">{typeof payload.description==="string"&&<p className="muted">{String(payload.description)}</p>}</Field><Field label="处理结果（必填）"><textarea required minLength={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="填写处理过程与解决结果"/></Field>{snapshot&&<TicketFields fields={snapshot.template.fields.filter(f=>f.phase==="RESPONSE")} values={fieldValues} onChange={setFieldValues}/>}</>}
+ {task.type==="SERVICE_TICKET"&&<><Field label="服务工单说明">{typeof payload.description==="string"&&<p className="muted">{String(payload.description)}</p>}</Field><TicketResultNotes value={note} onChange={setNote}/>{snapshot&&<TicketFields fields={snapshot.template.fields.filter(f=>f.phase==="RESPONSE")} values={fieldValues} onChange={setFieldValues}/>}</>}
  {isContact&&<><Field label="私信截图（必填）"><label className="upload-box"><UploadCloud size={26}/><span>{file?file.name:"选择真实私信截图（JPG/PNG）"}</span><input required type="file" disabled={busy} accept="image/jpeg,image/png" onChange={e=>setFile(e.target.files?.[0]||null)}/></label><small>仅用于任务核验，上传后仅后台授权管理员可读，到期按系统隐私策略自动清理；上传失败时表单草稿会自动保留。</small></Field>
  <Field label="客户回复状态"><select value={reply} onChange={e=>setReply(e.target.value)}><option value="NO_REPLY">未回复</option><option value="REPLIED">已回复</option><option value="UNKNOWN">暂无法判断</option><option value="REFUSED">明确拒绝联系</option></select></Field>
  <label className="check-line"><input type="checkbox" checked={identityConfirmed} onChange={e=>setIdentityConfirmed(e.target.checked)}/> 已确认沟通对象为客户本人或客户授权账号</label>
