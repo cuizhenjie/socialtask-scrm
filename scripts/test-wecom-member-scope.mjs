@@ -26,9 +26,11 @@ const db = new PGlite();
 const { authenticate, issueSession } = web("./src/lib/api/context.ts");
 const { resolveWecomUser, loginWecom } = web("./src/lib/api/handlers/auth.ts");
 const { wecomCallbackReceive, wecomMessages, wecomReply } = web("./src/lib/api/handlers/wecom.ts");
+const { withWecomApp } = web("./src/lib/api/wecom-app-config.ts");
 const { createPerson, updatePerson } = web("./src/lib/api/handlers/people.ts");
 const { syncDirectory } = web("./src/lib/api/handlers/wecom-directory.ts");
-const { dispatchNotifications } = web("./src/lib/api/handlers/notification.ts");
+const { dispatchNotifications, notificationsList, notificationRetry } = web("./src/lib/api/handlers/notification.ts");
+const { stageNoticeCard } = web("./src/lib/api/notice-card.ts");
 const { previewInternalBroadcast, queueInternalBroadcast } = web("./src/lib/api/handlers/wecom-broadcast.ts");
 const { enqueueBotMessage, claimBotDelivery } = web("./src/lib/api/handlers/bot-delivery.ts");
 const sql = async (statement, params = []) => (await db.query(statement, params)).rows;
@@ -38,17 +40,28 @@ const admin = {id: 1, username: "scope-admin", role: "admin", personId: null};
 const ctx = (params = {}, body = {}) => ({params, body, user: admin, query: new URLSearchParams()});
 const sent = [];
 let sharedListed = true;
+let loseStageReply = false;
+let stageOutage = false;
 
 globalThis.fetch = async (input, init) => {
   const url = new URL(input);
   if (url.hostname === "scope-fixture.invalid") {
     const fn = url.pathname.split("/").at(-1);
     assert.ok(["api_query", "api_exec"].includes(fn));
+    const statement=JSON.parse(init.body).p_sql;
+    if(stageOutage && (statement.startsWith("SELECT public.socialtask_stage_notice_card(") ||
+        statement.startsWith("UPDATE notifications SET state='FAILED',last_error="))){
+      return Response.json({code:"fixture-staging-outage"}, {status:503});
+    }
     try {
       const result = await db.transaction(async tx => {
         await tx.exec("SET LOCAL ROLE service_role");
         return (await tx.query("SELECT public." + fn + "($1) AS answer", [JSON.parse(init.body).p_sql])).rows[0].answer;
       });
+      if(loseStageReply && JSON.parse(init.body).p_sql.startsWith("SELECT public.socialtask_stage_notice_card(")){
+        loseStageReply=false;
+        return Response.json({code:"fixture-stage-response-lost"}, {status:503});
+      }
       return Response.json(result);
     } catch (err) {
       console.error("[local-fixture]", err.code, err.message);
@@ -84,7 +97,7 @@ async function receive(corp, userid, providerId) {
   who(corp);
   const timestamp = String(Math.trunc(Date.now() / 1000));
   const msg = Buffer.from("<xml><FromUserName>" + userid + "</FromUserName><MsgType>text</MsgType><MsgId>" +
-    providerId + "</MsgId><Content>申请处理</Content><CreateTime>" + timestamp + "</CreateTime></xml>");
+    providerId + "</MsgId><Content>申请处理</Content><AgentID>1000</AgentID><CreateTime>" + timestamp + "</CreateTime></xml>");
   const length = Buffer.alloc(4);
   length.writeUInt32BE(msg.length);
   const data = Buffer.concat([randomBytes(16), length, msg, Buffer.from(corp)]);
@@ -94,10 +107,10 @@ async function receive(corp, userid, providerId) {
   const encrypted = Buffer.concat([cipher.update(Buffer.concat([data, Buffer.alloc(pad, pad)])), cipher.final()]).toString("base64");
   const nonce = randomUUID();
   const signature = createHash("sha1").update([process.env.WECOM_CALLBACK_TOKEN, timestamp, nonce, encrypted].sort().join("")).digest("hex");
-  const response = await wecomCallbackReceive({
+  const response = await withWecomApp(() => wecomCallbackReceive({
     query: new URLSearchParams({timestamp, nonce, msg_signature: signature}),
     request: new Request("http://scope-fixture.invalid/callback", {method: "POST", body: "<xml><Encrypt>" + encrypted + "</Encrypt></xml>"}),
-  });
+  }));
   assert.equal(response.status, 200);
   return first("SELECT id,person_id,unread_count FROM wecom_conversations WHERE channel='WECOM_APP' AND wecom_corp_id=$1 AND peer_userid=$2", [corp,userid]);
 }
@@ -217,6 +230,9 @@ try {
   assert.equal((await resolveWecomUser("manual")).person_id, manual.id);
   assert.deepEqual(sent.splice(0), [{corp: corpA, userid: "shared", type: "text"}]);
 
+  const oldManualThread = await first("INSERT INTO wecom_conversations(channel,peer_userid,person_id) VALUES('WECOM_APP','manual',$1) RETURNING id",[a.id]);
+  await sql("INSERT INTO wecom_messages(conversation_id,msg_key,direction,message_type,content,message_at) VALUES($1,$2,'INBOUND','TEXT','历史成员来信',now())",
+    [oldManualThread.id,randomUUID()]);
   for (const [employee, key] of [[a,"a"], [b,"b"], [left,"left"], [manual,"manual"]]) await notice(employee.id, key);
   await dispatchNotifications();
   assert.deepEqual(await sql("SELECT event_key,state FROM notifications ORDER BY id"), [
@@ -224,6 +240,49 @@ try {
     {event_key:"left",state:"NOT_CONFIGURED"}, {event_key:"manual",state:"SENT"},
   ]);
   assert.deepEqual(sent.splice(0), [{corp:corpA,userid:"shared",type:"textcard"}, {corp:corpA,userid:"manual",type:"textcard"}]);
+  assert.deepEqual(await first("SELECT wecom_corp_id,person_id FROM wecom_conversations WHERE id=$1",[oldManualThread.id]),{wecom_corp_id:null,person_id:a.id});
+  const manualReceipt=await first("SELECT c.id,c.wecom_agent_id,c.person_id FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id JOIN notifications n ON n.id=m.notification_id WHERE n.event_key='manual'");
+  assert.notEqual(manualReceipt.id,oldManualThread.id);
+  assert.equal(manualReceipt.person_id,manual.id);
+  assert.equal(manualReceipt.wecom_agent_id,1000);
+  const manualNotice=async()=>(await notificationsList(ctx())).find(n=>n.event_key==="manual");
+  assert.ok((await manualNotice()).card);
+  who(corpB);
+  assert.equal((await manualNotice()).card,null);
+  who(corpA);
+
+  const stagedApp=await notice(manual.id,"stage-fault-app");
+  loseStageReply=true;
+  assert.equal((await dispatchNotifications()).failed_attempts,1);
+  assert.equal((await first("SELECT state FROM notifications WHERE id=$1",[stagedApp.id])).state,"FAILED");
+  assert.equal((await first("SELECT delivery_status FROM wecom_messages WHERE notification_id=$1",[stagedApp.id])).delivery_status,"FAILED");
+  await dispatchNotifications();
+  assert.equal(sent.length,0);
+  await notificationRetry(ctx({id:String(stagedApp.id)}));
+  await dispatchNotifications();
+  assert.deepEqual(sent.splice(0),[{corp:corpA,userid:"manual",type:"textcard"}]);
+  const recovering=await notice(manual.id,"stage-db-outage");
+  stageOutage=true;
+  await assert.rejects(dispatchNotifications(),e=>e.status===502);
+  stageOutage=false;
+  assert.deepEqual(await first("SELECT state,wecom_preparing FROM notifications WHERE id=$1",[recovering.id]),{state:"SENDING",wecom_preparing:true});
+  const legacy=await first("INSERT INTO notifications(event_key,person_id,event_type,state,attempted_at) VALUES('old-send',$1,'SLA_REMINDER','SENDING',now()-interval '8 minutes') RETURNING id",[manual.id]);
+  await sql("UPDATE notifications SET attempted_at=now()-interval '8 minutes' WHERE id=$1",[recovering.id]);
+  await dispatchNotifications();
+  assert.equal((await first("SELECT state FROM notifications WHERE id=$1",[recovering.id])).state,"FAILED");
+  assert.equal((await first("SELECT state FROM notifications WHERE id=$1",[legacy.id])).state,"UNKNOWN");
+  assert.equal(sent.length,0,"expiry does not automatically send");
+  await assert.rejects(notificationRetry(ctx({id:String(legacy.id)})),e=>e.status===409);
+  await notificationRetry(ctx({id:String(recovering.id)}));
+  await dispatchNotifications();
+  assert.deepEqual(sent.splice(0),[{corp:corpA,userid:"manual",type:"textcard"}]);
+
+  const validOrigin = process.env.APP_PUBLIC_URL;
+  delete process.env.APP_PUBLIC_URL;
+  await notice(a.id,"text-only-no-public-origin");
+  await dispatchNotifications();
+  assert.deepEqual(sent.splice(0), [{corp:corpA,userid:"shared",type:"text"}]);
+  process.env.APP_PUBLIC_URL = validOrigin;
 
   const {id: groupId} = await first("SELECT id FROM people_groups WHERE name='第一组'");
   const preview = await previewInternalBroadcast(ctx({}, {groupId}));
@@ -241,6 +300,19 @@ try {
   const inactiveChat = await botIn(corpA, "inactive");
   assert.equal((await first("SELECT person_id FROM wecom_conversations WHERE id=$1", [chat.conversation_id])).person_id, a.id);
   assert.equal((await first("SELECT person_id FROM wecom_conversations WHERE id=$1", [inactiveChat.conversation_id])).person_id, null);
+  const stagedBot=await first("INSERT INTO notifications(event_key,person_id,event_type,details) VALUES('stage-fault-bot',$1,'DAILY_DIGEST','摘要') RETURNING id",[a.id]);
+  loseStageReply=true;
+  assert.equal((await claimBotDelivery()).delivery,null);
+  assert.equal((await first("SELECT state FROM notifications WHERE id=$1",[stagedBot.id])).state,"FAILED");
+  assert.equal((await claimBotDelivery()).delivery,null);
+  const freshLease=randomUUID();
+  const latestClaim=await first("UPDATE notifications SET attempted_at=now(),state='SENDING',wecom_preparing=true,bot_lease=$1,delivery_bot_id=$2 WHERE id=$3 RETURNING *",
+    [freshLease,process.env.WECOM_BOT_ID,stagedBot.id]);
+  const exampleCard={card_type:"text_notice",main_title:{title:"测试卡片"}};
+  assert.equal(await stageNoticeCard(latestClaim,"shared",randomUUID(),exampleCard),"NOT_CONFIGURED");
+  assert.equal(await stageNoticeCard({...latestClaim,attempted_at:"2000-01-01T00:00:00Z"},"shared",freshLease,exampleCard),"NOT_CONFIGURED");
+  assert.equal((await first("SELECT state FROM notifications WHERE id=$1",[stagedBot.id])).state,"SENDING","stale attempt cannot change the current claim");
+  await sql("UPDATE notifications SET state='CANCELLED' WHERE id=$1",[stagedBot.id]);
   const queuedMessage = await enqueueBotMessage(admin, chat.conversation_id, randomUUID(), "指派工单");
   who(corpB);
   await assert.rejects(enqueueBotMessage(admin, chat.conversation_id, randomUUID(), "跨企业"), err => err.status === 409);

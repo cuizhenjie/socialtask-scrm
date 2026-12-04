@@ -55,11 +55,15 @@ try {
   await execSql("migrations/20261203_p0_identity_transactions.sql"); // safe re-application
   await execSql("migrations/20261204_delete_task.sql");
   await execSql("migrations/20261204_delete_task.sql");
-  for (const name of ["20261204_wecom_directory","20261204_content_governance","20261204_wecom_customer_tickets","20261204_kf_replies"]) {
+  for (const name of ["20261204_wecom_directory","20261204_content_governance","20261204_wecom_customer_tickets","20261204_kf_replies","20261204_wecom_app_settings"]) {
     await execSql("migrations/"+name+".sql");
     await execSql("migrations/"+name+".sql"); // upgraded and newly initialized workspaces converge
   }
   await execSql("migrations/20261128_attachment_uploads.sql");
+  await execSql("migrations/20261204_wecom_inbox_cards.sql");
+  await execSql("migrations/20261204_wecom_inbox_cards.sql"); // safe re-application
+  await execSql("migrations/20261204_wecom_notice_timeline.sql");
+  await execSql("migrations/20261204_wecom_notice_timeline.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   assert.equal((await pg.query("SELECT has_function_privilege('service_role','public.socialtask_bootstrap_admin(text,text)','EXECUTE') AS allowed")).rows[0].allowed, false);
@@ -187,6 +191,12 @@ try {
   const [one, two] = await Promise.all([auth("fixture-admin"), auth("fixture-admin")]);
   const admin = one.access_token;
   assert.ok(admin && two.access_token && admin !== two.access_token);
+  const callbackSettings = await api("settings", {token: admin});
+  assert.deepEqual(callbackSettings.minimum_set.modes, ["自建应用"], "a standalone callback activates the application channel");
+  const callbackRequirements = callbackSettings.minimum_set.groups.find(group => group.id === "app").items;
+  assert.deepEqual(callbackRequirements.filter(item => item.level === "required").map(item => item.env).sort(),
+    ["APP_PUBLIC_URL", "WECOM_CALLBACK_TOKEN", "WECOM_CORP_ID", "WECOM_ENCODING_AES_KEY"]);
+  assert.equal(callbackSettings.minimum_set.missing, 1, "callback needs HTTPS, without requiring an application Secret");
   assert.equal((await pg.query("SELECT count(*)::int AS n FROM users")).rows[0].n, 1);
   assert.equal((await pg.query("SELECT public.socialtask_bootstrap_admin($1,$2) AS created", ["unexpected", "ignored"])).rows[0].created, false);
   await auth("fixture-admin", standby, 401);
@@ -297,6 +307,10 @@ try {
   await post(ticketPath, admin, { ...input, priority: "invalid" }, 400);
   assert.equal((await api("tasks", { token: admin })).length, 0);
   const ticket = await post(ticketPath, admin, input);
+  const linkedSource = (await api(`wecom/inbox/conversations/${conversation.id}/messages`, { token: admin })).find(m => m.id === input.sourceMessageId);
+  assert.equal(linkedSource.linked_tickets[0].id, ticket.id);
+  assert.equal(linkedSource.linked_tickets[0].title, input.title);
+  assert.equal(linkedSource.card, null);
   assert.deepEqual(await api(`attachments/${file.id}`, { token: workerToken, output: "bytes" }), png);
   await post(`tasks/${ticket.id}/submissions`, workerToken, { payload: { notes: "完成", fieldValues: { response: "已处理" } } });
   assert.equal((await post(`tasks/${ticket.id}/review`, admin, { decision: "APPROVE" })).status, "COMPLETED");
@@ -399,6 +413,8 @@ try {
   assert.deepEqual(await api(`attachments/${photo.id}`, { token: workerToken, output: "bytes" }), png);
   await post(ticketPath, admin, { ...input, templateKey: "media", templateVersion: 1, fieldValues: { photo: sound.id } }, 400);
   const mediaTicket = await post(ticketPath, admin, { ...input, templateKey: "media", templateVersion: 1, fieldValues: { photo: photo.id } });
+  const withTwoTickets = (await api(`wecom/inbox/conversations/${conversation.id}/messages`, {token: admin})).find(m => m.id === input.sourceMessageId);
+  assert.deepEqual(withTwoTickets.linked_tickets.map(t=>t.id), [ticket.id, mediaTicket.id]);
   assert.deepEqual(await api(`attachments/${photo.id}`, { token: workerToken, output: "bytes" }), png);
   const proof = await upload("TICKET_MEDIA", workerToken);
   await post(`tasks/${mediaTicket.id}/submissions`, workerToken, { payload: { notes: "媒体回传", fieldValues: { proof: proof.id } } });
@@ -408,6 +424,9 @@ try {
   statusReport++;
 
   const privateFile = await upload("PRIVATE_MESSAGE", workerToken);
+  await pg.query("UPDATE wecom_messages SET card_payload=$1::jsonb WHERE id=$2", [
+    JSON.stringify({card_type:"text_notice",main_title:{title:"保留期测试卡片"}}), input.sourceMessageId,
+  ]);
   await pg.query("UPDATE attachments SET retention_until=now()-interval '1 second' WHERE id=$1", [privateFile.id]);
   await pg.query("UPDATE wecom_messages SET message_at=now()-interval '100 days'");
   const runCron = expected => call("/api/internal/scheduler", { method: "POST", token: cron, expected });
@@ -425,9 +444,13 @@ try {
   assert.equal((await runCron()).attachments.purged, 0);
   await api(`attachments/${privateFile.id}`, { token: admin, expected: 410 });
   assert.equal(objects.size, mediaObjects);
-  const [{ delivery_status, content }] = (await pg.query("SELECT delivery_status,content FROM wecom_messages")).rows;
+  const [{ delivery_status, content, card_payload }] = (await pg.query("SELECT delivery_status,content,card_payload FROM wecom_messages WHERE id=$1", [input.sourceMessageId])).rows;
   assert.equal(delivery_status, "REDACTED");
   assert.equal(content, null);
+  assert.equal(card_payload, null);
+  const cleanedSource=(await api(`wecom/inbox/conversations/${conversation.id}/messages`, {token:admin})).find(m=>m.id===input.sourceMessageId);
+  assert.equal(cleanedSource.card,null);
+  assert.deepEqual(cleanedSource.linked_tickets,[]);
   assert.equal((await pg.query("SELECT count(*)::int AS n FROM audit_logs WHERE action='RETENTION_PURGE'")).rows[0].n, 1);
   statusReport++;
   const retryKey = "ee92bd15-2e9f-4592-9eac-d1d84c645422";
@@ -627,11 +650,6 @@ try {
     assert.ok(claimedHeartbeatSettings.wecom_bot.worker.last_claim_at,"heartbeat records the last successful claim");
     assert.equal(claimedHeartbeatSettings.minimum_set.groups.find(g=>g.id==="bot").items.filter(i=>i.level==="required"&&i.configured===false).length,0,"every required bot item is configured");
     console.log("PASS bot daily digest: settings flags, idempotent ops tick, interactive bot digest card claim");
-    if(process.env.SOCIALTASK_WECOM_BOT_UI_QA==="1"){
-      const browser=spawn(process.env.QA_PYTHON||"python3",["scripts/qa-wecom-bot-ui.py"],{stdio:"inherit",
-        env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});
-      assert.equal((await once(browser,"exit"))[0],0,"real browser bot workbench");
-    }
     const beforeBotOnly = once(child, "exit");
     child.kill();
     await beforeBotOnly;
@@ -641,7 +659,27 @@ try {
       WECOM_CORP_ID: "", WECOM_AGENT_ID: "", WECOM_AGENT_SECRET: "", WECOM_CALLBACK_TOKEN: "", WECOM_ENCODING_AES_KEY: "",
     };
     await startApp("false",botOnlyEnv);
+    await call("/api/internal/wecom-bot/heartbeat", {method:"POST", headers:hdr, token:secret,
+      body:{worker_id:"qa-worker", connected:true, claimed:false}});
+    const botOnly = await api("settings", {token: admin});
+    assert.deepEqual(botOnly.minimum_set.modes, ["智能机器人"]);
+    assert.equal(botOnly.minimum_set.groups.find(group => group.id === "app").active, false);
+    assert.ok(botOnly.checks.every(check => check.state === "DISABLED"));
+    assert.equal(botOnly.minimum_set.missing, 0, "application credentials are optional for the robot");
+    assert.equal(botOnly.wecom_bot.worker.connected, true);
+    assert.equal(botOnly.wecom.corp_id_configured || botOnly.wecom.secret_configured || botOnly.wecom.agent_id > 0, false);
+    assert.equal(botOnly.wecom_bot.app_fallback_configured, false);
+    assert.equal(botOnly.wecom_bot.worker_secret_in_web, false);
+    console.log("PASS bot-only settings: no application credentials or application fallback");
     await api(`wecom/inbox/conversations/${conversation.id}/messages`,{token:admin,expected:404});
+    if(process.env.SOCIALTASK_WECOM_BOT_UI_QA==="1"){
+      // Exercise the existing corporate bot conversations with their CorpID and no application credentials.
+      const stoppedUnscopedBot=once(child,"exit");child.kill();await stoppedUnscopedBot;
+      await startApp("false",{...botOnlyEnv,WECOM_CORP_ID:corp});
+      const browser=spawn(process.env.QA_PYTHON||"python3",["scripts/qa-wecom-bot-ui.py"],{stdio:"inherit",
+        env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});
+      assert.equal((await once(browser,"exit"))[0],0,"real browser bot workbench");
+    }
     // Deletion checks below use the original tenant and its retained message source.
     const stoppedBotOnly=once(child,"exit");
     child.kill();
@@ -749,10 +787,17 @@ try {
     const inProcessStopped=once(child,"exit"); child.kill(); await inProcessStopped;
     await startApp("true",{
       SCHEDULER_MODE:"",
+      WECOM_CALLBACK_ENABLED:"false",
+      WECOM_OAUTH_ENABLED:"true",
       WECOM_DAILY_DIGEST_ENABLED:"true",
       WECOM_DAILY_DIGEST_HOUR:"0",
       WECOM_DAILY_DIGEST_WORKDAYS_ONLY:"false",
     });
+    const oauthOnly = await api("settings", {token: admin});
+    assert.deepEqual(oauthOnly.minimum_set.modes, ["自建应用"], "OAuth can run with application sending disabled");
+    const oauthRequirements = oauthOnly.minimum_set.groups.find(group => group.id === "app").items;
+    assert.deepEqual(oauthRequirements.filter(item => item.level === "required").map(item => item.env).sort(),
+      ["APP_PUBLIC_URL", "WECOM_AGENT_ID", "WECOM_AGENT_SECRET", "WECOM_CORP_ID"]);
     let inProcessDigest=null;
     for(let i=0;i<80&&!inProcessDigest;i++){
       await delay(250);
@@ -786,6 +831,15 @@ try {
     console.log("PASS 客户工单看板各列全量计数、卡片样本与数据库一致");
 
   }
+  if (process.env.SOCIALTASK_WECOM_QA === "1" || process.env.SOCIALTASK_SETTINGS_QA === "1") {
+    const { verifyWecomAppSettings } = await import("./qa-wecom-app-settings.mjs");
+    const restart = async env => {
+      const stopped = once(child, "exit"); child.kill(); await stopped;
+      await startApp("false", env);
+    };
+    await verifyWecomAppSettings({ api, pg, admin, workerToken, restart, base, password });
+  }
+
 } catch (e) {
   console.error(appLog, rpcErrors);
   throw e;

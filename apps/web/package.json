@@ -11,9 +11,11 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
+    "benz-amr-recorder": "1.1.5",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",
     "next": "15.5.29",
+    "radix-ui": "1.8.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "sharp": "0.35.5",

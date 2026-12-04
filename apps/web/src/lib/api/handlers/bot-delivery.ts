@@ -1,14 +1,16 @@
+import { deploymentCorpMatches } from "../wecom-app-config";
 import { currentThreadSql,wecomMemberSql } from "../wecom-member";
-import { wecomCorpId } from "../wecom-client";
+import { appCorpId, withBotIdentity, wecomCorpId } from "../wecom-client";
 import { randomUUID } from "node:crypto";
 import { sha256, type RequestUser, requireAdmin } from "../context";
 import { execute, one, optional, str, type Row } from "../db";
 import { ApiError } from "../errors";
 import { digestCard, notificationCard } from "./bot-engine-cards";
+import { beginNoticeTransport, recoverExpiredNoticeClaims, stageNoticeCard } from "../notice-card";
 import { resolveWecomUser } from "./auth";
 import { outboundConfigured } from "./wecom";
 
-export const botEnabled = () => process.env.WECOM_BOT_ENABLED === "true";
+export const botEnabled = () => process.env.WECOM_BOT_ENABLED === "true" && deploymentCorpMatches();
 export const botId = () => (process.env.WECOM_BOT_ID || "").trim();
 export const botConfigured = () => botEnabled() && !!botId() && (process.env.WECOM_BOT_BRIDGE_SECRET || "").length >= 32;
 
@@ -53,15 +55,15 @@ export async function recordBotHeartbeat(raw: Row) {
 // Recipient routing facts, kept apart so the two claimers select complementary rows:
 // bot-servable = the member opened a bot single chat; app-servable = the member is active,
 // bound to a unique wecom_userid and not deactivated locally.
-export const botServableSql = () => "EXISTS(SELECT 1 FROM people p JOIN wecom_conversations c ON c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid WHERE p.id=n.person_id AND " + currentThreadSql() + " AND " + wecomMemberSql("p") + ")";
-export const appServableSql = () => "EXISTS(SELECT 1 FROM people p WHERE p.id=n.person_id AND " + wecomMemberSql("p") +
-  " AND NOT EXISTS(SELECT 1 FROM people q WHERE " + wecomMemberSql("q") + " AND q.wecom_userid=p.wecom_userid AND q.id<>p.id)" +
+export const botServableSql = () => withBotIdentity(() => "EXISTS(SELECT 1 FROM people p JOIN wecom_conversations c ON c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid WHERE p.id=n.person_id AND " + currentThreadSql() + " AND " + wecomMemberSql("p") + ")");
+export const appServableSql = () => "EXISTS(SELECT 1 FROM people p WHERE p.id=n.person_id AND " + wecomMemberSql("p", appCorpId()) +
+  " AND NOT EXISTS(SELECT 1 FROM people q WHERE " + wecomMemberSql("q", appCorpId()) + " AND q.wecom_userid=p.wecom_userid AND q.id<>p.id)" +
   " AND NOT EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active))";
 // With an application fallback the bot only claims what it can deliver or must stop; the
 // remaining rows stay PENDING for the application channel.
-const NOTICE_CLAIM = "UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT id FROM notifications WHERE state='PENDING' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
-const noticeClaimRouted = () => "UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' AND ("+botServableSql()+" OR NOT "+appServableSql()+") ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
-const NOT_CONFIGURED = "UPDATE notifications SET state='NOT_CONFIGURED',bot_lease=NULL,last_error='机器人未建立已绑定成员的单聊，或接收范围已变化' WHERE id=? AND bot_lease=?::uuid";
+const NOTICE_CLAIM = "UPDATE notifications SET state='SENDING',wecom_preparing=true,bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT id FROM notifications WHERE state='PENDING' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
+const noticeClaimRouted = () => "UPDATE notifications SET state='SENDING',wecom_preparing=true,bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' AND ("+botServableSql()+" OR NOT "+appServableSql()+") ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
+const NOT_CONFIGURED = "UPDATE notifications SET state='NOT_CONFIGURED',wecom_preparing=false,bot_lease=NULL,last_error='机器人未建立已绑定成员的单聊，或接收范围已变化' WHERE id=? AND state='SENDING' AND wecom_preparing AND bot_lease=?::uuid";
 
 type Upload = {filename:string;type:string;bytes:Buffer};
 export async function enqueueBotMessage(actor:RequestUser,threadId:number,requestId:string,content:string,upload?:Upload|null):Promise<Row> {
@@ -94,7 +96,7 @@ async function claimNotice(token:string) {
     if(!n)return null;
     // The member row and the bot conversation are read separately: a missing single chat is a
     // routing gap, a stopped member or a broken binding is a deliberate stop.
-    const p=await optional("SELECT p.status,p.wecom_userid, " + wecomMemberSql("p") + " AS available,EXISTS(SELECT 1 FROM people q WHERE " + wecomMemberSql("q") + " AND q.wecom_userid=p.wecom_userid AND q.id<>p.id) AS conflicting,EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active) AS deactivated FROM people p WHERE p.id=?",n.person_id);
+    const p=await optional("SELECT p.status,p.wecom_userid, " + wecomMemberSql("p") + " AS available," + wecomMemberSql("p", appCorpId()) + " AS app_available,EXISTS(SELECT 1 FROM people q WHERE " + wecomMemberSql("q") + " AND q.wecom_userid=p.wecom_userid AND q.id<>p.id) AS conflicting,EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active) AS deactivated FROM people p WHERE p.id=?",n.person_id);
     const userid=p?str(p.wecom_userid):null;
     const chat=userid?await optional("SELECT c.id FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=? AND c.peer_userid=? AND " + currentThreadSql(),botId(),n.person_id,userid):null;
     if(!p||!p.available||(n.wecom_target_corp_id!=null&&n.wecom_target_corp_id!==wecomCorpId())||!userid||p.conflicting||p.deactivated){
@@ -104,10 +106,10 @@ async function claimNotice(token:string) {
     if(!chat){
       // Routing gap: the member never opened a single chat with this bot. Hand the notice back
       // to the application channel instead of stranding it; without that channel it stays stopped.
-      if(appReady){
+      if(appReady && p.app_available){
         await execute(
           "UPDATE notifications SET state=CASE WHEN deleted_task_id IS NULL THEN 'PENDING' ELSE 'CANCELLED' END," +
-          "bot_lease=NULL,delivery_bot_id=NULL,send_attempts=GREATEST(send_attempts-1,0),attempted_at=NULL WHERE id=? AND bot_lease=?::uuid AND state='SENDING'",
+          "wecom_preparing=false,bot_lease=NULL,delivery_bot_id=NULL,send_attempts=GREATEST(send_attempts-1,0),attempted_at=NULL WHERE id=? AND bot_lease=?::uuid AND state='SENDING'",
           n.id,token,
         );
         continue;
@@ -118,7 +120,7 @@ async function claimNotice(token:string) {
     const broadcast=n.event_type==="INTERNAL_BROADCAST";
     const task=n.task_id ? await optional("SELECT t.id,t.version,t.title,t.task_no,t.status,t.type,t.assignee_id,t.due_at,p.name AS assignee_name FROM tasks t JOIN people p ON p.id=t.assignee_id WHERE t.id=?",n.task_id) : null;
     if(n.task_id && !task){
-      await execute("UPDATE notifications SET state='CANCELLED',bot_lease=NULL WHERE id=? AND bot_lease=?::uuid AND state='SENDING'",n.id,token);
+      await execute("UPDATE notifications SET state='CANCELLED',wecom_preparing=false,bot_lease=NULL WHERE id=? AND bot_lease=?::uuid AND state='SENDING'",n.id,token);
       continue;
     }
     let recipientStillAuthorized = !task || Number(task.assignee_id)===Number(n.person_id);
@@ -147,10 +149,13 @@ async function claimNotice(token:string) {
       continue;
     }
     const head={id:`n:${n.id}`,lease_token:token,chat_id:userid};
-    if(n.event_type==="DAILY_DIGEST")return {...head,card:digestCard("每日待办汇总",String(n.details),false)};
-    if(n.event_type==="DAILY_DIGEST_ADMIN")return {...head,card:digestCard("管理员每日待办汇总",String(n.details),true)};
-    if(task && cardEnabled(task.type))return {...head,card:notificationCard(task,"SocialTask 任务通知",String(n.details))};
-    return {...head,text:String(n.details || "SocialTask 内部通知")};
+    let card;
+    if(n.event_type==="DAILY_DIGEST")card=digestCard("每日待办汇总",String(n.details),false);
+    else if(n.event_type==="DAILY_DIGEST_ADMIN")card=digestCard("管理员每日待办汇总",String(n.details),true);
+    else if(task && cardEnabled(task.type))card=notificationCard(task,"SocialTask 任务通知",String(n.details));
+    if(card && await stageNoticeCard(n,userid,token,card)!=="READY")continue;
+    if(!await beginNoticeTransport(n,token))continue;
+    return card ? {...head,card} : {...head,text:String(n.details || "SocialTask 内部通知")};
   }
   return null;
 }
@@ -162,7 +167,7 @@ export async function claimBotDelivery() {
     nextCleanup=Date.now()+60_000;
   await execute("UPDATE wecom_messages m SET delivery_status='UNKNOWN' FROM socialtask_bot_outgoing o WHERE o.message_id=m.id AND m.delivery_status='SENDING' AND o.attempted_at < now()-interval '5 minutes'");
   await execute("UPDATE socialtask_bot_outgoing o SET payload=NULL FROM wecom_messages m WHERE m.id=o.message_id AND o.payload IS NOT NULL AND m.delivery_status IN ('UNKNOWN','FAILED','SENT','REDACTED')");
-  await execute("UPDATE notifications SET state='UNKNOWN',last_error='发送结果未知，请人工核对' WHERE state='SENDING' AND attempted_at<now()-interval '5 minutes'");
+  await recoverExpiredNoticeClaims("all");
   }
   const token=randomUUID();
   // Alternate priority to avoid starving replies or reminders when either queue is busy.
@@ -176,7 +181,7 @@ export async function ackBotDelivery(raw:Row) {
   const token=str(raw.lease_token)??"", status=str(raw.status);
   if(!match || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(token) || !status || !["SENT","FAILED","UNKNOWN"].includes(status)) throw new ApiError(400,"投递回执无效");
   const id=Number(match[2]), note=status==="FAILED"?"企微明确拒绝或发送前校验失败":status==="UNKNOWN"?"发送结果未知，请人工核对":null;
-  const ok=match[1]==="n" ? await optional("UPDATE notifications SET state=?,last_error=?,sent_at=CASE WHEN ?='SENT' THEN coalesce(sent_at,now()) ELSE NULL END WHERE id=? AND delivery_bot_id=? AND bot_lease=?::uuid AND (state='SENDING' OR state=?) RETURNING id",status,note,status,id,botId(),token,status)
+  const ok=match[1]==="n" ? await optional("UPDATE notifications SET state=?,last_error=?,sent_at=CASE WHEN ?='SENT' THEN coalesce(sent_at,now()) ELSE NULL END WHERE id=? AND delivery_bot_id=? AND bot_lease=?::uuid AND NOT wecom_preparing AND (state='SENDING' OR state=?) RETURNING id",status,note,status,id,botId(),token,status)
     : await optional("UPDATE wecom_messages m SET delivery_status=? FROM socialtask_bot_outgoing o,wecom_conversations c WHERE m.id=? AND o.message_id=m.id AND c.id=m.conversation_id AND c.bot_id=? AND o.lease=?::uuid AND (m.delivery_status='SENDING' OR m.delivery_status=?) RETURNING m.id",status,id,botId(),token,status);
   if(!ok)throw new ApiError(409,"回执租约或状态不匹配");
   if(match[1]==="m")await execute("UPDATE socialtask_bot_outgoing SET payload=NULL WHERE message_id=? AND lease=?::uuid",id,token);

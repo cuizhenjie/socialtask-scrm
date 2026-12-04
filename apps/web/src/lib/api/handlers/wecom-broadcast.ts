@@ -1,5 +1,5 @@
 import { wecomMemberSql } from "../wecom-member";
-import { wecomCorpId } from "../wecom-client";
+import { withBotIdentity, wecomCorpId } from "../wecom-client";
 import {sha256} from "../context";
 import {bool,json,list,num,optional,required} from "../db";
 import type {Ctx} from "../dispatch";
@@ -34,13 +34,19 @@ async function recipients(ctx:Ctx) {
   return {group,tag,members,selection:sha256(json([wecomCorpId(),group,tag,members.map(({id,userid})=>[id,userid])]))};
 }
 
-export async function previewInternalBroadcast(ctx:Ctx) {
+export function previewInternalBroadcast(ctx:Ctx) {
+  return botEnabled() ? withBotIdentity(() => preview(ctx)) : preview(ctx);
+}
+async function preview(ctx:Ctx) {
   operator(ctx);
   const {members,selection}=await recipients(ctx);
   return {selection,recipients:members.map(({id,name})=>({id,name}))};
 }
 
-export async function queueInternalBroadcast(ctx:Ctx) {
+export function queueInternalBroadcast(ctx:Ctx) {
+  return botEnabled() ? withBotIdentity(() => queue(ctx)) : queue(ctx);
+}
+async function queue(ctx:Ctx) {
   const user=operator(ctx);
   if (ctx.body?.confirmed!==true) throw new ApiError(400,"须先预览并确认接收范围");
   const requestId=ctx.body?.requestId;

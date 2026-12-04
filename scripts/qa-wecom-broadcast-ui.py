@@ -21,6 +21,22 @@ with sync_playwright() as p:
     page.get_by_role("button",name="登录系统").click()
     expect(page).to_have_url(base+"/admin", timeout=12000)
     page.goto(base+"/admin/messages")
+    # These accepted app messages were sent by the disposable transport scenario.
+    # Reload drops all client file receipts; playback must now use the authenticated API.
+    page.reload()
+    page.get_by_label("搜索企业微信成员").fill("fixture_transport_a")
+    page.get_by_role("button",name="搜索",exact=True).click()
+    page.locator(".inbox-item").filter(has_text="企微合成员工 1").click()
+    for filename, kind, tag in [("reloaded.png","图片","img"),("reloaded.amr","音频","audio"),("reloaded.mp4","视频","video")]:
+        bubble = page.locator(".chat-message").filter(has_text=filename)
+        bubble.get_by_role("button",name="查看"+kind).click()
+        player = bubble.locator(tag)
+        expect(player).to_be_visible()
+        page.wait_for_function("(e) => e.tagName === 'IMG' ? e.naturalWidth > 0 : e.duration > 0",arg=player.element_handle())
+        if tag in ("audio","video"):
+            player.evaluate("(e) => { e.muted = true; return e.play(); }")
+            page.wait_for_function("(e) => e.currentTime > 0 || e.ended",arg=player.element_handle())
+    page.get_by_label("消息记录").screenshot(path=str(out/"应用会话媒体回放.png"),animations="disabled")
     page.get_by_role("button",name="任务通知 / 催办记录").click()
     page.get_by_role("button",name="内部群发",exact=True).click()
     dialog=page.get_by_role("dialog",name="企业微信内部群发")
@@ -38,4 +54,4 @@ with sync_playwright() as p:
     expect(page.get_by_role("table").get_by_text("内部群发",exact=True).first).to_be_visible()
     page.screenshot(path=str(out/"群发入队记录.png"),animations="disabled")
     b.close()
-print("PASS WeCom browser: single-workbench broadcast preview, required confirmation, queued result in outbox",flush=True)
+print("PASS Chromium: app image/voice/video playback after reload, broadcast preview, confirmation and queued outbox",flush=True)

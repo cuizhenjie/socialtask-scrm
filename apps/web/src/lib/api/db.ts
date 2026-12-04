@@ -55,7 +55,7 @@ async function call(fn: "api_query" | "api_exec", sql: string): Promise<string> 
     const state = sqlState(body);
     if (state === "23505") throw new DbConflictError("数据已存在");
     if (state && state.startsWith("23")) throw new DbIntegrityError("数据约束校验未通过");
-    throw new ApiError(502, `Supabase 数据网关返回 ${response.status}`);
+    throw new ApiError(502, `Supabase 数据网关返回 ${response.status}`, state ?? undefined);
   }
   return body;
 }

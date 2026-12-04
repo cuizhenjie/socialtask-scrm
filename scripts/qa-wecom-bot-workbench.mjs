@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 
 // The caller supplies test-next-runtime's disposable PGlite + Next fixture.
-export async function verifyBotWorkbench({pg, api, post, admin, workerToken, botId}) {
+export async function verifyBotWorkbench({pg, api, post, admin, workerToken, botId, bridge}) {
   const get = (path) => api(path, {token: admin});
   const peer = "qa_workbench_chat";
   const person = await post("people",admin,{
@@ -56,6 +56,10 @@ export async function verifyBotWorkbench({pg, api, post, admin, workerToken, bot
     priority:"NORMAL",deadline:new Date(Date.now()+86400000).toISOString()};
   await post(tickets,admin,{...form,sourceMessageId:single.message_id},409);
   const task=await post(tickets,admin,{...form,sourceMessageId:first.message_id});
+  await post(`people/${person.id}/credentials`,admin,{username:"fixture-workbench-assignee",password:"isolated-workbench-pass"});
+  const detail=await bridge("event",{event_id:randomUUID(),kind:"message",chat_type:"single",chat_id:peer,actor_id:peer,
+    message_type:"text",text:`详情 #${task.id}`});
+  assert.equal(detail.card.main_title.title,`#${task.id} · 待处理`);
   assert.equal(Number(task.source_message_id),Number(first.message_id));
   assert.ok(task.sla?.response_due_at);
   assert.equal(Number((await get(groupPath+"/messages")).find(m=>Number(m.id)===Number(first.message_id)).source_ticket_id),Number(task.id));

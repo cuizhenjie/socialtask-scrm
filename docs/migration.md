@@ -4,13 +4,22 @@
 
 ## 1. 数据库与 Storage
 
-- **空工作区**：在同一个方舟 Supabase 工作区的 SQL Editor 依次运行 `supabase/bootstrap.sql`、`supabase/migrations/20261127_next_runtime.sql`、`supabase/migrations/20261128_attachment_uploads.sql`、`supabase/migrations/20261130_atomic_publish_batch.sql`、`supabase/migrations/20261130_wecom_broadcast.sql`、`supabase/migrations/20261201_wecom_bot.sql`、`supabase/migrations/20261202_wecom_bot_worker_status.sql`、`supabase/migrations/20261203_p0_identity_transactions.sql`、`supabase/migrations/20261204_delete_task.sql`、`supabase/migrations/20261204_wecom_directory.sql`、`supabase/migrations/20261204_content_governance.sql`、`supabase/migrations/20261204_wecom_customer_tickets.sql`、`supabase/migrations/20261204_kf_replies.sql`、`supabase/storage.sql`。
+- **空工作区**：在同一个方舟 Supabase 工作区的 SQL Editor 依次运行 `supabase/bootstrap.sql`、`supabase/migrations/20261127_next_runtime.sql`、`supabase/migrations/20261128_attachment_uploads.sql`、`supabase/migrations/20261130_atomic_publish_batch.sql`、`supabase/migrations/20261130_wecom_broadcast.sql`、`supabase/migrations/20261201_wecom_bot.sql`、`supabase/migrations/20261202_wecom_bot_worker_status.sql`、`supabase/migrations/20261203_p0_identity_transactions.sql`、`supabase/migrations/20261204_delete_task.sql`、`supabase/migrations/20261204_wecom_directory.sql`、`supabase/migrations/20261204_content_governance.sql`、`supabase/migrations/20261204_wecom_customer_tickets.sql`、`supabase/migrations/20261204_kf_replies.sql`、`supabase/migrations/20261204_wecom_app_settings.sql`、`supabase/migrations/20261204_wecom_inbox_cards.sql`、`supabase/migrations/20261204_wecom_notice_timeline.sql`、`supabase/storage.sql`。
 - 已升级到工单删除版本的工作区，按上列顺序执行接下来的四个增量脚本，再升级 Web 和调度器。客户工单依赖通讯录与评论来源表。
 - 已完成前序迁移的工作区，上线工单删除功能前运行 `supabase/migrations/20261204_delete_task.sql`。应用就绪检查会验证新的数据库函数。
+- 企业微信在线配置与消息工作台的升级顺序见下节「旧企微成员和会话」。
 - **已有 SocialTask 数据**：先备份并在隔离副本演练；不要重跑 `bootstrap.sql`。已有完整 V1–V11 托管库按上述顺序补齐缺失的增量迁移和 Storage 脚本。如果已部署纯 Next.js 版本，补缺失的附件迁移，并且上线新版前先应用 `20261130_atomic_publish_batch.sql` 与 `20261130_wecom_broadcast.sql`（新版 readiness 会检查函数）；不改变已有附件 ID 和对象键。如果还在旧本地实例，先用受支持的托管库导入/恢复流程迁移业务 schema、表数据和序列，验证记录数与最新 ID，再执行增量；不将数据库密码或连接串交给应用。
 - 新增私有桶 `socialtask-attachments`，不要给 `anon` / `authenticated` 加读写策略。浏览器通过经过鉴权的 Next.js 接口获取素材。
 
 ### 旧企微成员和会话
+
+从旧版升级时，先停止旧版接收新的企微回调和调度任务，等待在途请求完成，再依次执行以下三项增量迁移。
+
+1. `supabase/migrations/20261204_wecom_app_settings.sql`
+2. `supabase/migrations/20261204_wecom_inbox_cards.sql`
+3. `supabase/migrations/20261204_wecom_notice_timeline.sql`
+
+启动新版 Web 和调度器，确认 `/api/v1/ready` 就绪后恢复回调和通知，再到「全局设置」保存应用配置。升级后生成的卡片随消息保存并遵循消息保留期，历史消息可从关联工单查看当前信息。
 
 有 CorpID 的部署按企业核对 UserID。升级后，先在「组织通讯录」完成全量同步。历史成员已有关联到同一企业的部门记录时，系统沿用原人员编号。若列表显示「待核验企业」，系统管理员应对照企微管理后台核实企业、人员和 UserID，然后在该行选择「核验企业归属」。这一步保留旧登录账号及工单。如果同步产生的成员已另有登录账号或工单，界面会提示管理员核对冲突。企业快照已移除的成员恢复可见并重新同步后可登录。
 

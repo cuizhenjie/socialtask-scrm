@@ -4,7 +4,10 @@ import { botEnabled, botConfigured, botId, appServableSql, botServableSql } from
 import { ApiError } from "../errors";
 import { requireAdmin, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { outboundConfigured, sendText, sendTextCard, WecomRejected } from "./wecom";
+import { buildTextCard, outboundConfigured, sendText, sendTextCard, WecomRejected } from "./wecom";
+import { beginNoticeTransport, recoverExpiredNoticeClaims, stageNoticeCard } from "../notice-card";
+import { inboxCardFromPayload } from "../../wecom-inbox-card";
+import { currentThreadSql } from "../wecom-member";
 
 /**
  * 通知 Outbox：单条 UPDATE … RETURNING 原子认领后再调用企业微信。
@@ -36,10 +39,15 @@ async function record(actor: number, entity: string, entityId: number, action: s
 export async function notificationsList(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   const rows = await list(
-    "SELECT n.*,p.name AS recipient_name FROM notifications n LEFT JOIN people p ON p.id=n.person_id ORDER BY n.id DESC LIMIT 300",
+    "SELECT n.*,p.name AS recipient_name," +
+      "(SELECT m.card_payload FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id " +
+      "WHERE m.notification_id=n.id AND m.message_at=n.attempted_at AND " + currentThreadSql("c") + " " +
+      "AND m.delivery_status<>'REDACTED' ORDER BY m.id DESC LIMIT 1) AS attempted_card " +
+      "FROM notifications n LEFT JOIN people p ON p.id=n.person_id ORDER BY n.id DESC LIMIT 300",
   );
   // Provider binding snapshots are internal delivery metadata, not API response data.
-  return rows.map(({ wecom_target_userid: _snapshot, wecom_target_corp_id: _corp, bot_lease: _lease, delivery_bot_id: _bot, ...notice }) => notice);
+  return rows.map(({ wecom_target_userid: _snapshot, wecom_target_corp_id: _corp, bot_lease: _lease, delivery_bot_id: _bot, wecom_preparing: _preparing, attempted_card, ...notice }) =>
+    ({ ...notice, card: inboxCardFromPayload(attempted_card) }));
 }
 
 export async function notificationRetry(ctx: Ctx): Promise<Row> {
@@ -87,22 +95,19 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
   let processed = 0;
   let accepted = 0;
   let failed = 0;
-  // 崩溃的 worker 可能已经发出卡片；结果不明时绝不重新认领。机器人租约的行由机器人侧自行清理。
-  await execute(
-    "UPDATE notifications SET state='UNKNOWN',last_error='发送结果未知，请人工核对' WHERE state='SENDING' AND bot_lease IS NULL AND attempted_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes')",
-  );
+  await recoverExpiredNoticeClaims("app");
   for (let i = 0; i < 40; i++) {
     // 单条语句原子认领：PostgREST 每次调用即一个事务，不能依赖跨请求的行锁。
     const notice: Row | null = routed
       ? await optional(
-          "UPDATE notifications SET state='SENDING',send_attempts=send_attempts+1," +
+          "UPDATE notifications SET state='SENDING',wecom_preparing=true,send_attempts=send_attempts+1," +
             "attempted_at=CURRENT_TIMESTAMP WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' " +
             "AND " + appServableSql() + " AND NOT " + botServableSql() + " " +
             "ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
           botId(),
         )
       : await optional(
-          "UPDATE notifications SET state='SENDING',send_attempts=send_attempts+1," +
+          "UPDATE notifications SET state='SENDING',wecom_preparing=true,send_attempts=send_attempts+1," +
             "attempted_at=CURRENT_TIMESTAMP WHERE id=(SELECT id FROM notifications WHERE state='PENDING' " +
             "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
         );
@@ -115,7 +120,7 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
         notice.id,
       );
       if (person?.deleted_task_id != null) {
-        await execute("UPDATE notifications SET state='CANCELLED' WHERE id=? AND state='SENDING'", notice.id);
+        await execute("UPDATE notifications SET state='CANCELLED',wecom_preparing=false WHERE id=? AND state='SENDING' AND wecom_preparing AND attempted_at=?::timestamptz AND bot_lease IS NULL", notice.id,notice.attempted_at);
         processed++;
         continue;
       }
@@ -127,9 +132,9 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
     const id = Number(notice.id);
     if (!outboundConfigured() || userid === null || userid.trim() === "") {
       await execute(
-        "UPDATE notifications SET state='NOT_CONFIGURED',last_error=? WHERE id=? AND state='SENDING'",
+        "UPDATE notifications SET state='NOT_CONFIGURED',last_error=?,wecom_preparing=false WHERE id=? AND state='SENDING' AND wecom_preparing AND attempted_at=?::timestamptz AND bot_lease IS NULL",
         broadcast ? "应用发送未启用，或收件人停用、未绑定或企业微信绑定已变化" : "应用发送未启用或人员未绑定企业微信",
-        id,
+        id, notice.attempted_at,
       );
       processed++;
       continue;
@@ -141,10 +146,21 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
         : notice.event_type === "DAILY_DIGEST"
           ? "SocialTask 每日待办汇总"
           : "SocialTask 任务通知";
+    const textcard = broadcast ? null : buildTextCard(cardTitle, str(notice.details), taskId);
+    if (textcard) {
+      const staged = await stageNoticeCard(notice, userid, null, { msgtype: "textcard", textcard });
+      if (staged !== "READY") {
+        if (staged === "FAILED") failed++;
+        processed++;
+        continue;
+      }
+    }
+    if (!await beginNoticeTransport(notice, null)) {
+      processed++;
+      continue;
+    }
     try {
-      const providerMsgid = broadcast
-        ? await sendText(userid, str(notice.details))
-        : await sendTextCard(userid, cardTitle, str(notice.details), taskId);
+      const providerMsgid = textcard ? await sendTextCard(userid, textcard) : await sendText(userid, str(notice.details));
       await execute(
         "UPDATE notifications SET state='SENT',sent_at=CURRENT_TIMESTAMP,provider_msgid=?,last_error=NULL WHERE id=? AND state='SENDING'",
         providerMsgid,

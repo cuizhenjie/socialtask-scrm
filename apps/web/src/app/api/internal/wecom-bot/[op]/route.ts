@@ -1,4 +1,5 @@
-import { wecomCorpId } from "@/lib/api/wecom-client";
+import { withWecomApp } from "@/lib/api/wecom-app-config";
+import { withBotIdentity, wecomCorpId } from "@/lib/api/wecom-client";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, errorResponse, jsonResponse } from "@/lib/api/errors";
 import { execute, optional, type Row } from "@/lib/api/db";
@@ -41,27 +42,35 @@ async function onEvent(raw:Row){
   const messageId=Number(row.message_id);
   try{
     const result=await runBotEvent(event,{messageId,conversationId:Number(row.conversation_id)});
-    if(result?.taskId)await execute("UPDATE wecom_messages SET bot_task_id=? WHERE id=?",result.taskId,messageId);
     const media=event.kind==="message" && await permitBotMedia(messageId,event.actor_id,event.media_types);
+    if (result) {
+      await execute("UPDATE wecom_messages SET bot_task_id=?,card_payload=?::jsonb WHERE id=? AND delivery_status<>'REDACTED'",
+        result.taskId ?? null, JSON.stringify(result.card), messageId);
+    }
     return {...(result?{mode:result.mode,card:result.card}:{}),...(media?{accept_media:true}:{})};
   }catch(e){
     const business=e instanceof ApiError && e.status<500;
-    await execute("UPDATE wecom_messages SET delivery_status=? WHERE id=?",business?"REJECTED":"UNKNOWN",messageId);
     // Do not echo SQL, credential errors, payload or upstream infrastructure details into chat.
     const msg=business && event.chat_type==="single"?(e as ApiError).message:"请在工作台核对处理记录后再继续。";
-    return {mode:event.kind==="card_action"?"update":"reply",card:{card_type:"text_notice",...(event.task_id?{task_id:event.task_id}:{}),main_title:{title:business?"操作未执行":"处理结果待核对",desc:msg}}};
+    const card={card_type:"text_notice",...(event.task_id?{task_id:event.task_id}:{}),main_title:{title:business?"操作未执行":"处理结果待核对",desc:msg}};
+    await execute("UPDATE wecom_messages SET delivery_status=?,card_payload=?::jsonb WHERE id=? AND delivery_status<>'REDACTED'",
+      business?"REJECTED":"UNKNOWN",JSON.stringify(card),messageId);
+    return {mode:event.kind==="card_action"?"update":"reply",card};
   }
 }
 export async function POST(request:Request,{params}:{params:Promise<{op:string}>}){
   if(!botConfigured())return jsonResponse({error:"机器人桥接未启用"},503);
   if(!timingSafeEqual(digest(request.headers.get("authorization")||""),digest("Bearer "+process.env.WECOM_BOT_BRIDGE_SECRET)) || request.headers.get("x-wecom-bot-id")!==botId())return jsonResponse({error:"未授权"},401);
   try{
-    const {op}=await params, raw=await readBounded(request,op==="media"?Math.ceil(4*1024*1024/3)*4+1024:32*1024);
-    if(op==="media")return jsonResponse(await saveBotMedia(raw));
-    if(op==="event")return jsonResponse(await onEvent(raw));
-    if(op==="claim")return jsonResponse(await claimBotDelivery());
-    if(op==="ack")return jsonResponse(await ackBotDelivery(raw));
-    if(op==="heartbeat")return jsonResponse(await recordBotHeartbeat(raw));
-    return jsonResponse({error:"接口不存在"},404);
+    return await withWecomApp(() => withBotIdentity(async () => {
+      if (!botConfigured()) return jsonResponse({error:"当前企业与机器人部署配置不一致"},503);
+      const {op}=await params, raw=await readBounded(request,op==="media"?Math.ceil(4*1024*1024/3)*4+1024:32*1024);
+      if(op==="media")return jsonResponse(await saveBotMedia(raw));
+      if(op==="event")return jsonResponse(await onEvent(raw));
+      if(op==="claim")return jsonResponse(await claimBotDelivery());
+      if(op==="ack")return jsonResponse(await ackBotDelivery(raw));
+      if(op==="heartbeat")return jsonResponse(await recordBotHeartbeat(raw));
+      return jsonResponse({error:"接口不存在"},404);
+    }));
   }catch(e){return errorResponse(e);}
 }

@@ -7,12 +7,16 @@ function isSameOrigin(request: NextRequest, origin: string): boolean {
   try {
     const source = new URL(origin);
     if (source.origin !== origin) return false;
-    const configured = process.env.APP_PUBLIC_URL?.trim();
-    if (configured && new URL(configured).origin === origin) return true;
     // Standalone Next may normalize its internal URL host to localhost. The
     // browser's Host header is the actual destination; never trust forwarded host.
     const host = request.headers.get("host");
-    return host !== null && source.host === host.toLowerCase() && source.protocol === request.nextUrl.protocol;
+    if (host !== null && source.host === host.toLowerCase()) {
+      if (source.protocol === request.nextUrl.protocol) return true;
+      // Our TLS ingress preserves Host and sets this header on its HTTP hop to Next.
+      if (source.protocol === "https:" && request.headers.get("x-forwarded-proto") === "https") return true;
+    }
+    const configured = process.env.APP_PUBLIC_URL?.trim();
+    return Boolean(configured && new URL(configured).origin === origin);
   } catch {
     return false;
   }

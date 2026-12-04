@@ -1,3 +1,5 @@
+import { withWecomApp } from "../wecom-app-config";
+import { botCorpId } from "../wecom-client";
 import { wecomMemberSql } from "../wecom-member";
 import { randomUUID } from "node:crypto";
 import { execute, instant, list, num, one, str } from "../db";
@@ -112,7 +114,7 @@ async function purgeMessageBodies() {
   if (Number.isInteger(wecomDays) && wecomDays >= 1 && wecomDays <= 3650) {
     await execute("DELETE FROM socialtask_bot_media a USING wecom_messages m WHERE m.id=a.message_id AND (a.expires_at<=now() OR m.delivery_status='REDACTED' OR m.message_at < now()-?*interval '1 day')",wecomDays);
     redacted = await execute(
-      "UPDATE wecom_messages m SET content=NULL,sender_userid=NULL,bot_actor_user_id=NULL,bot_media_allowed=FALSE,provider_msgid=NULL,provider_media_id=NULL,media_filename=NULL,media_bytes=NULL,delivery_status='REDACTED' WHERE m.message_at < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day')) AND m.delivery_status<>'REDACTED' AND EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id)", wecomDays,
+      "UPDATE wecom_messages m SET content=NULL,card_payload=NULL,sender_userid=NULL,bot_actor_user_id=NULL,bot_media_allowed=FALSE,provider_msgid=NULL,provider_media_id=NULL,media_filename=NULL,media_bytes=NULL,delivery_status='REDACTED' WHERE m.message_at < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day')) AND m.delivery_status<>'REDACTED' AND EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id)", wecomDays,
     );
     inbox = await execute(
       "DELETE FROM wecom_messages m WHERE NOT EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id) AND m.message_at < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day'))", wecomDays,
@@ -164,6 +166,9 @@ export async function enqueueDailyDigest(now = new Date()): Promise<Record<strin
   }
 
   let enqueued = 0;
+  const eligible = process.env.WECOM_BOT_ENABLED === "true"
+    ? "(" + wecomMemberSql("p") + " OR " + wecomMemberSql("p", botCorpId()) + ")"
+    : wecomMemberSql("p");
   const assigneeRows = await list(
     "SELECT t.assignee_id AS person_id,p.name AS person_name," +
       "COUNT(*) AS open_count," +
@@ -174,7 +179,7 @@ export async function enqueueDailyDigest(now = new Date()): Promise<Record<strin
       "COALESCE(SUM(CASE WHEN s.paused_at IS NULL AND ((s.first_response_at IS NULL AND s.response_due_at>now() AND s.response_due_at<=(now()+(s.response_warning_minutes*INTERVAL '1 minute'))) " +
       "OR (s.resolved_at IS NULL AND s.resolution_due_at>now() AND s.resolution_due_at<=(now()+(s.resolution_warning_minutes*INTERVAL '1 minute')))) THEN 1 ELSE 0 END),0) AS at_risk_count " +
       "FROM tasks t JOIN people p ON p.id=t.assignee_id LEFT JOIN task_sla s ON s.task_id=t.id " +
-      "WHERE t.status IN ('PENDING','REWORK','SUBMITTED') AND " + wecomMemberSql("p") + " " +
+      "WHERE t.status IN ('PENDING','REWORK','SUBMITTED') AND " + eligible + " " +
       "GROUP BY t.assignee_id,p.name ORDER BY t.assignee_id",
   );
   for (const row of assigneeRows) {
@@ -204,7 +209,7 @@ export async function enqueueDailyDigest(now = new Date()): Promise<Record<strin
   if (pendingRework + submitted + breached > 0) {
     const admins = await list(
       "SELECT DISTINCT p.id AS person_id FROM users u JOIN people p ON p.id=u.person_id " +
-        "WHERE u.active=TRUE AND LOWER(u.role) IN ('admin','manager') AND " + wecomMemberSql("p") + " ORDER BY p.id",
+        "WHERE u.active=TRUE AND LOWER(u.role) IN ('admin','manager') AND " + eligible + " ORDER BY p.id",
     );
     const adminDetails = `[${parts.date} 管理队列汇总] 当前全队列待审核 ${submitted} 条、待处理/返工 ${pendingRework} 条（24h内截止 ${due24h}）、SLA 违约 ${breached} 条，请登录工作台跟进审核。`.slice(0, 750);
     for (const adminRow of admins) {
@@ -221,7 +226,11 @@ export async function enqueueDailyDigest(now = new Date()): Promise<Record<strin
 }
 
 /** DB-backed lease prevents overlapping manual and scheduled runs across instances. */
-export async function runOpsTick(): Promise<Record<string, unknown>> {
+export function runOpsTick(): Promise<Record<string, unknown>> {
+  return withWecomApp(runScopedTick);
+}
+
+async function runScopedTick(): Promise<Record<string, unknown>> {
   const token = randomUUID();
   const acquired = await execute(
     "INSERT INTO socialtask_job_leases(job,token,expires_at) VALUES('ops',CAST(? AS uuid), CURRENT_TIMESTAMP + INTERVAL '10 minutes') ON CONFLICT(job) DO UPDATE SET token=EXCLUDED.token,expires_at=EXCLUDED.expires_at WHERE socialtask_job_leases.expires_at<=CURRENT_TIMESTAMP", token,

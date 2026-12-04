@@ -17,6 +17,8 @@ export async function readiness() {
       "AND to_regprocedure('public.socialtask_delete_task(bigint,bigint,integer)') IS NOT NULL " +
       "AND to_regprocedure('public.socialtask_directory_page(uuid,integer,jsonb,jsonb,integer,text,boolean)') IS NOT NULL " +
       "AND to_regprocedure('public.socialtask_wecom_member_available(public.people,text)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_stage_notice_card(bigint,text,text,uuid,jsonb,timestamptz,integer,integer)') IS NOT NULL " +
+      "AND EXISTS(SELECT FROM pg_attribute WHERE attrelid=to_regclass('public.notifications') AND attname='wecom_preparing' AND NOT attisdropped) " +
       "AND to_regprocedure('public.socialtask_claim_member_corp(bigint,bigint,text,text)') IS NOT NULL " +
       "AND to_regprocedure('public.socialtask_import_content_page(bigint,text,jsonb,jsonb)') IS NOT NULL " +
       "AND to_regprocedure('public.socialtask_work_native_key(text,text,text)') IS NOT NULL " +

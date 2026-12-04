@@ -112,4 +112,5 @@ PUT customers/:parameter/classification
 PUT kf/conversations/:parameter/customer
 PUT people/:parameter/tags
 PUT settings/llm
+PUT settings/wecom-app
 PUT sla/policies/:parameter

@@ -52,6 +52,14 @@ export async function verifyBotFlow({call,pg,api,post,admin,worker,workerToken,b
   assert.equal(linked.length,1,"two concurrent dispatches must create exactly one business object");
   const tid=linked[0].id;
   const before=await event(user,"详情 #"+tid);assert.ok(before.card?.button_list?.length);
+  const threadId=(await pg.query("SELECT id FROM wecom_conversations WHERE bot_id=$1 AND peer_userid=$2 AND bot_chat_type='single'",[botId,user])).rows[0].id;
+  const historyPath="wecom/inbox/conversations/"+threadId+"/messages";
+  const recorded=(await api(historyPath,{token:admin})).find(m=>m.content==="详情 #"+tid);
+  assert.equal(recorded.card.title,before.card.main_title.title);
+  assert.equal(recorded.card.description,before.card.main_title.desc);
+  assert.deepEqual(recorded.card.rows.map(r=>[r.label,r.value]),before.card.horizontal_content_list.map(r=>[r.keyname,r.value]));
+  assert.deepEqual(recorded.card.buttons.map(b=>b.text),before.card.button_list.map(b=>b.text));
+  assert.doesNotMatch(JSON.stringify(recorded.card),/st:submit:|card_action|action_key|https?:\/\//);
   const groupView=await bridge("event",{...group,event_id:randomUUID(),text:"详情 #"+tid});
   assert.ok(!JSON.stringify(groupView).includes("确认电源"),"no private ticket disclosure in a group");
   assert.match(JSON.stringify(await event(user,"通过 #"+tid)),/管理员/);
@@ -70,9 +78,15 @@ export async function verifyBotFlow({call,pg,api,post,admin,worker,workerToken,b
   await bridge("ack",{...reviewNotice,lease_token:randomUUID(),status:"SENT"},409);
   const ack={id:reviewNotice.id,lease_token:reviewNotice.lease_token,status:"SENT"};
   await bridge("ack",ack);await bridge("ack",ack);
+  const cardRows=(await pg.query("SELECT m.card_payload,m.delivery_status,c.peer_userid,c.bot_chat_type FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.notification_id=$1",[reviewNotice.id.slice(2)])).rows;
+  assert.deepEqual(cardRows,[{card_payload:reviewNotice.card,delivery_status:"SENT",peer_userid:actor,bot_chat_type:"single"}],
+    "the proactive review card belongs to the actual reviewer's single chat and matches the payload handed to the worker");
   const results=await Promise.all([click(actor,latest.card,approve.key),click(actor,latest.card,approve.key)]);
   assert.equal(results[0].mode,"update");assert.equal(results[0].card.task_id,latest.card.task_id);
   t=(await pg.query("SELECT status,version FROM tasks WHERE id=$1",[tid])).rows[0];assert.equal(t.status,"COMPLETED");
+  const after=(await api(historyPath,{token:admin})).find(m=>m.id===recorded.id);
+  assert.deepEqual(after.card,recorded.card,"historical replies must retain the original card after task status changes");
+  assert.equal(after.linked_tickets[0].status,"COMPLETED");
   assert.equal((await pg.query("SELECT count(*)::int n FROM audit_logs WHERE entity='task' AND entity_id=$1 AND action='APPROVE'",[String(tid)])).rows[0].n,1);
   assert.equal((await pg.query("SELECT count(*) AS n FROM sessions")).rows[0].n,sessions);
   assert.ok((await pg.query("SELECT resolved_at FROM task_sla WHERE task_id=$1",[tid])).rows[0].resolved_at);

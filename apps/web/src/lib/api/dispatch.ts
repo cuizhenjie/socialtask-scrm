@@ -1,5 +1,6 @@
+import { withWecomApp } from "./wecom-app-config";
 import { ApiError, errorResponse, jsonResponse } from "./errors";
-import { requireUser, type RequestUser } from "./context";
+import { bearerToken, requireUser, type RequestUser } from "./context";
 import { routes } from "./routes";
 
 export type Ctx = {
@@ -49,28 +50,32 @@ export async function dispatch(
   if (!hit) return jsonResponse({ error: "接口不存在" }, 404);
   const token = options.token ?? null;
   try {
-    const user = hit.route.open ? null : await requireUser(request, token);
-    let body: Record<string, unknown> = {};
-    if (!hit.route.raw && method !== "GET" && method !== "HEAD" && method !== "DELETE") {
-      const text = await request.text();
-      if (text) {
-        try {
-          body = JSON.parse(text) as Record<string, unknown>;
-        } catch {
-          throw new ApiError(400, "请求体不是合法 JSON");
+    const handle = async () => {
+      const user = hit.route.open ? null : await requireUser(request, token);
+      let body: Record<string, unknown> = {};
+      if (!hit.route.raw && method !== "GET" && method !== "HEAD" && method !== "DELETE") {
+        const text = await request.text();
+        if (text) {
+          try {
+            body = JSON.parse(text) as Record<string, unknown>;
+          } catch {
+            throw new ApiError(400, "请求体不是合法 JSON");
+          }
         }
       }
-    }
-    const result = await hit.route.handler({
-      request,
-      user,
-      token: token ?? null,
-      params: hit.params,
-      query: new URL(request.url).searchParams,
-      body,
-    });
-    if (result instanceof Response) return result;
-    return jsonResponse(result);
+      const result = await hit.route.handler({
+        request,
+        user,
+        token: token ?? null,
+        params: hit.params,
+        query: new URL(request.url).searchParams,
+        body,
+      });
+      if (result instanceof Response) return result;
+      return jsonResponse(result);
+    };
+    if ((hit.route.open && !hit.route.path.includes("wecom")) || (!hit.route.open && !(token ?? bearerToken(request)))) return await handle();
+    return await withWecomApp(handle);
   } catch (error) {
     return errorResponse(error);
   }

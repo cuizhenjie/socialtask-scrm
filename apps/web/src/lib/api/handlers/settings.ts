@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { masterKey, encryptSecret, decryptSecret } from "../secret-box";
+import { appSetting, appProfileView, appSecretConfigured, appSecretUsable, deploymentCorpMatches } from "../wecom-app-config";
 import { DbConflictError, ApiError } from "../errors";
 import { bool, execute, num, object, one, optional, required, str, type Row } from "../db";
 import type { RequestUser } from "../context";
@@ -6,14 +7,14 @@ import type { Ctx } from "../dispatch";
 import { botConfigured, botEnabled, botId, botCardTaskTypes } from "./bot-delivery";
 import { botMediaRetentionDays } from "./bot-media";
 import { dailyDigestConfig } from "./ops";
-import { wecomDirectoryConfigured, wecomContactConfigured } from "../wecom-client";
+import { wecomDirectoryConfigured, wecomContactConfigured, withBotIdentity } from "../wecom-client";
 import { currentThreadSql, wecomMemberSql } from "../wecom-member";
 import { outboundConfigured } from "./wecom";
 
 /**
  * 全局配置与 LLM 模型配置（对应 Spring 的 SettingsController/LlmSettingsController/
  * LlmProfileService/SecretBox/ModelEndpoint/LlmReviewTransport）。
- * 只读取服务端环境变量，绝不回显任何密钥原值。
+ * 读取生效配置，返回运行状态与非敏感字段。
  */
 
 const SPRING_TRUE = ["true", "on", "yes", "1"];
@@ -30,7 +31,7 @@ function present(value: string | undefined): boolean {
 }
 
 function flag(name: string, fallback: boolean): boolean {
-  const raw = process.env[name];
+  const raw = appSetting(name);
   if (raw === undefined) return fallback;
   const value = raw.trim().toLowerCase();
   if (SPRING_TRUE.includes(value)) return true;
@@ -39,7 +40,7 @@ function flag(name: string, fallback: boolean): boolean {
 }
 
 function envInt(name: string, fallback: number): number {
-  const raw = process.env[name];
+  const raw = appSetting(name);
   if (raw === undefined || !/^[+-]?\d+$/.test(raw.trim())) return fallback;
   const parsed = Number.parseInt(raw.trim(), 10);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -79,17 +80,6 @@ async function record(actor: number, entity: string, entityId: number, action: s
 }
 
 /* ---------------------------------------------------------------- 环境变量配置检查 */
-
-function callbackReady(token: string | undefined, aesKey: string | undefined, corpId: string): boolean {
-  if (!present(token) || corpId.trim() === "") return false;
-  const encoded = (aesKey ?? "") + "=";
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return false;
-  try {
-    return Buffer.from(encoded, "base64").length === 32;
-  } catch {
-    return false;
-  }
-}
 
 function publicHttps(raw: string): boolean {
   try {
@@ -154,14 +144,21 @@ export async function settingsView(ctx: Ctx) {
   const user = ctx.user!;
   if (user.role !== "admin") throw new ApiError(403, "仅系统管理员可以查看全局配置");
 
-  const corp = process.env.WECOM_CORP_ID ?? "";
+  const corp = appSetting("WECOM_CORP_ID") ?? "";
   const agent = envInt("WECOM_AGENT_ID", 0);
   const retention = envInt("WECOM_RETENTION_DAYS", 90);
-  const secret = process.env.WECOM_AGENT_SECRET;
-  const core = corp.trim() !== "" && agent > 0 && present(secret);
+  const secretConfigured = appSecretConfigured("WECOM_AGENT_SECRET");
+  const core = corp.trim() !== "" && agent > 0 && appSecretUsable("WECOM_AGENT_SECRET");
 
-  const callback = callbackReady(process.env.WECOM_CALLBACK_TOKEN, process.env.WECOM_ENCODING_AES_KEY, corp);
-  const publicUrl = process.env.APP_PUBLIC_URL ?? "http://localhost:3000";
+  const appSend = flag("WECOM_ENABLED", false);
+  const appCallback = flag("WECOM_CALLBACK_ENABLED", false);
+  const appOAuth = flag("WECOM_OAUTH_ENABLED", false);
+  const appMedia = flag("WECOM_MEDIA_ENABLED", false);
+  const needsAppCredentials = appSend || appOAuth || appMedia;
+  const appActive = needsAppCredentials || appCallback;
+  const callbackKeyValid = appSecretConfigured("WECOM_ENCODING_AES_KEY");
+  const callback = corp.trim() !== "" && appSecretUsable("WECOM_CALLBACK_TOKEN") && appSecretUsable("WECOM_ENCODING_AES_KEY");
+  const publicUrl = appSetting("APP_PUBLIC_URL") ?? "http://localhost:3000";
   const https = publicHttps(publicUrl);
   const origin = https ? new URL(publicUrl).origin : "";
 
@@ -172,7 +169,7 @@ export async function settingsView(ctx: Ctx) {
   const kfAccount = KF_ACCOUNT.test(process.env.WECOM_KF_ACCOUNT_ID ?? "");
   const kfSecretOk = present(kfSecret);
   const kfRetentionValid = kfRetention >= 1 && kfRetention <= 90;
-  const kfReady = kfEnabled && kfAuthorized && corp.trim() !== "" && kfAccount && kfSecretOk && kfRetentionValid;
+  const kfReady = kfEnabled && deploymentCorpMatches() && kfAuthorized && corp.trim() !== "" && kfAccount && kfSecretOk && kfRetentionValid;
 
   const botsEnabled = botEnabled();
   const botIdPresent = present(process.env.WECOM_BOT_ID);
@@ -181,36 +178,38 @@ export async function settingsView(ctx: Ctx) {
 
   const pmDays = envInt("ATTACHMENT_PM_RETENTION_DAYS", 90);
   const contentDays = envInt("ATTACHMENT_CONTENT_RETENTION_DAYS", 0);
+  const app = appProfileView();
 
   return {
-    configuration_source: "SERVER_ENV",
+    configuration_source: app.version ? "DATABASE_AND_ENV" : "SERVER_ENV",
+    wecom_app: app,
     connection_tested: false,
     checks: [
       check(
         "app_send",
         "企业微信应用发送",
-        flag("WECOM_ENABLED", false),
+        appSend,
         core,
         "WECOM_ENABLED / WECOM_CORP_ID / WECOM_AGENT_ID / WECOM_AGENT_SECRET",
       ),
       check(
         "app_callback",
         "加密消息回调",
-        flag("WECOM_CALLBACK_ENABLED", false),
+        appCallback,
         callback && https,
         "WECOM_CALLBACK_ENABLED / WECOM_CALLBACK_TOKEN / WECOM_ENCODING_AES_KEY / APP_PUBLIC_URL",
       ),
       check(
         "app_oauth",
         "企业微信 OAuth",
-        flag("WECOM_OAUTH_ENABLED", false),
+        appOAuth,
         core && https,
         "WECOM_OAUTH_ENABLED / APP_PUBLIC_URL",
       ),
       check(
         "app_media",
         "临时媒体能力",
-        flag("WECOM_MEDIA_ENABLED", false),
+        appMedia,
         core,
         "独立媒体开关 WECOM_MEDIA_ENABLED；仅在已授权环境启用",
       ),
@@ -218,9 +217,9 @@ export async function settingsView(ctx: Ctx) {
     wecom: {
       corp_id_configured: corp.trim() !== "",
       agent_id: agent,
-      secret_configured: present(secret),
-      callback_token_configured: present(process.env.WECOM_CALLBACK_TOKEN),
-      encoding_aes_key_configured: present(process.env.WECOM_ENCODING_AES_KEY),
+      secret_configured: secretConfigured,
+      callback_token_configured: appSecretConfigured("WECOM_CALLBACK_TOKEN"),
+      encoding_aes_key_configured: callbackKeyValid,
       public_https: https,
       retention_days: retention,
       retention_valid: retention >= 1 && retention <= 3650,
@@ -243,13 +242,13 @@ export async function settingsView(ctx: Ctx) {
       app_fallback_configured: outboundConfigured(),
       bot_media_retention_days: botMediaRetentionDays(),
       members_without_bot_chat: botConfigured()
-        ? num(
+        ? await withBotIdentity(async () => num(
             (await optional(
               "SELECT count(*)::int AS n FROM people p WHERE " + wecomMemberSql("p") +
                 " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid AND " + currentThreadSql() + ")",
               botId(),
             ))?.n,
-          ) ?? 0
+          ) ?? 0)
         : null,
     },
     wecom_setup: {
@@ -278,30 +277,30 @@ export async function settingsView(ctx: Ctx) {
           label: "智能机器人",
           active: botsEnabled,
           items: [
-            requirement("WECOM_BOT_ENABLED", "启用机器人", "required", botsEnabled, "web"),
+            requirement("WECOM_BOT_ENABLED", "启用机器人", "required", botsEnabled, "both"),
             requirement("WECOM_BOT_ID", "机器人 ID", "required", botIdPresent, "both"),
             requirement("WECOM_BOT_BRIDGE_SECRET", "桥接密钥（至少 32 字符）", "required", bridgeReady, "both"),
             requirement("WECOM_BOT_SECRET", "机器人长连接 Secret", "required", null, "worker"),
             requirement("WECOM_BOT_API_BASE_URL", "worker 访问 Web 的根地址", "optional", null, "worker"),
             requirement("WECOM_BOT_MEDIA_HOSTS", "入站媒体主机白名单", "optional", present(process.env.WECOM_BOT_MEDIA_HOSTS), "both"),
-            requirement("APP_PUBLIC_URL", "详情与表单的 HTTPS 根地址", "other", https, "web"),
+            requirement("APP_PUBLIC_URL", "详情与表单的 HTTPS 根地址", "optional", https, "web"),
           ],
         },
         {
           id: "app",
           label: "企业微信自建应用",
-          active: flag("WECOM_ENABLED", false),
+          active: appActive,
           items: [
-            requirement("WECOM_ENABLED", "启用应用发送", "required", flag("WECOM_ENABLED", false), "web"),
-            requirement("WECOM_CORP_ID", "企业 CorpID", "required", corp.trim() !== "", "both"),
-            requirement("WECOM_AGENT_ID", "应用 AgentID", "required", agent > 0, "both"),
-            requirement("WECOM_AGENT_SECRET", "应用 Secret", "required", present(secret), "both"),
-            requirement("WECOM_CALLBACK_ENABLED", "启用加密回调", "optional", flag("WECOM_CALLBACK_ENABLED", false), "web"),
-            requirement("WECOM_CALLBACK_TOKEN", "回调 Token", "optional", present(process.env.WECOM_CALLBACK_TOKEN), "both"),
-            requirement("WECOM_ENCODING_AES_KEY", "回调 EncodingAESKey", "optional", present(process.env.WECOM_ENCODING_AES_KEY), "both"),
-            requirement("WECOM_OAUTH_ENABLED", "启用 OAuth 登录", "optional", flag("WECOM_OAUTH_ENABLED", false), "web"),
-            requirement("WECOM_MEDIA_ENABLED", "启用临时媒体能力", "optional", flag("WECOM_MEDIA_ENABLED", false), "web"),
-            requirement("WECOM_KF_SECRET", "微信客服 Secret", "other", kfSecretOk, "web"),
+            requirement("WECOM_ENABLED", "启用应用发送", "optional", appSend),
+            requirement("WECOM_CALLBACK_ENABLED", "启用加密回调", "optional", appCallback),
+            requirement("WECOM_OAUTH_ENABLED", "启用 OAuth 登录", "optional", appOAuth),
+            requirement("WECOM_MEDIA_ENABLED", "启用临时媒体能力", "optional", appMedia),
+            requirement("WECOM_CORP_ID", "企业 CorpID", "required", corp.trim() !== ""),
+            requirement("WECOM_AGENT_ID", "应用 AgentID", needsAppCredentials ? "required" : "optional", agent > 0),
+            requirement("WECOM_AGENT_SECRET", "应用 Secret", needsAppCredentials ? "required" : "optional", secretConfigured),
+            requirement("WECOM_CALLBACK_TOKEN", "回调 Token", appCallback ? "required" : "optional", appSecretConfigured("WECOM_CALLBACK_TOKEN")),
+            requirement("WECOM_ENCODING_AES_KEY", "有效的回调 EncodingAESKey", appCallback ? "required" : "optional", callbackKeyValid),
+            requirement("APP_PUBLIC_URL", "公网 HTTPS 根地址", appCallback || appOAuth ? "required" : "optional", https),
           ],
         },
         {
@@ -311,10 +310,10 @@ export async function settingsView(ctx: Ctx) {
           items: [
             requirement("WECOM_KF_ENABLED", "启用微信客服", "required", kfEnabled, "web"),
             requirement("WECOM_KF_AUTHORIZED", "确认账号已授权", "required", kfAuthorized, "web"),
+            requirement("WECOM_CORP_ID", "企业 CorpID", "required", corp.trim() !== ""),
             requirement("WECOM_KF_ACCOUNT_ID", "客服账号 ID（wk 开头）", "required", kfAccount, "web"),
             requirement("WECOM_KF_SECRET", "获客服授权的应用 Secret", "required", kfSecretOk, "web"),
             requirement("WECOM_KF_RETENTION_DAYS", "消息保留天数（1–90）", "optional", kfRetentionValid, "web"),
-            requirement("WECOM_AGENT_SECRET", "应用 Secret", "other", present(secret), "both"),
           ],
         },
         {
@@ -332,19 +331,20 @@ export async function settingsView(ctx: Ctx) {
       ];
       const modes = [
         botsEnabled ? "智能机器人" : "",
-        flag("WECOM_ENABLED", false) ? "自建应用" : "",
+        appActive ? "自建应用" : "",
         kfEnabled ? "微信客服" : "",
       ].filter(Boolean);
-      const missing = groups
+      const missingKeys = groups
         .filter((group) => group.active)
         .flatMap((group) => group.items)
-        .filter((item) => item.level === "required" && item.configured === false).length;
-      return { modes, missing, groups };
+        .filter((item) => item.level === "required" && item.configured === false)
+        .map((item) => item.env);
+      return { modes, missing: new Set(missingKeys).size, groups };
     })(),
     external_channels: [
-      {id:"WECOM_DIRECTORY",label:"企微组织通讯录",state:wecomDirectoryConfigured()?"CONFIGURED":flag("WECOM_ENABLED", false)?"INCOMPLETE":"DISABLED",
+      {id:"WECOM_DIRECTORY",label:"企微组织通讯录",state:wecomDirectoryConfigured()?"CONFIGURED":appSend?"INCOMPLETE":"DISABLED",
         hint:"启用 WECOM_ENABLED，填写 WECOM_CORP_ID、WECOM_AGENT_SECRET，并在企业微信授权应用读取需要的部门与成员。"},
-      {id:"WECOM_CUSTOMER_CONTACT",label:"外部联系人与客户工单",state:wecomContactConfigured()?"CONFIGURED":flag("WECOM_ENABLED", false)?"INCOMPLETE":"DISABLED",
+      {id:"WECOM_CUSTOMER_CONTACT",label:"外部联系人与客户工单",state:wecomContactConfigured()?"CONFIGURED":appSend?"INCOMPLETE":"DISABLED",
         hint:"在企业微信授权客户联系应用。设置 WECOM_CONTACT_SECRET 或沿用已获相应权限的 WECOM_AGENT_SECRET。"},
       {
         id: "WECHAT_KF",
@@ -376,51 +376,8 @@ export async function settingsView(ctx: Ctx) {
 
 /* ------------------------------------------------------------------------- SecretBox */
 
-function masterKey(): Buffer | null {
-  const encoded = process.env.SOCIALTASK_CONFIG_KEY ?? "";
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return null;
-  try {
-    const key = Buffer.from(encoded, "base64");
-    return key.length === 32 ? key : null;
-  } catch {
-    return null;
-  }
-}
-
 function aad(version: number): string {
   return `socialtask:llm:profile:${version}`;
-}
-
-function encryptSecret(clear: string, context: string): string {
-  const key = masterKey();
-  if (!key) throw new ApiError(503, "配置主密钥未设置");
-  try {
-    const nonce = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key, nonce);
-    cipher.setAAD(Buffer.from(context, "utf8"));
-    const body = Buffer.concat([cipher.update(clear, "utf8"), cipher.final()]);
-    return Buffer.concat([nonce, body, cipher.getAuthTag()]).toString("base64");
-  } catch {
-    throw new ApiError(503, "凭据加密失败");
-  }
-}
-
-function decryptSecret(encrypted: string, context: string): string {
-  const key = masterKey();
-  if (!key) throw new ApiError(503, "配置主密钥未设置");
-  try {
-    const data = Buffer.from(encrypted, "base64");
-    if (data.length < 29) throw new Error("short");
-    const nonce = data.subarray(0, 12);
-    const tag = data.subarray(data.length - 16);
-    const body = data.subarray(12, data.length - 16);
-    const decipher = createDecipheriv("aes-256-gcm", key, nonce);
-    decipher.setAAD(Buffer.from(context, "utf8"));
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
-  } catch {
-    throw new ApiError(503, "凭据解密失败，请恢复正确主密钥或显式重新设置凭据");
-  }
 }
 
 /* ---------------------------------------------------------------------- ModelEndpoint */

@@ -93,6 +93,7 @@ curl -sS "$BASE/publish-batches" -X POST -H "Authorization: Bearer $TOKEN" -H 'C
 | 方法 | 路径 | 鉴权 | 功能 |
 |---|---|---|---|
 | GET | `/wecom/config` | 管理员 | 返回出站开关、回调配置状态（不包含密钥） |
+| PUT | `/settings/wecom-app` | 系统管理员 | 按配置版本保存应用标识、启用项、公网地址和只写凭据，版本冲突返回 409 |
 | GET | `/wecom/callback?msg_signature=&timestamp=&nonce=&echostr=` | 微信签名 | 自建应用回调 URL 验证，返回解密 challenge；时间戳超出 300 秒窗口或签名错误返回 403 `invalid signature` |
 | POST | `/wecom/callback?msg_signature=&timestamp=&nonce=` | 微信签名 | 解密应用内成员消息，按 MsgId 幂等入库，返回 `success`；时间戳超出 300 秒窗口或签名错误返回 403 `invalid callback` |
 | GET | `/wecom/inbox/conversations?q=` | 管理员 | 内部成员会话列表、未读数 |
@@ -107,7 +108,7 @@ curl -sS "$BASE/publish-batches" -X POST -H "Authorization: Bearer $TOKEN" -H 'C
 | GET | `/wecom/bot-reach` | 管理员 | 列出已绑定企微、在职、但尚未与当前机器人建立单聊的成员（启用前排障） |
 | POST | `/notifications/internal-broadcast` | 管理员 | 按分组/标签筛选的**内部**群发（≤100 人、正文 ≤800 字符且 ≤2048 字节、排除 @all），仅经成员已建立的单聊通道投递 |
 
-企业微信消息卡片继续使用既有的 `textcard` API，跳转 `/m/tasks/{id}`。消息 `SENT` 仅代表调用接口成功，**不代表消息已被读取或实际到达终端**；额外记录 `provider_msgid`（如接口返回）。未配置的环境不标记发送成功。
+企业微信自建应用配置公网 HTTPS 地址后，工单通知通过 `textcard` 跳转到 `/m/tasks/{id}`。未设置可用地址时发送文字通知。机器人使用 `template_card`。会话历史和通知记录按当次尝试展示原卡片的标题、字段、按钮文案及发送状态。`SENT` 表示平台已接受，另记录平台返回的 `provider_msgid`。
 
 ### 通知双通道路由（启用智能机器人后）
 
@@ -233,7 +234,7 @@ Content-Type: application/json
 
 - `POST /wecom/inbox/conversations/{id}/reply`：`content` 与客户端生成的 UUID `requestId`；旧客户端不传时仍兼容，但不能跨请求去重。相同账号、会话、UUID 和内容在消息保留期内只产生一条持久化发送记录；更换内容返回 409。
 - `POST /wecom/inbox/conversations/{id}/reply-media`：multipart `requestId`、`type`（image/voice/video/file）、`file`。图像和 AMR 2MB，其余按本系统 multipart 5MB 上限；媒体独立开关与出站开关须同时启用。
-- `GET /wecom/inbox/messages/{id}/media`：管理员下载未过期的图片/语音/视频原件，固定官方 API，媒体 ID 不进入列表响应，下载以附件形式返回。有效期 3 天，未落地存档。
+- `GET /wecom/inbox/messages/{id}/media`：管理员可下载本企业自建应用收到或已成功发送的图片、语音和视频。原件从固定的企微接口读取，有效期三天。请求返回附件，列表仅提供可用状态，平台媒体 ID 留在服务端。
 - 发送前先提交 SENDING 记录。ACCEPTED 是平台接受，FAILED 是明确拒绝，UNKNOWN 是超时等不确定结果；进程异常遗留 SENDING 五分钟后展示 UNKNOWN。不自动重发，操作人员核对后再决定。自建应用普通入站回调不承诺接收文件。
 
 ## 企微客户、工单与内部数据治理

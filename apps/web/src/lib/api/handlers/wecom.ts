@@ -1,5 +1,6 @@
+import { appSetting, appSecretUsable, appProfileVersion, hasAppSettingsSchema, withWecomApp } from "../wecom-app-config";
 import { currentThreadSql,wecomMemberSql } from "../wecom-member";
-import { wecomCorpId } from "../wecom-client";
+import { withBotIdentity, wecomCorpId } from "../wecom-client";
 import { createDecipheriv, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   badIf,
@@ -23,6 +24,7 @@ import { loginWecom } from "./auth";
 import { createTicket } from "./task";
 import { botConfigured, botEnabled, botId, enqueueBotMessage } from "./bot-delivery";
 import { listBotMedia, readBotMedia } from "./bot-media";
+import { inboxCardFromPayload } from "../../wecom-inbox-card";
 
 /**
  * 企业微信自建应用：加密回调、消息收件箱、出站回复、临时媒体与 OAuth 免登。
@@ -41,14 +43,17 @@ const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
 
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+const AVAILABLE_APP_MEDIA = `m.provider_media_id IS NOT NULL AND m.message_type IN ('IMAGE','VOICE','VIDEO')
+  AND m.message_at > now()-interval '3 days'
+  AND ((m.direction='INBOUND' AND m.delivery_status='RECEIVED') OR (m.direction='OUTBOUND' AND m.delivery_status='ACCEPTED'))`;
 
 const MESSAGE_VIEW =
-  "SELECT id,conversation_id,sender_userid,bot_task_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes FROM wecom_messages WHERE id=?";
+  `SELECT id,conversation_id,sender_userid,bot_task_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes,(${AVAILABLE_APP_MEDIA}) AS media_available FROM wecom_messages m WHERE id=?`;
 
 /* ------------------------------------------------------------------ 配置 */
 
 function flag(name: string, fallback: boolean): boolean {
-  const raw = process.env[name];
+  const raw = appSetting(name);
   if (raw === undefined) return fallback;
   const value = raw.trim().toLowerCase();
   if (SPRING_TRUE.includes(value)) return true;
@@ -57,14 +62,14 @@ function flag(name: string, fallback: boolean): boolean {
 }
 
 function envInt(name: string, fallback: number): number {
-  const raw = process.env[name];
+  const raw = appSetting(name);
   if (raw === undefined) return fallback;
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function envText(name: string, fallback = ""): string {
-  return process.env[name] === undefined ? fallback : String(process.env[name]);
+  return appSetting(name) ?? fallback;
 }
 
 type WecomConfig = {
@@ -88,10 +93,10 @@ function config(): WecomConfig {
     oauthEnabled: flag("WECOM_OAUTH_ENABLED", false),
     corpId: envText("WECOM_CORP_ID"),
     agentId: envInt("WECOM_AGENT_ID", 0),
-    secret: envText("WECOM_AGENT_SECRET"),
+    get secret() { return envText("WECOM_AGENT_SECRET"); },
     callbackEnabled: flag("WECOM_CALLBACK_ENABLED", false),
-    callbackToken: envText("WECOM_CALLBACK_TOKEN"),
-    aesKey: envText("WECOM_ENCODING_AES_KEY"),
+    get callbackToken() { return envText("WECOM_CALLBACK_TOKEN"); },
+    get aesKey() { return envText("WECOM_ENCODING_AES_KEY"); },
     retentionDays: envInt("WECOM_RETENTION_DAYS", 90),
     publicUrl: envText("APP_PUBLIC_URL", "http://localhost:3000"),
   };
@@ -99,12 +104,12 @@ function config(): WecomConfig {
 
 export function outboundConfigured(): boolean {
   const cfg = config();
-  return cfg.enabled && cfg.corpId.trim() !== "" && cfg.secret.trim() !== "" && cfg.agentId > 0;
+  return cfg.enabled && cfg.corpId.trim() !== "" && appSecretUsable("WECOM_AGENT_SECRET") && cfg.agentId > 0;
 }
 
 export function mediaConfigured(): boolean {
   const cfg = config();
-  return cfg.mediaEnabled && cfg.corpId.trim() !== "" && cfg.secret.trim() !== "" && cfg.agentId > 0;
+  return cfg.mediaEnabled && cfg.corpId.trim() !== "" && appSecretUsable("WECOM_AGENT_SECRET") && cfg.agentId > 0;
 }
 
 /* ------------------------------------------------------------------ 通用 */
@@ -634,21 +639,32 @@ function checkUser(userid: string | null): asserts userid is string {
   if (userid === null || userid.toLowerCase() === "@all" || !USERID.test(userid)) throw new Error("企业微信 UserID 格式不合法");
 }
 
-export async function sendTextCard(
-  userid: string,
+export function buildTextCard(
   title: string | null,
   description: string | null,
   taskId: number | null,
-): Promise<string> {
-  checkUser(userid);
-  const link = config().publicUrl.replace(/\/+$/, "") + (taskId === null ? "/m" : `/m/tasks/${taskId}`);
+) {
+  let origin: string;
+  try {
+    const base = new URL(config().publicUrl);
+    if (base.protocol !== "https:" || base.username || base.password || base.search || base.hash || base.pathname !== "/") return null;
+    origin = base.origin;
+  } catch {
+    return null;
+  }
+  const link = origin + (taskId === null ? "/m" : `/m/tasks/${taskId}`);
   const safeTitle = limited(escapeXml(title === null ? "SocialTask 工单通知" : title), 128);
   const safeDescription = limited(escapeXml(description === null ? "请打开任务中心处理" : description), 512);
+  return { title: safeTitle, description: safeDescription, url: link, btntxt: "查看" };
+}
+
+export async function sendTextCard(userid: string, textcard: NonNullable<ReturnType<typeof buildTextCard>>): Promise<string> {
+  checkUser(userid);
   return postMessage({
     touser: userid,
     msgtype: "textcard",
     agentid: config().agentId,
-    textcard: { title: safeTitle, description: safeDescription, url: link, btntxt: "查看" },
+    textcard,
     enable_duplicate_check: 1,
   });
 }
@@ -667,7 +683,7 @@ export async function sendText(userid: string, content: string | null): Promise<
   });
 }
 
-export async function sendMedia(userid: string, upload: WecomUpload): Promise<string> {
+async function sendMedia(userid: string, upload: WecomUpload) {
   checkUser(userid);
   if (!outboundConfigured() || !mediaConfigured()) throw new Error("企业微信媒体发送未启用");
   const token = await accessToken();
@@ -696,12 +712,13 @@ export async function sendMedia(userid: string, upload: WecomUpload): Promise<st
   if (code !== 0) throw new WecomRejected();
   const mediaId = node.media_id;
   if (typeof mediaId !== "string" || !validMediaId(mediaId)) throw new Error("企业微信媒体响应无效");
-  return postMessage({
+  const messageId = await postMessage({
     touser: userid,
     msgtype: upload.type,
     agentid: config().agentId,
     [upload.type]: { media_id: mediaId },
   });
+  return {messageId, mediaId: upload.type === "file" ? null : mediaId};
 }
 
 async function boundedBody(response: Response, max: number): Promise<Buffer> {
@@ -769,16 +786,22 @@ async function receive(xml: Record<string, string>): Promise<void> {
   }
   const corp = wecomCorpId();
   const media = ["image", "voice", "video"].includes(type) && validMediaId(xml.MediaId) ? xml.MediaId : null;
-  await one("SELECT public.socialtask_receive_app_message(?,?,?,?,?,?,?,?,?::timestamptz) AS received",
-    corp, user, sha256(`WECOM_APP:${corp}:${key}`), sha256(`WECOM_APP:${key}`),
-    type.toUpperCase(), content, xml.MsgId ?? null, media, stamp(when));
+  const currentAgent = config().agentId;
+  const receivedAgent = Number(xml.AgentID ?? currentAgent);
+  if (!Number.isInteger(receivedAgent) || receivedAgent < 0 || receivedAgent > 2147483647 || (currentAgent > 0 && receivedAgent !== currentAgent)) {
+    throw new WecomSecurityError("回调应用与已配置的 AgentID 不一致");
+  }
+  const args = [corp, user, sha256(`WECOM_APP:${corp}:${key}`), sha256(`WECOM_APP:${key}`),
+    type.toUpperCase(), content, xml.MsgId ?? null, media, stamp(when)];
+  const result = await one("SELECT public.socialtask_receive_configured_app_message(?,?,?,?,?,?,?,?,?::timestamptz,?::integer,?::integer) AS received", ...args, receivedAgent, appProfileVersion());
+  if (result.received === null) throw new ApiError(503, "应用配置已变更，请重试本次回调");
 }
 
 export async function wecomConfig(ctx: Ctx): Promise<Record<string, unknown>> {
   requireAdmin(caller(ctx));
   const cfg = config();
   const callbackConfigured =
-    cfg.callbackEnabled && cfg.callbackToken.trim() !== "" && cfg.aesKey.trim() !== "" && cfg.corpId.trim() !== "";
+    cfg.callbackEnabled && appSecretUsable("WECOM_CALLBACK_TOKEN") && appSecretUsable("WECOM_ENCODING_AES_KEY") && cfg.corpId.trim() !== "";
   return {
     outbound_enabled: outboundConfigured(),
     bot_enabled: botEnabled(),
@@ -797,12 +820,12 @@ export async function wecomConfig(ctx: Ctx): Promise<Record<string, unknown>> {
 export async function wecomBotReach(ctx: Ctx): Promise<Record<string, unknown>> {
   requireAdmin(caller(ctx));
   if (!botConfigured()) throw new ApiError(409, "智能机器人未完成配置");
-  const rows = await list(
+  const rows = await withBotIdentity(() => list(
     "SELECT p.person_no, p.name, p.wecom_userid FROM people p WHERE " + wecomMemberSql("p") +
       " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid AND " + currentThreadSql() + ")" +
       " ORDER BY p.person_no LIMIT 500",
     botId(),
-  );
+  ));
   return { app_fallback_configured: outboundConfigured(), count: rows.length, members: rows };
 }
 
@@ -817,7 +840,7 @@ export async function wecomDiagnose(ctx: Ctx): Promise<Record<string, unknown>> 
     corp_id_configured: cfg.corpId.trim() !== "",
     agent_id: cfg.agentId,
     secret_configured: cfg.secret.trim() !== "",
-    callback_ready: cfg.callbackEnabled && cfg.callbackToken.trim() !== "" && cfg.aesKey.trim() !== "" && cfg.corpId.trim() !== "",
+    callback_ready: cfg.callbackEnabled && appSecretUsable("WECOM_CALLBACK_TOKEN") && appSecretUsable("WECOM_ENCODING_AES_KEY") && cfg.corpId.trim() !== "",
     oauth_enabled: cfg.oauthEnabled,
   };
   if (cfg.corpId.trim() === "" || cfg.secret.trim() === "" || cfg.agentId <= 0) {
@@ -904,10 +927,31 @@ export async function wecomMessages(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   const threadId = longParam(ctx.params.id);
   const thread = await one("SELECT c.channel FROM wecom_conversations c WHERE c.id=? AND " + currentThreadSql(), threadId);
-  const messages = await list(
-    "SELECT id,conversation_id,sender_userid,bot_task_id,(SELECT t.id FROM tasks t WHERE t.bot_report_id=m.id AND t.bot_report_id IS NOT NULL) AS source_ticket_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN ? AND delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes,(provider_media_id IS NOT NULL AND message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days')) AS media_available FROM wecom_messages m WHERE conversation_id=? ORDER BY id DESC LIMIT 200",
+  const page = await list(
+    `SELECT m.id,m.conversation_id,m.sender_userid,m.bot_task_id,n.task_id AS notification_task_id,
+       m.direction,m.message_type,m.content,m.provider_msgid,m.message_at,m.media_filename,m.media_bytes,
+       CASE WHEN ? AND m.delivery_status='SENDING' AND m.created_at < now()-interval '5 minutes'
+         THEN 'UNKNOWN' ELSE m.delivery_status END AS delivery_status,
+       (${AVAILABLE_APP_MEDIA}) AS media_available,
+       CASE WHEN m.delivery_status<>'REDACTED' THEN m.card_payload END AS card_payload,
+       links.source_ticket_id, links.tickets
+     FROM (SELECT * FROM wecom_messages WHERE conversation_id=? ORDER BY id DESC LIMIT 200) m
+     LEFT JOIN notifications n ON n.id=m.notification_id
+     LEFT JOIN LATERAL (
+       SELECT max(t.id) FILTER (WHERE t.bot_report_id=m.id) AS source_ticket_id,
+         jsonb_agg(jsonb_build_object('id',t.id,'title',t.title,'task_no',t.task_no,'status',t.status,
+           'priority',t.priority,'due_at',t.due_at,'assignee_name',p.name) ORDER BY t.id) AS tickets
+       FROM tasks t LEFT JOIN people p ON p.id=t.assignee_id
+       WHERE t.source_message_id=m.id OR t.id=m.bot_task_id
+     ) links ON m.delivery_status<>'REDACTED'
+     ORDER BY m.id DESC`,
     thread.channel === "WECOM_APP", threadId,
   );
+  const messages: Row[] = page.map(({ card_payload, tickets, ...message }) => ({
+    ...message,
+    card: inboxCardFromPayload(card_payload),
+    linked_tickets: tickets ? JSON.parse(String(tickets)) : [],
+  }));
   if (thread.channel !== "WECOM_BOT") return messages;
   const attachments = new Map<number, Row[]>();
   for (const {message_id, slot, filename, media_bytes} of await listBotMedia(threadId)) {
@@ -942,7 +986,7 @@ async function send(
   const thread = await one("SELECT c.* FROM wecom_conversations c WHERE c.id=? AND " + currentThreadSql() + " FOR UPDATE", threadId);
   if (thread.channel === "WECOM_BOT") {
     if (upload && upload.bytes.length > 4 * 1024 * 1024) throw new ApiError(400, "机器人附件上限为 4 MiB");
-    return enqueueBotMessage(actor, threadId, request, content, upload);
+    return withBotIdentity(() => enqueueBotMessage(actor, threadId, request, content, upload));
   }
   ensure(str(thread.channel) === "WECOM_APP", "未知消息渠道");
   const previous = await optional("SELECT id,request_fingerprint FROM wecom_messages WHERE msg_key=?", key);
@@ -987,16 +1031,24 @@ async function send(
   if (claimUser === null) throw new ApiError(409, "成员已停用、绑定冲突或 UserID 已变更");
   let state: string;
   let provider: string | null = null;
+  let temporaryMedia: string | null = null;
   try {
-    provider = upload === null ? await sendText(claimUser, content) : await sendMedia(claimUser, upload);
+    if (upload) {
+      const receipt = await sendMedia(claimUser, upload);
+      provider = receipt.messageId;
+      temporaryMedia = receipt.mediaId;
+    } else {
+      provider = await sendText(claimUser, content);
+    }
     state = "ACCEPTED";
   } catch (error) {
     state = error instanceof WecomRejected ? "FAILED" : "UNKNOWN";
   }
   await execute(
-    "UPDATE wecom_messages SET delivery_status=?,provider_msgid=? WHERE id=? AND delivery_status='SENDING'",
+    "UPDATE wecom_messages SET delivery_status=?,provider_msgid=?,provider_media_id=? WHERE id=? AND delivery_status='SENDING'",
     state,
     provider,
+    temporaryMedia,
     claimId,
   );
   await record(actor.id, "wecom_message", claimId, "SEND_RESULT", { state });
@@ -1057,7 +1109,7 @@ export async function wecomDownloadMedia(ctx: Ctx): Promise<Response> {
   }
   if (!mediaConfigured()) throw new ApiError(409, "媒体下载未启用");
   const row = await optional(
-    "SELECT m.provider_media_id FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=? AND c.channel='WECOM_APP' AND m.direction='INBOUND' AND m.delivery_status='RECEIVED' AND m.message_type IN ('IMAGE','VOICE','VIDEO') AND m.message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days') AND " + currentThreadSql(),
+    `SELECT m.provider_media_id FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=? AND c.channel='WECOM_APP' AND ${AVAILABLE_APP_MEDIA} AND ` + currentThreadSql(),
     messageId,
   );
   const mediaId = row === null ? null : str(row.provider_media_id);
@@ -1093,7 +1145,7 @@ export async function wecomConversationTickets(ctx: Ctx): Promise<Row[]> {
 export async function wecomCreateTicket(ctx: Ctx): Promise<Record<string, unknown>> {
   requireAdmin(caller(ctx));
   const conversationId = longParam(ctx.params.conversationId);
-  await one("SELECT c.id FROM wecom_conversations c WHERE c.id=? AND c.channel IN ('WECOM_APP','WECOM_BOT') AND " + currentThreadSql(), conversationId);
+  const thread = await one("SELECT c.channel FROM wecom_conversations c WHERE c.id=? AND c.channel IN ('WECOM_APP','WECOM_BOT') AND " + currentThreadSql(), conversationId);
   const rawSource = ctx.body.sourceMessageId;
   const sourceId = rawSource === null || rawSource === undefined || rawSource === "" ? Number.NaN : Number(rawSource);
   badIf(!Number.isInteger(sourceId) || sourceId <= 0, "必须选择当前会话的入站来源消息");
@@ -1104,7 +1156,7 @@ export async function wecomCreateTicket(ctx: Ctx): Promise<Record<string, unknow
     conversationId,
   );
   ensure(source !== null, "来源消息不属于当前会话、已清理或并非入站消息");
-  return createTicket(ctx);
+  return thread.channel === "WECOM_BOT" ? withBotIdentity(() => createTicket(ctx)) : createTicket(ctx);
 }
 
 /* ------------------------------------------------------------------ 回调 */
@@ -1123,6 +1175,8 @@ export async function wecomCallbackVerify(ctx: Ctx): Promise<Response> {
 }
 
 export async function wecomCallbackReceive(ctx: Ctx): Promise<Response> {
+  // A request that started before the migration cannot authenticate against a later profile.
+  if (!hasAppSettingsSchema()) throw new ApiError(503, "应用配置迁移尚未完成，请重试本次回调");
   const signature = ctx.query.get("msg_signature");
   const timestamp = ctx.query.get("timestamp");
   const nonce = ctx.query.get("nonce");
@@ -1133,6 +1187,7 @@ export async function wecomCallbackReceive(ctx: Ctx): Promise<Response> {
     await receive(parseWecomXml(decrypted));
     return plainText("success", 200);
   } catch (error) {
+    if (error instanceof ApiError && error.dbCode === "22023") return plainText("callback AgentID does not match this application", 403);
     if (error instanceof WecomSecurityError) return plainText("invalid callback", 403);
     throw error;
   }
@@ -1335,7 +1390,7 @@ function reason(status: number): string {
 export async function startWecomLogin(next: unknown): Promise<WecomLoginResult> {
   const attempt: WecomOAuthAttempt = { browserNonce: randomBytes(32).toString("hex"), next: cardReturnPath(next) };
   try {
-    const body = await wecomOAuthStart(attempt);
+    const body = await withWecomApp(() => wecomOAuthStart(attempt));
     const url = new URL(body.authorization_url);
     if (
       url.origin !== "https://open.weixin.qq.com" ||
@@ -1370,7 +1425,7 @@ export async function finishWecomLogin(params: URLSearchParams, cookie: string |
     return failure("invalid", attempt?.next ?? null);
   }
   try {
-    const body = await wecomOAuthExchange({ state: stateValue, browserNonce: attempt.browserNonce, code: codeValue });
+    const body = await withWecomApp(() => wecomOAuthExchange({ state: stateValue, browserNonce: attempt.browserNonce, code: codeValue }));
     if (
       typeof body.access_token !== "string" ||
       !/^[A-Za-z0-9_-]{43}$/.test(body.access_token) ||

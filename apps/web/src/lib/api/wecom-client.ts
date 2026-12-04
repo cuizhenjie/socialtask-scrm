@@ -1,12 +1,19 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { appSetting, appSecretUsable } from "./wecom-app-config";
 import { createHash } from "node:crypto";
 import { ApiError } from "./errors";
 
-export const wecomCorpId = () => (process.env.WECOM_CORP_ID ?? "").trim();
-const appSecret = () => (process.env.WECOM_AGENT_SECRET ?? "").trim();
-const contactSecret = () => (process.env.WECOM_CONTACT_SECRET ?? "").trim() || appSecret();
-const enabled = () => /^(true|on|yes|1)$/i.test((process.env.WECOM_ENABLED ?? "").trim());
-export const wecomContactConfigured = () => Boolean(enabled() && wecomCorpId() && contactSecret());
-export const wecomDirectoryConfigured = () => Boolean(enabled() && wecomCorpId() && appSecret());
+const botIdentity = new AsyncLocalStorage<boolean>();
+export const botCorpId = () => (process.env.WECOM_CORP_ID ?? "").trim();
+export const appCorpId = () => (appSetting("WECOM_CORP_ID") ?? "").trim();
+export const wecomCorpId = () => botIdentity.getStore() ? botCorpId() : appCorpId();
+export const withBotIdentity = <T>(work: () => T) => botIdentity.run(true, work);
+const appSecret = () => (appSetting("WECOM_AGENT_SECRET") ?? "").trim();
+const dedicatedContactSecret = () => wecomCorpId() === (process.env.WECOM_CORP_ID ?? "").trim() ? process.env.WECOM_CONTACT_SECRET?.trim() : undefined;
+const contactSecret = () => dedicatedContactSecret() || appSecret();
+const enabled = () => /^(true|on|yes|1)$/i.test((appSetting("WECOM_ENABLED") ?? "").trim());
+export const wecomContactConfigured = () => Boolean(enabled() && wecomCorpId() && (dedicatedContactSecret() || appSecretUsable("WECOM_AGENT_SECRET")));
+export const wecomDirectoryConfigured = () => Boolean(enabled() && wecomCorpId() && appSecretUsable("WECOM_AGENT_SECRET"));
 
 // An interrupted run must resume with the same application's visibility.
 export function directoryCredentialScope(scope: "organization" | "customers") {

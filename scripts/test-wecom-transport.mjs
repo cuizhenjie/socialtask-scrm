@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {once} from "node:events";
 import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 
 const SECRET="fixture-transport-not-a-real-secret";
@@ -9,6 +10,7 @@ const AGENT=1000042;
 const FRONTEND="https://workbench.fixture.invalid";
 export async function startWecomTransport({corp}) {
   const messages=[], errors=[], modes=new Map();
+  const uploads = new Map();
   let tokenRequests=0;
   const server=createServer(async(req,res)=>{
     const respond=(code,body)=>{
@@ -23,11 +25,24 @@ export async function startWecomTransport({corp}) {
         tokenRequests++;
         return respond(200,{errcode:0,access_token:TOKEN,expires_in:7200});
       }
-      assert.equal(req.method,"POST");
-      assert.equal(url.pathname,"/cgi-bin/message/send");
       assert.equal(url.searchParams.get("access_token"),TOKEN);
+      if (url.pathname === "/cgi-bin/media/get") {
+        assert.equal(req.method, "GET");
+        const bytes = uploads.get(url.searchParams.get("media_id"));
+        if (!bytes) return respond(200,{errcode:40007});
+        res.writeHead(200,{"Content-Type":"application/octet-stream"});
+        return res.end(bytes);
+      }
+      assert.equal(req.method,"POST");
       const chunks=[];
       for await(const chunk of req) chunks.push(chunk);
+      if (url.pathname === "/cgi-bin/media/upload") {
+        const form = await new Response(Buffer.concat(chunks),{headers:{"Content-Type":req.headers["content-type"]}}).formData();
+        const mediaId = "fixture-media-" + (uploads.size + 1);
+        uploads.set(mediaId,Buffer.from(await form.get("media").arrayBuffer()));
+        return respond(200,{errcode:0,media_id:mediaId});
+      }
+      assert.equal(url.pathname,"/cgi-bin/message/send");
       const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));
       assert.equal(payload.agentid,AGENT);
       messages.push(payload);
@@ -44,7 +59,7 @@ export async function startWecomTransport({corp}) {
   await once(server,"listening");
   const origin="http://127.0.0.1:"+server.address().port;
   return {
-    env:{WECOM_ENABLED:"true",WECOM_SLA_REMINDERS_ENABLED:"true",WECOM_AGENT_ID:String(AGENT),WECOM_AGENT_SECRET:SECRET,APP_PUBLIC_URL:FRONTEND,
+    env:{WECOM_ENABLED:"true",WECOM_MEDIA_ENABLED:"true",WECOM_SLA_REMINDERS_ENABLED:"true",WECOM_AGENT_ID:String(AGENT),WECOM_AGENT_SECRET:SECRET,APP_PUBLIC_URL:FRONTEND,
       QA_WECOM_ORIGIN:origin,NODE_OPTIONS:"--require "+JSON.stringify(fileURLToPath(new URL("./wecom-transport-preload.cjs",import.meta.url)))},
     messages,errors, setMode:(userid,mode)=>modes.set(userid,mode), get tokenRequests(){return tokenRequests;},
     async close(){server.closeAllConnections();await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));},
@@ -96,6 +111,15 @@ export async function verifyWecomTransport({pg,api,post,admin,material,mock}) {
     assert.match(item.textcard.description,/&lt;批次&gt; &amp;/);
     assert.equal(item.enable_duplicate_check,1);
     assert.ok(!item.toparty&&!item.totag);
+    const receipt=forPerson(rows,recipient.id);
+    const conversation=(await api("wecom/inbox/conversations?q="+item.touser,{token:admin})).find(thread=>thread.channel==="WECOM_APP");
+    const timeline=await api(`wecom/inbox/conversations/${conversation.id}/messages`,{token:admin});
+    const bubble=timeline.find(message=>Number(message.notification_task_id)===Number(receipt.id));
+    assert.equal(bubble.delivery_status,receipt.state);
+    assert.equal(bubble.card.title,item.textcard.title);
+    assert.equal(bubble.card.description,item.textcard.description.replaceAll("&lt;","<").replaceAll("&gt;",">").replaceAll("&amp;","&"));
+    assert.equal(bubble.card.linkText,item.textcard.btntxt);
+    assert.deepEqual(exposed.find(n=>Number(n.id)===Number(receipt.notice_id)).card,bubble.card);
   }
   assert.equal(mock.tokenRequests,1,"reuse fixture provider access token");
   await post(`notifications/${forPerson(rows,c.id).notice_id}/retry`,admin,{},409);
@@ -110,6 +134,7 @@ export async function verifyWecomTransport({pg,api,post,admin,material,mock}) {
   assert.deepEqual((await tick()).failed,[]);
   rows=await list();
   assert.equal(forPerson(rows,b.id).state,"SENT");
+  assert.deepEqual((await pg.query("SELECT delivery_status FROM wecom_messages WHERE notification_id=$1 ORDER BY id",[rejectedId])).rows.map(m=>m.delivery_status),["FAILED","SENT"]);
   assert.equal(mock.messages.length,prior+4,"explicit retry only targets rejected recipient");
   console.log("PASS WeCom outbound: batch→individual internal cards, provider acceptance/rejection/unknown states, unbound skip, safe explicit retry");
   const assigned=forPerson(rows,a.id);
@@ -139,4 +164,28 @@ export async function verifyWecomTransport({pg,api,post,admin,material,mock}) {
   assert.equal(mock.tokenRequests,1);
   assert.deepEqual(mock.errors,[]);
   console.log("PASS WeCom outbound: business deadline cards and opt-in SLA warning card, delivered once across two ticks");
+  const [thread] = await api("wecom/inbox/conversations?q=fixture_transport_a",{token:admin});
+  const folder = `wecom/inbox/conversations/${thread.id}`;
+  const samples = [
+    ["image","reloaded.png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO0C/wAAAABJRU5ErkJggg==","base64")],
+    ["voice","reloaded.amr",Buffer.concat([Buffer.from("#!AMR\n"),Buffer.alloc(13 * 5)])],
+    ["video","reloaded.mp4",await readFile(new URL("./fixtures/chat-video.mp4",import.meta.url))],
+  ];
+  for (const [type,name,data] of samples) {
+    const form = new FormData();
+    form.set("requestId",crypto.randomUUID()); form.set("type",type); form.set("file",new Blob([data]),name);
+    const receipt = await api(folder + "/reply-media",{token:admin,method:"POST",body:form});
+    assert.equal(receipt.delivery_status,"ACCEPTED");
+    const [message] = (await api(folder+"/messages",{token:admin})).filter(row => row.id===receipt.id);
+    assert.equal(message.media_available,true);
+    assert.ok(!Object.hasOwn(message,"provider_media_id") && !Object.hasOwn(receipt,"provider_media_id"));
+    const url = `wecom/inbox/messages/${message.id}/media`;
+    await api(url,{expected:401});
+    assert.deepEqual(await api(url,{token:admin,output:"bytes"}),data);
+    await pg.query("UPDATE wecom_messages SET message_at=now()-interval '4 days' WHERE id=$1",[message.id]);
+    await api(url,{token:admin,expected:404});
+    await pg.query("UPDATE wecom_messages SET message_at=now() WHERE id=$1",[message.id]);
+  }
+  assert.deepEqual(mock.errors,[]);
+  console.log("PASS WeCom app media: accepted image, voice and video can be reopened with authorization until provider expiry");
 }

@@ -1,3 +1,4 @@
+import { appSetting } from "../wecom-app-config";
 import { randomUUID } from "node:crypto";
 import { isAdmin, type RequestUser } from "../context";
 import { object, type Row } from "../db";
@@ -27,7 +28,7 @@ export function card(title: string, desc: string, lines: Line[] = [], buttons: B
 }
 function publicMobileAction(path: string) {
   try {
-    const base = new URL(process.env.APP_PUBLIC_URL || "");
+    const base = new URL(appSetting("APP_PUBLIC_URL") || "");
     if (base.protocol !== "https:" || base.username || base.password) return {};
     return {card_action:{type:1,url:new URL(path, base.origin).href}};
   } catch { return {}; }

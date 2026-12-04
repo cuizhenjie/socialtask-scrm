@@ -1,3 +1,5 @@
+import { deploymentCorpMatches } from "../wecom-app-config";
+import { wecomCorpId } from "../wecom-client";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { execute, list, object, one, optional, type Row } from "../db";
 import { listPage } from "../list-page";
@@ -44,9 +46,9 @@ function envText(name: string): string {
 
 function config(): KfConfig {
   return {
-    enabled: flag("WECOM_KF_ENABLED", false),
+    enabled: flag("WECOM_KF_ENABLED", false) && deploymentCorpMatches(),
     authorized: flag("WECOM_KF_AUTHORIZED", false),
-    corpId: envText("WECOM_CORP_ID"),
+    corpId: wecomCorpId(),
     account: envText("WECOM_KF_ACCOUNT_ID"),
     secret: envText("WECOM_KF_SECRET"),
     retentionDays: envInt("WECOM_KF_RETENTION_DAYS", 30),
