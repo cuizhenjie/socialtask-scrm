@@ -19,6 +19,42 @@
 
 管理台选择 API 长连接方式。配置工作台的「人员」：成员的企微 UserID 唯一绑定一名启用人员，人员再关联启用的本地登录用户及角色。先让测试管理员和执行人分别与机器人单聊一次；这既能检查绑定，也建立本应用允许主动推送的目标。群 ID 和成员 ID 分开存储；机器人轮换后不同机器人的会话不会合并。
 
+## 首次接入的操作步骤
+
+按下面顺序走，机器人才能真正跑起来。前四步是数据与配置前置，缺任何一步，机器人都会拒绝该身份或推不出通知。
+
+1. **拿到企微 UserID**。成员企微号在企微管理后台「通讯录」的成员详情里，或由成员在客户端「我的账号」查看。UserID 只允许字母、数字、下划线、点、@、减号。
+
+2. **把管理员接到人员档案上**。机器人识别成员要求：人员档案为启用状态、企微 UserID 唯一命中、且该人员恰好关联一个启用中的登录账号。`bootstrap_admin()` 只写 `role` 不写 `person_id`，`POST /people/{id}/credentials` 又只能建 `person_type` 角色的账号，所以现成的 admin 账号默认在机器人侧不可识别。用仓库里的运维脚本一次完成绑定（可顺带重置密码）：
+
+   ```bash
+   node scripts/setup-bot-admin.mjs doctor          # 先看现状：账号、人员、通知队列
+   node scripts/setup-bot-admin.mjs bind --userid <企微UserID> --password '<新密码>' --dry-run
+   node scripts/setup-bot-admin.mjs bind --userid <企微UserID> --password '<新密码>'
+   ```
+
+   密码至少 16 个字符、不超过 72 字节，只允许字母数字与 `!@#$%^&*._-`。脚本默认把 admin 账号挂到一个「未绑定账号的 ACTIVE 作者」档案上，避免占用可派客服（support/assistant）名额。执行后会打印 `resolveWecomUser` 的命中行数，必须为 1。
+
+   执行人等其他成员在管理台「人员与账号」里填写「企业微信 UserID」即可（`PATCH /api/v1/people/{id}`，字段 `wecomUserId`）；一个 UserID 不能同时绑两个人。
+
+3. **启动长连接 worker**。worker 不在 Web 进程里，需要单独常驻：
+
+   ```bash
+   cd workers/wecom-bot
+   set -a; . ../../apps/web/.env.local; set +a   # 复用 WECOM_BOT_ID 与 WECOM_BOT_BRIDGE_SECRET
+   export WECOM_BOT_ENABLED=true WECOM_BOT_SECRET='<机器人长连接 Secret>' WECOM_BOT_API_BASE_URL=http://127.0.0.1:3000
+   node index.mjs --check-config    # 只校验配置，不连企微
+   node index.mjs                   # 常驻运行
+   ```
+
+   `WECOM_BOT_SECRET` 是机器人的长连接凭证，只放 worker，不要放进 Web 环境。日志出现 `authenticated` 才算连上。
+
+4. **让每个成员与机器人单聊一次**。这一步会建立 `wecom_conversations`（单聊），是主动推送的前提；没单聊过的成员，其通知会被判为「机器人未建立已绑定成员的单聊」而停发。设置页的「尚未与机器人单聊的成员」计数会随之下降。
+
+5. **验证与管理**。设置页「Worker 在线状态」显示在线即为已连上。机器人里发「帮助」看命令表、发「报单 打印机卡纸」登记报单；管理员私聊机器人发「我的工单」「待派报单」查看队列。
+
+   绑定和单聊补齐后，之前因未配置而停发的通知是终态，需要在工作台「私信工作台 → 任务通知 / 催办记录」里对它们点「重试」重新入队（对应 `POST /api/v1/notifications/{id}/retry`）。
+
 ## 员工和管理员如何操作
 
 1. 员工私聊，或在机器人实际可接收消息的群里发 `报单 前台打印机无法联网`，拿到消息回执。群里看不到个人工单内容。
