@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { bool, execute, insert, list, num, one, optional, required, stamp, str, type Row } from "../db";
+import { bool, execute, insert, list, num, one, optional, required, str, type Row } from "../db";
 import { ApiError } from "../errors";
 import { isAdmin, requireAdmin, sha256, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { attachSla } from "./sla";
+import { dispatchContactRound, notifyTask } from "./task";
 
 function caller(ctx: Ctx): RequestUser {
   if (!ctx.user) throw new ApiError(401, "请先登录");
@@ -94,17 +94,6 @@ function requirePermission(allowed: boolean, doNotContact: boolean, basis: strin
   }
 }
 
-async function notifyTask(taskId: number, personId: number, event: string, message: string, key: string): Promise<void> {
-  await execute(
-    "INSERT INTO notifications(event_key,task_id,person_id,event_type,details) VALUES(?,?,?,?,?) ON CONFLICT (event_key) DO NOTHING",
-    key,
-    taskId,
-    personId,
-    event,
-    message,
-  );
-}
-
 async function audit(actorId: number, entity: string, entityId: number, action: string, after: unknown, before: unknown = null): Promise<void> {
   await execute(
     "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,before_json,after_json) VALUES(?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb))",
@@ -115,57 +104,6 @@ async function audit(actorId: number, entity: string, entityId: number, action: 
     before === null ? null : JSON.stringify(before),
     after === null ? null : JSON.stringify(after),
   );
-}
-
-/** 内联 TaskService.newTask 的任务与通知写入；SLA 挂接复用 sla 模块的 attachSla。 */
-async function createTask(
-  type: string,
-  title: string,
-  assignee: number,
-  due: Date,
-  batchId: number | null,
-  workId: number | null,
-  customerId: number | null,
-  roundId: number | null,
-  payload: Record<string, unknown>,
-  interval: number,
-  max: number,
-  actorId: number,
-): Promise<number> {
-  const now = Date.now();
-  let firstRemind = new Date(due.getTime() - 30 * 60000);
-  if (firstRemind.getTime() < now) firstRemind = new Date(now + 60000);
-  const prefix =
-    type === "PUBLISH"
-      ? "PUB"
-      : type === "OFFICIAL_COMMENT"
-        ? "COM"
-        : type === "CONTACT_AUTHOR" || type === "CONTACT_ASSISTANT"
-          ? "DM"
-          : type === "SERVICE_TICKET"
-            ? "TKT"
-            : "FOL";
-  const taskNo = businessNumber(prefix);
-  const taskId = await insert(
-    "INSERT INTO tasks(task_no,title,type,assignee_id,batch_id,work_id,customer_id,round_id,due_at,payload_json,reminder_interval,reminder_max,next_remind_at) VALUES(?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,?)",
-    taskNo,
-    title,
-    type,
-    assignee,
-    batchId,
-    workId,
-    customerId,
-    roundId,
-    stamp(due),
-    JSON.stringify(payload),
-    interval,
-    max,
-    stamp(firstRemind),
-  );
-  await attachSla(taskId, type, "NORMAL", new Date());
-  await notifyTask(taskId, assignee, "TASK_CREATED", `${taskNo}：${title}`, `TASK:${taskId}:CREATE`);
-  await audit(actorId, "task", taskId, "CREATE", { task_no: taskNo, type, assignee_id: assignee });
-  return taskId;
 }
 
 export async function customerList(ctx: Ctx): Promise<Row[]> {
@@ -431,8 +369,8 @@ export async function followupList(ctx: Ctx): Promise<Row[]> {
     "SELECT c.id,c.customer_no,c.nickname,c.status,c.contact_allowed,c.do_not_contact,c.identity_status,"
     + "r.id AS round_id,r.status AS round_status,r.eligibility_date,"
     + "t.id AS task_id,t.task_no,t.status AS task_status,t.assignee_id,p.name AS assignee_name,t.due_at,"
-    + "(SELECT COUNT(*) FROM contact_attempts a WHERE a.task_id=t.id) AS attempt_count,"
-    + "(SELECT a.reply_status FROM contact_attempts a WHERE a.task_id=t.id ORDER BY a.attempt_no DESC LIMIT 1) AS latest_reply "
+    + "(SELECT COUNT(*) FROM contact_attempts a WHERE a.round_id=r.id AND a.task_id IS NOT DISTINCT FROM t.id) AS attempt_count,"
+    + "(SELECT a.reply_status FROM contact_attempts a WHERE a.round_id=r.id AND a.task_id IS NOT DISTINCT FROM t.id ORDER BY a.id DESC LIMIT 1) AS latest_reply "
     + "FROM customers c JOIN contact_rounds r ON r.customer_id=c.id AND r.round_no=2 "
     + "LEFT JOIN tasks t ON t.round_id=r.id AND t.type='FOLLOWUP' LEFT JOIN people p ON p.id=t.assignee_id "
     + "WHERE c.status<>'MERGED'";
@@ -443,7 +381,7 @@ export async function followupList(ctx: Ctx): Promise<Row[]> {
     args.push(pattern, pattern);
   }
   if (state !== null && state.trim() !== "") {
-    if (state === "PENDING") sql += " AND (t.status IS NULL OR t.status IN ('PENDING','REWORK'))";
+    if (state === "PENDING") sql += " AND ((t.id IS NULL AND r.status='ACTIVE') OR t.status IN ('PENDING','REWORK'))";
     else if (state === "SUBMITTED") sql += " AND t.status='SUBMITTED'";
     else if (state === "DONE") sql += " AND t.status='COMPLETED'";
     else if (state === "BLOCKED") sql += " AND (c.do_not_contact=TRUE OR c.status IN ('REFUSED','RESPONDED'))";
@@ -497,8 +435,8 @@ export async function customerDetail(ctx: Ctx, customerId: number): Promise<Row>
   );
   result.attempts = await list(
     "SELECT a.id,a.task_id,a.round_id,a.person_id,p.name AS person_name,a.reply_status,a.attachment_id,a.attempt_no,a.note,a.created_at "
-      + "FROM contact_attempts a JOIN tasks t ON t.id=a.task_id LEFT JOIN people p ON p.id=a.person_id "
-      + "WHERE t.customer_id=? ORDER BY a.id DESC LIMIT 100",
+      + "FROM contact_attempts a JOIN contact_rounds r ON r.id=a.round_id LEFT JOIN people p ON p.id=a.person_id "
+      + "WHERE r.customer_id=? ORDER BY a.id DESC LIMIT 100",
     customerId,
   );
   result.timeline = await list(
@@ -541,17 +479,17 @@ export async function customerDoNotContact(ctx: Ctx): Promise<Row> {
   const reason = required(ctx.body.reason, "停止联系原因", 500);
   const before = await one("SELECT status,contact_allowed,do_not_contact FROM customers WHERE id=? FOR UPDATE", customerId);
   await execute("UPDATE customers SET do_not_contact=TRUE,contact_allowed=FALSE,status='REFUSED' WHERE id=?", customerId);
-  const active = await list(
-    "SELECT id,assignee_id FROM tasks WHERE customer_id=? AND status IN ('PENDING','REWORK') AND type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT','FOLLOWUP') FOR UPDATE",
+  const stopped = await list(
+    "UPDATE tasks SET status='STOPPED',next_remind_at=NULL,version=version+1 " +
+      "WHERE customer_id=? AND status IN ('PENDING','REWORK') AND type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT','FOLLOWUP') RETURNING id,assignee_id",
     customerId,
   );
-  for (const task of active) {
+  for (const task of stopped) {
     const taskId = num(task.id);
-    await execute("UPDATE tasks SET status='STOPPED',next_remind_at=NULL WHERE id=?", taskId);
     await notifyTask(taskId, num(task.assignee_id), "TASK_STOPPED", "客户拒绝联系，禁止继续联系", `TASK:${taskId}:STOP`);
   }
   await execute("UPDATE contact_rounds SET status='REFUSED' WHERE customer_id=? AND status='ACTIVE'", customerId);
-  await audit(user.id, "customer", customerId, "DO_NOT_CONTACT", { reason, stopped: active.length }, {
+  await audit(user.id, "customer", customerId, "DO_NOT_CONTACT", { reason, stopped: stopped.length }, {
     status: str(before.status),
     contact_allowed: bool(before.contact_allowed),
     do_not_contact: bool(before.do_not_contact),
@@ -563,65 +501,30 @@ export async function firstRound(ctx: Ctx): Promise<Row> {
   const user = requireAdmin(caller(ctx));
   const customerId = pathId(ctx.params.id);
   const body = ctx.body;
-  const customer = await one("SELECT * FROM customers WHERE id=? FOR UPDATE", customerId);
-  requirePermission(bool(customer.contact_allowed), bool(customer.do_not_contact), str(customer.consent_basis));
-  if (str(customer.status) === "RESPONDED") throw new ApiError(409, "客户已回复，不应重复派发首次外联");
-  if (await optional("SELECT id FROM contact_rounds WHERE customer_id=? AND round_no=1", customerId)) {
-    throw new ApiError(409, "首轮联系任务已存在");
-  }
   const authorId = requiredLong(body.authorId);
   const assistantId = requiredLong(body.assistantId);
   if (authorId === assistantId) throw new ApiError(400, "作者和官方助理不能是同一执行人");
-  const author = await one("SELECT person_type,status FROM people WHERE id=?", authorId);
-  const assistant = await one("SELECT person_type,status FROM people WHERE id=?", assistantId);
-  if (!(str(author.person_type) === "author" && str(author.status) === "ACTIVE")) {
-    throw new ApiError(409, "作者必须为启用状态");
-  }
-  if (!(str(assistant.person_type) === "assistant" && str(assistant.status) === "ACTIVE")) {
-    throw new ApiError(409, "助理必须为启用的官方助理");
-  }
   const privateMessage = optionalText(body.privateMessage);
   const authorMessage = required(optionalText(body.authorMessage) ?? privateMessage, "作者私信内容", 2000);
   const assistantMessage = required(optionalText(body.assistantMessage) ?? privateMessage, "助理私信内容", 2000);
   const due = futureDeadline(body.deadline);
-  const roundId = await insert("INSERT INTO contact_rounds(customer_id,round_no,round_type,eligibility_date) VALUES(?,1,'FIRST',CURRENT_DATE)", customerId);
-  await execute("UPDATE customers SET current_owner_id=? WHERE id=?", authorId, customerId);
-  const authorTask = await createTask(
-    "CONTACT_AUTHOR",
-    "客户首次联系·作者",
-    authorId,
-    due,
-    null,
-    null,
-    customerId,
-    roundId,
-    { private_message: authorMessage, disclose_identity: true },
-    30,
-    3,
-    user.id,
-  );
-  const assistantTask = await createTask(
-    "CONTACT_ASSISTANT",
-    "客户首次联系·官方助理",
-    assistantId,
-    due,
-    null,
-    null,
-    customerId,
-    roundId,
-    { private_message: assistantMessage, disclose_identity: true },
-    30,
-    3,
-    user.id,
-  );
-  await audit(user.id, "contact_round", roundId, "CREATE", {
-    author_task: authorTask,
-    assistant_task: assistantTask,
+  const result = await dispatchContactRound({
+    customerId, actorId: user.id, due,
+    tasks: [
+      { type: "CONTACT_AUTHOR", title: "客户首次联系·作者", message: authorMessage, assigneeId: authorId },
+      { type: "CONTACT_ASSISTANT", title: "客户首次联系·官方助理", message: assistantMessage, assigneeId: assistantId },
+    ],
   });
-  return {
-    id: roundId,
-    author_task_id: authorTask,
-    assistant_task_id: assistantTask,
-    status: "ACTIVE",
-  };
+  switch (result.code) {
+    case "OK": return { id: result.id, author_task_id: result.author_task_id, assistant_task_id: result.assistant_task_id, status: "ACTIVE" };
+    case "NOT_FOUND": throw new ApiError(404, "客户不存在");
+    case "FORBIDDEN": throw new ApiError(403, "仅管理员可操作");
+    case "CONSENT": throw new ApiError(400, "客户联系许可不足或已经拒绝联系");
+    case "RESPONDED": throw new ApiError(409, "客户已回复，不应重复派发首次外联");
+    case "EXISTS": throw new ApiError(409, "首轮联系任务已存在");
+    case "PERSON_MISSING": throw new ApiError(404, "执行人员不存在");
+    case "AUTHOR": throw new ApiError(409, "作者必须为启用状态");
+    case "ASSISTANT": throw new ApiError(409, "助理必须为启用的官方助理");
+    default: throw new Error("首次联系派发结果无效");
+  }
 }

@@ -101,7 +101,11 @@ async function claimNotice(token:string) {
       // Routing gap: the member never opened a single chat with this bot. Hand the notice back
       // to the application channel instead of stranding it; without that channel it stays stopped.
       if(appReady){
-        await execute("UPDATE notifications SET state='PENDING',bot_lease=NULL,delivery_bot_id=NULL,send_attempts=GREATEST(send_attempts-1,0),attempted_at=NULL WHERE id=? AND bot_lease=?::uuid",n.id,token);
+        await execute(
+          "UPDATE notifications SET state=CASE WHEN deleted_task_id IS NULL THEN 'PENDING' ELSE 'CANCELLED' END," +
+          "bot_lease=NULL,delivery_bot_id=NULL,send_attempts=GREATEST(send_attempts-1,0),attempted_at=NULL WHERE id=? AND bot_lease=?::uuid AND state='SENDING'",
+          n.id,token,
+        );
         continue;
       }
       await execute(NOT_CONFIGURED,n.id,token);
@@ -109,6 +113,10 @@ async function claimNotice(token:string) {
     }
     const broadcast=n.event_type==="INTERNAL_BROADCAST";
     const task=n.task_id ? await optional("SELECT t.id,t.version,t.title,t.task_no,t.status,t.type,t.assignee_id,t.due_at,p.name AS assignee_name FROM tasks t JOIN people p ON p.id=t.assignee_id WHERE t.id=?",n.task_id) : null;
+    if(n.task_id && !task){
+      await execute("UPDATE notifications SET state='CANCELLED',bot_lease=NULL WHERE id=? AND bot_lease=?::uuid AND state='SENDING'",n.id,token);
+      continue;
+    }
     let recipientStillAuthorized = !task || Number(task.assignee_id)===Number(n.person_id);
     if (n.event_type==="BOT_REVIEW_REQUEST") {
       recipientStillAuthorized = !!task && task.status==="SUBMITTED" && !!(await optional(

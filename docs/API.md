@@ -23,6 +23,7 @@
 | 发布 | GET/POST | `/publish-batches` | 批量下发独立任务 |
 | 任务 | GET | `/tasks` 或 `/me/tasks` | 管理员全部/执行人本人任务 |
 | 任务 | GET | `/tasks/{id}` | 任务详情、素材、截图记录 |
+| 任务 | DELETE | `/tasks/{id}` | 管理员或经理永久删除单张工单，保留删除审计、作品和客户联系证据。可通过查询参数 `expectedVersion` 指定打开详情时的版本，版本过期返回 409，工单不存在返回 404。 |
 | 任务 | POST | `/tasks/{id}/submissions` | 本人提交结果 |
 | 任务 | POST | `/tasks/{id}/review` | 管理员审核通过/退回 |
 | 任务 | POST | `/tasks/{id}/transfer` | 管理员转派（保留日志） |

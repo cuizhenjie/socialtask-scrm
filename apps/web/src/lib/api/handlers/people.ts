@@ -330,7 +330,7 @@ export async function updatePerson(ctx: Ctx) {
     if (status === "INACTIVE") {
       await execute("UPDATE users SET active=FALSE WHERE person_id=?", personId);
       await execute(
-        "UPDATE tasks SET status='PAUSED',next_remind_at=NULL WHERE assignee_id=? AND status IN ('PENDING','REWORK')",
+        "UPDATE tasks SET status='PAUSED',next_remind_at=NULL,version=version+1 WHERE assignee_id=? AND status IN ('PENDING','REWORK')",
         personId,
       );
       await execute("UPDATE sessions SET revoked=TRUE WHERE user_id IN (SELECT id FROM users WHERE person_id=?)", personId);

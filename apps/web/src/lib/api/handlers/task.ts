@@ -19,7 +19,7 @@ import {
 import { ApiError, DbConflictError } from "../errors";
 import { isAdmin, ownsTask, requireAdmin, sha256, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
-import { attachSla, buildInitialSla, checkSlaPolicy, markSlaResolved, markSlaResponded, priorityLabel, requireSlaRunning } from "./sla";
+import { buildInitialSla, checkSlaPolicy, markSlaResolved, markSlaResponded, priorityLabel, requireSlaRunning } from "./sla";
 
 /**
  * 移植自 services/api 的 com.socialtask.task（TaskService / TaskController /
@@ -155,12 +155,9 @@ async function recordAudit(actor: number | null, entity: string, entityId: numbe
 
 export async function notifyTask(taskId: number, person: number, event: string, message: string, key: string): Promise<void> {
   await execute(
-    "INSERT INTO notifications(event_key,task_id,person_id,event_type,details) VALUES(?,?,?,?,?) ON CONFLICT (event_key) DO NOTHING",
-    key,
-    taskId,
-    person,
-    event,
-    message,
+    "INSERT INTO notifications(event_key,task_id,person_id,event_type,details) " +
+      "SELECT ?,id,?,?,? FROM tasks WHERE id=? FOR KEY SHARE ON CONFLICT (event_key) DO NOTHING",
+    key, person, event, message, taskId,
   );
 }
 
@@ -352,43 +349,34 @@ function snapshotAssetIds(values: Record<string, unknown>): number[] {
 /* 任务                                                                */
 /* ------------------------------------------------------------------ */
 
-export async function newTask(
-  type: string,
-  title: string,
-  assignee: number,
-  due: Date,
-  batchId: number | null,
-  workId: number | null,
-  customerId: number | null,
-  roundId: number | null,
-  payload: Record<string, unknown>,
-  interval: number,
-  max: number,
-  actor: number | null,
-): Promise<number> {
-  let first = new Date(due.getTime() - 30 * 60_000);
-  if (first.getTime() < Date.now()) first = new Date(Date.now() + 60_000);
-  const taskNo = taskNumber(typePrefix(type));
-  const taskId = await insert(
-    "INSERT INTO tasks(task_no,title,type,assignee_id,batch_id,work_id,customer_id,round_id,due_at,payload_json,reminder_interval,reminder_max,next_remind_at) VALUES(?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,?)",
-    taskNo,
-    title,
-    type,
-    assignee,
-    batchId,
-    workId,
-    customerId,
-    roundId,
-    stamp(due),
-    json(payload),
-    interval,
-    max,
-    stamp(first),
+type ContactDispatchTask = {
+  type: "CONTACT_AUTHOR" | "CONTACT_ASSISTANT" | "FOLLOWUP";
+  title: string;
+  message: string;
+  assigneeId?: number;
+};
+
+export async function dispatchContactRound(input: {
+  customerId: number;
+  actorId?: number;
+  sourceRoundId?: number;
+  due: Date;
+  maxActive?: number;
+  tasks: ContactDispatchTask[];
+}): Promise<Row> {
+  const started = new Date();
+  const tasks = await Promise.all(input.tasks.map(async task => ({
+    ...task,
+    number: taskNumber(typePrefix(task.type)),
+    sla: await buildInitialSla(task.type, "NORMAL", started),
+  })));
+  const row = await one(
+    "SELECT public.socialtask_dispatch_contact_round(?,?,?,?::timestamptz,?,?::jsonb) AS result",
+    input.customerId, input.actorId ?? null, input.sourceRoundId ?? null, stamp(input.due), input.maxActive ?? null, json(tasks),
   );
-  await attachSla(taskId, type, "NORMAL", new Date());
-  await notifyTask(taskId, assignee, "TASK_CREATED", `${taskNo}：${title}`, `TASK:${taskId}:CREATE`);
-  await recordAudit(actor, "task", taskId, "CREATE", { task_no: taskNo, type, assignee_id: assignee });
-  return taskId;
+  const result = object(row.result);
+  if (result.code === "SLA_CHANGED") throw new ApiError(409, "SLA 策略已变化，请重试");
+  return result;
 }
 
 async function getTaskById(id: number, user: RequestUser): Promise<Record<string, unknown>> {
@@ -739,6 +727,30 @@ export async function getTask(ctx: Ctx): Promise<Record<string, unknown>> {
   return getTaskById(id, actor);
 }
 
+export async function deleteTask(ctx: Ctx): Promise<{ deleted: true }> {
+  const actor = requireAdmin(who(ctx));
+  const id = Number(ctx.params.id);
+  if (!/^[1-9]\d*$/.test(ctx.params.id) || !Number.isSafeInteger(id)) {
+    throw new ApiError(400, "工单编号无效");
+  }
+  const revisions = ctx.query.getAll("expectedVersion");
+  const revision = revisions[0];
+  if (revisions.length > 1 || (revision !== undefined && (!/^[1-9]\d*$/.test(revision) || Number(revision) > 2147483647))) {
+    throw new ApiError(400, "工单版本无效");
+  }
+  const { result } = await one(
+    "SELECT public.socialtask_delete_task(?,?,?) AS result",
+    id, actor.id, revision === undefined ? null : Number(revision),
+  );
+  switch (result) {
+    case "OK": return { deleted: true };
+    case "NOT_FOUND": throw new ApiError(404, "工单不存在");
+    case "VERSION": throw new ApiError(409, "工单已更新，请重新打开详情后删除");
+    case "FORBIDDEN": throw new ApiError(403, "仅管理员可操作");
+    default: throw new Error("工单删除结果无效");
+  }
+}
+
 async function applyTicketChange(ctx:Ctx, task:Row, actor:RequestUser, op:string, args:Row):Promise<Row> {
   const revision=Number(task.version);
   ensure(ctx.body.expectedVersion===undefined || ctx.body.expectedVersion===revision,"工单版本已变化，请刷新");
@@ -816,7 +828,13 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
     attachmentId,
     workUrl,
     workHash,
-  );
+  ).catch(async (error: unknown) => {
+    // A work still reserves its URL after its publishing task is deleted.
+    if (error instanceof DbConflictError && workHash && await optional("SELECT id FROM works WHERE url_hash=? AND task_id IS NULL", workHash)) {
+      return { result: "WORK_CONFLICT" };
+    }
+    throw error;
+  });
   const code = str(result.result) ?? "";
   if (code === "WORK_CONFLICT") throw new ApiError(409, "该作品链接已经被其他任务使用");
   if (code === "VERSION") throw new ApiError(409, "任务已被其他人更新，请刷新后重试");

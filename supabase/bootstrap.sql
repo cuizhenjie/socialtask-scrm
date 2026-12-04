@@ -2,7 +2,7 @@
 -- Run ONCE in Supabase Dashboard → SQL Editor (role: postgres), on an empty database.
 -- It contains the full schema (previously Flyway V1–V11) plus the PostgREST RPC gateway.
 -- Next.js calls /rest/v1/rpc/api_query and api_exec with a server-only service_role key.
--- Then apply migrations/20261127_next_runtime.sql, migrations/20261128_attachment_uploads.sql, migrations/20261130_atomic_publish_batch.sql, migrations/20261130_wecom_broadcast.sql, migrations/20261201_wecom_bot.sql, migrations/20261202_wecom_bot_worker_status.sql, migrations/20261203_p0_identity_transactions.sql, and storage.sql in the same workspace.
+-- Then apply migrations/20261127_next_runtime.sql, migrations/20261128_attachment_uploads.sql, migrations/20261130_atomic_publish_batch.sql, migrations/20261130_wecom_broadcast.sql, migrations/20261201_wecom_bot.sql, migrations/20261202_wecom_bot_worker_status.sql, migrations/20261203_p0_identity_transactions.sql, migrations/20261204_delete_task.sql, and storage.sql in the same workspace.
 
 -- >>>>> V1__baseline.sql
 -- V1: SocialTask transactional baseline for Volcengine Ark Agent Plan Supabase (PostgreSQL).

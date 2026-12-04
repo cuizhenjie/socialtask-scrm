@@ -1,4 +1,5 @@
 # Normalized HTTP method and route. Update intentionally with API changes.
+DELETE tasks/:parameter
 GET accounts
 GET accounts/:parameter/history
 GET attachments/:parameter

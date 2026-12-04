@@ -512,8 +512,8 @@ async function remainingBudget(
 export async function attachSla(taskId: number, type: string, priority: string, startedAt: Date): Promise<void> {
   const policy = await findPolicy(type, priority);
   await execute(
-    "INSERT INTO task_sla(task_id,policy_id,response_due_at,resolution_due_at,calendar_snapshot,response_warning_minutes,resolution_warning_minutes,escalation_minutes) VALUES(?,?,?,?,CAST(? AS jsonb),?,?,?)",
-    taskId,
+    "INSERT INTO task_sla(task_id,policy_id,response_due_at,resolution_due_at,calendar_snapshot,response_warning_minutes,resolution_warning_minutes,escalation_minutes) " +
+      "SELECT id,?,?,?,CAST(? AS jsonb),?,?,? FROM tasks WHERE id=? FOR KEY SHARE",
     num(policy.id),
     stamp(dueAt(startedAt, policy, "response")),
     stamp(dueAt(startedAt, policy, "resolution")),
@@ -521,6 +521,7 @@ export async function attachSla(taskId: number, type: string, priority: string, 
     policy.response_warning_minutes,
     policy.resolution_warning_minutes,
     policy.escalation_minutes,
+    taskId,
   );
 }
 
@@ -558,7 +559,7 @@ export async function reprioritizeSla(taskId: number, priority: string, actor: R
     policy.escalation_minutes,
     taskId,
   );
-  await execute("UPDATE tasks SET priority=? WHERE id=?", priority, taskId);
+  await execute("UPDATE tasks SET priority=?,version=version+1 WHERE id=? AND priority<>?", priority, taskId, priority);
   await recordAudit(actor.id, "task", taskId, "PRIORITY_CHANGE", { from: task.priority, to: priority });
   return one("SELECT * FROM task_sla WHERE task_id=?", taskId);
 }
@@ -597,13 +598,9 @@ function nextEscalation(row: Row, unit: Unit, level: number): string | null {
 async function workbenchNotification(key: string, taskId: number, eventType: string, details: string, assigneeId: number | null = null): Promise<void> {
   const recipient=process.env.WECOM_SLA_REMINDERS_ENABLED === "true"?assigneeId:null;
   await execute(
-    "INSERT INTO notifications(event_key,task_id,person_id,event_type,state,details) VALUES(?,?,?,?,?,?) ON CONFLICT (event_key) DO NOTHING",
-    key,
-    taskId,
-    recipient,
-    eventType,
-    recipient===null?"WORKBENCH":"PENDING",
-    details,
+    "INSERT INTO notifications(event_key,task_id,person_id,event_type,state,details) " +
+      "SELECT ?,id,?,?,?,? FROM tasks WHERE id=? FOR KEY SHARE ON CONFLICT (event_key) DO NOTHING",
+    key, recipient, eventType, recipient===null?"WORKBENCH":"PENDING", details, taskId,
   );
 }
 
@@ -622,7 +619,8 @@ async function escalate(): Promise<number> {
       const nextAt = instant(row[next]);
       if ((row[finished] !== null && row[finished] !== undefined) || nextAt === null || nextAt.getTime() > now.getTime()) continue;
       const level = num(row[levelKey]) + 1;
-      await execute(`UPDATE task_sla SET ${levelKey}=?,${next}=? WHERE task_id=?`, level, nextEscalation(row, unit, level), taskId);
+      const updated = await execute(`UPDATE task_sla SET ${levelKey}=?,${next}=? WHERE task_id=?`, level, nextEscalation(row, unit, level), taskId);
+      if (!updated) continue;
       const stage = unit.toUpperCase();
       await workbenchNotification(
         `TASK:${taskId}:SLA:${stage}:LEVEL:${level}`,
@@ -666,8 +664,7 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       responseDue.getTime() <= now.getTime() + responseWarning * 60_000
     ) {
       await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE:WARN`, taskId, "SLA_RESPONSE_WARNING", "首次响应 SLA 即将到期，请关注执行进度", num(row.assignee_id));
-      await execute("UPDATE task_sla SET response_warned_at=now() WHERE task_id=?", taskId);
-      warnings++;
+      warnings += await execute("UPDATE task_sla SET response_warned_at=now() WHERE task_id=?", taskId);
     }
     if (
       (row.resolved_at === null || row.resolved_at === undefined) &&
@@ -678,8 +675,7 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       resolutionDue.getTime() <= now.getTime() + resolutionWarning * 60_000
     ) {
       await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION:WARN`, taskId, "SLA_RESOLUTION_WARNING", "解决 SLA 即将到期，请关注处理进度", num(row.assignee_id));
-      await execute("UPDATE task_sla SET resolution_warned_at=now() WHERE task_id=?", taskId);
-      warnings++;
+      warnings += await execute("UPDATE task_sla SET resolution_warned_at=now() WHERE task_id=?", taskId);
     }
     if (
       (row.first_response_at === null || row.first_response_at === undefined) &&
@@ -688,8 +684,7 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       responseDue.getTime() < Date.now()
     ) {
       await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE`, taskId, "SLA_RESPONSE_BREACH", "工单首次响应超过 SLA，请检查处理人及任务状态", num(row.assignee_id));
-      await execute("UPDATE task_sla SET response_breached_at=now(),next_response_escalation_at=? WHERE task_id=?", nextEscalation(row, "response", 0), taskId);
-      response++;
+      response += await execute("UPDATE task_sla SET response_breached_at=now(),next_response_escalation_at=? WHERE task_id=?", nextEscalation(row, "response", 0), taskId);
     }
     if (
       (row.resolved_at === null || row.resolved_at === undefined) &&
@@ -698,8 +693,7 @@ export async function runSlaTick(): Promise<{ response_breaches: number; resolut
       resolutionDue.getTime() < Date.now()
     ) {
       await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION`, taskId, "SLA_RESOLUTION_BREACH", "工单解决时间超过 SLA，请管理员升级或转派", num(row.assignee_id));
-      await execute("UPDATE task_sla SET resolution_breached_at=now(),next_resolution_escalation_at=? WHERE task_id=?", nextEscalation(row, "resolution", 0), taskId);
-      resolution++;
+      resolution += await execute("UPDATE task_sla SET resolution_breached_at=now(),next_resolution_escalation_at=? WHERE task_id=?", nextEscalation(row, "resolution", 0), taskId);
     }
   }
   const escalations = await escalate();
@@ -784,13 +778,33 @@ export async function slaView(ctx: Ctx): Promise<Row> {
   );
 }
 
+async function commitSlaClockChange(
+  actor: RequestUser, task: Row, snapshot: Row,
+  change: { action: "SLA_PAUSE" | "SLA_RESUME"; assignments: string; values: unknown[]; audit: Row },
+): Promise<Row> {
+  // The calendar math used this exact SLA row. Lock the parent first, as deletion does,
+  // then change the clock, advance the ticket version and record the action in one transaction.
+  const changed = await execute(
+    "WITH current_task AS (SELECT id FROM tasks WHERE id=? AND status=? AND version=? FOR UPDATE), " +
+      "changed_sla AS (UPDATE task_sla s SET " + change.assignments +
+        " FROM current_task t WHERE s.task_id=t.id AND s.xmin::text=? RETURNING s.task_id), " +
+      "changed_task AS (UPDATE tasks t SET version=t.version+1 FROM changed_sla s WHERE t.id=s.task_id RETURNING t.id) " +
+      "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,after_json) " +
+        "SELECT ?,'task',id::text,?,?::jsonb FROM changed_task",
+    task.id, task.status, task.version, ...change.values, snapshot.clock_revision,
+    actor.id, change.action, json(change.audit),
+  );
+  if (!changed) throw new ApiError(409, "工单或 SLA 状态已变化，请刷新后重试");
+  return one("SELECT * FROM task_sla WHERE task_id=?", task.id);
+}
+
 export async function pauseSla(ctx: Ctx): Promise<Row> {
   const actor = requireAdmin(who(ctx));
   const taskId = parseId(ctx.params.id);
   const why = required(ctx.body.reason, "暂停原因", 300);
-  const task = await one("SELECT id,status FROM tasks WHERE id=? FOR UPDATE", taskId);
+  const task = await one("SELECT id,status,version FROM tasks WHERE id=?", taskId);
   if (!ACTIVE_STATUSES.has(str(task.status) ?? "")) throw new ApiError(409, "只有进行中的工单可以暂停 SLA");
-  const row = await one("SELECT * FROM task_sla WHERE task_id=? FOR UPDATE", taskId);
+  const row = await one("SELECT *,xmin::text AS clock_revision FROM task_sla WHERE task_id=?", taskId);
   if (!((row.paused_at === null || row.paused_at === undefined) && (row.resolved_at === null || row.resolved_at === undefined))) {
     throw new ApiError(409, "SLA 已暂停或已解决");
   }
@@ -801,24 +815,20 @@ export async function pauseSla(ctx: Ctx): Promise<Row> {
   const spec = calendarOf(object(row.calendar_snapshot));
   const response = await remainingBudget(row, "response", "first_response_at", now, spec);
   const resolution = await remainingBudget(row, "resolution", "resolved_at", now, spec);
-  await execute(
-    "UPDATE task_sla SET paused_at=?,pause_reason=?,response_remaining_ms=?,resolution_remaining_ms=?,pause_count=pause_count+1 WHERE task_id=?",
-    stamp(now),
-    why,
-    response,
-    resolution,
-    taskId,
-  );
-  await recordAudit(actor.id, "task", taskId, "SLA_PAUSE", { reason: why });
-  return one("SELECT * FROM task_sla WHERE task_id=?", taskId);
+  return commitSlaClockChange(actor, task, row, {
+    action: "SLA_PAUSE",
+    assignments: "paused_at=?,pause_reason=?,response_remaining_ms=?,resolution_remaining_ms=?,pause_count=pause_count+1",
+    values: [stamp(now), why, response, resolution],
+    audit: { reason: why },
+  });
 }
 
 export async function resumeSla(ctx: Ctx): Promise<Row> {
   const actor = requireAdmin(who(ctx));
   const taskId = parseId(ctx.params.id);
-  const task = await one("SELECT id,status FROM tasks WHERE id=? FOR UPDATE", taskId);
+  const task = await one("SELECT id,status,version FROM tasks WHERE id=?", taskId);
   if (!ACTIVE_STATUSES.has(str(task.status) ?? "")) throw new ApiError(409, "只有进行中的工单可以恢复 SLA");
-  const row = await one("SELECT * FROM task_sla WHERE task_id=? FOR UPDATE", taskId);
+  const row = await one("SELECT *,xmin::text AS clock_revision FROM task_sla WHERE task_id=?", taskId);
   if (row.paused_at === null || row.paused_at === undefined) throw new ApiError(409, "SLA 当前未暂停");
   const spec = calendarOf(object(row.calendar_snapshot));
   const now = new Date();
@@ -831,15 +841,12 @@ export async function resumeSla(ctx: Ctx): Promise<Row> {
       ? at(row.resolution_due_at)
       : addMillis(spec, now, num(row.resolution_remaining_ms));
   const elapsed = Math.max(0, now.getTime() - at(row.paused_at).getTime());
-  await execute(
-    "UPDATE task_sla SET response_due_at=?,resolution_due_at=?,paused_at=NULL,pause_reason=NULL,response_remaining_ms=NULL,resolution_remaining_ms=NULL,paused_total_ms=paused_total_ms+? WHERE task_id=?",
-    stamp(response),
-    stamp(resolution),
-    elapsed,
-    taskId,
-  );
-  await recordAudit(actor.id, "task", taskId, "SLA_RESUME", { paused_wall_ms: elapsed });
-  return one("SELECT * FROM task_sla WHERE task_id=?", taskId);
+  return commitSlaClockChange(actor, task, row, {
+    action: "SLA_RESUME",
+    assignments: "response_due_at=?,resolution_due_at=?,paused_at=NULL,pause_reason=NULL,response_remaining_ms=NULL,resolution_remaining_ms=NULL,paused_total_ms=paused_total_ms+?",
+    values: [stamp(response), stamp(resolution), elapsed],
+    audit: { paused_wall_ms: elapsed },
+  });
 }
 
 export async function changePriority(ctx: Ctx): Promise<Row> {

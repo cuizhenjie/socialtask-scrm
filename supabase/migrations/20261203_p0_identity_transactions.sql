@@ -102,6 +102,7 @@ SET attempt_no = numbered.rn
 FROM (
   SELECT id, row_number() OVER (PARTITION BY task_id ORDER BY id) AS rn
   FROM contact_attempts
+  WHERE task_id IS NOT NULL
 ) numbered
 WHERE a.id = numbered.id AND a.attempt_no <> numbered.rn;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_contact_attempt_no ON contact_attempts(task_id, attempt_no);

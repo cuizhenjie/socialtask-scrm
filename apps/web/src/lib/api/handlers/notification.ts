@@ -44,14 +44,15 @@ export async function notificationsList(ctx: Ctx): Promise<Row[]> {
 export async function notificationRetry(ctx: Ctx): Promise<Row> {
   const actor = requireAdmin(caller(ctx));
   const id = longParam(ctx.params.id);
-  const notice = await one("SELECT id,state FROM notifications WHERE id=?", id);
+  const notice = await one("SELECT id,state,deleted_task_id FROM notifications WHERE id=?", id);
+  if (notice.deleted_task_id != null) throw new ApiError(409, "来源工单已删除");
   const state = str(notice.state);
   if (state !== "FAILED" && state !== "NOT_CONFIGURED") {
     throw new ApiError(409, "仅发送失败或未配置消息可以重试");
   }
   // The gateway commits reads and writes separately; only one caller may move the observed state.
   const retried = await optional(
-    "UPDATE notifications SET state='PENDING',bot_lease=NULL,delivery_bot_id=NULL,send_attempts=0,attempted_at=NULL,last_error=NULL WHERE id=? AND state=? RETURNING id,state",
+    "UPDATE notifications SET state='PENDING',bot_lease=NULL,delivery_bot_id=NULL,send_attempts=0,attempted_at=NULL,last_error=NULL WHERE id=? AND state=? AND deleted_task_id IS NULL RETURNING id,state",
     id,
     state,
   );
@@ -108,7 +109,15 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
     const broadcast = notice.event_type === "INTERNAL_BROADCAST";
     let userid: string | null = null;
     if (notice.person_id !== null && notice.person_id !== undefined) {
-      const person = await optional("SELECT wecom_userid,status FROM people WHERE id=?", notice.person_id);
+      const person = await optional(
+        "SELECT p.wecom_userid,p.status,n.deleted_task_id FROM notifications n JOIN people p ON p.id=n.person_id WHERE n.id=?",
+        notice.id,
+      );
+      if (person?.deleted_task_id != null) {
+        await execute("UPDATE notifications SET state='CANCELLED' WHERE id=? AND state='SENDING'", notice.id);
+        processed++;
+        continue;
+      }
       const current = str(person?.wecom_userid);
       if (!broadcast || (person?.status === "ACTIVE" && current !== null && current === str(notice.wecom_target_userid))) {
         userid = current;

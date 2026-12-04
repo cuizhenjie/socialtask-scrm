@@ -53,12 +53,23 @@ try {
   await execSql("migrations/20261202_wecom_bot_worker_status.sql");
   await execSql("migrations/20261203_p0_identity_transactions.sql");
   await execSql("migrations/20261203_p0_identity_transactions.sql"); // safe re-application
+  await execSql("migrations/20261204_delete_task.sql");
+  await execSql("migrations/20261204_delete_task.sql");
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   assert.equal((await pg.query("SELECT has_function_privilege('service_role','public.socialtask_bootstrap_admin(text,text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   for (const role of ["anon","authenticated","service_role"])
     assert.equal((await pg.query("SELECT has_function_privilege($1,'public.socialtask_publish_batch(bigint,bigint,text,timestamptz,timestamptz,timestamptz,integer,integer,text,jsonb,jsonb)','EXECUTE') AS allowed",[role])).rows[0].allowed,false);
+  for (const role of ["anon", "authenticated", "service_role"]) {
+    for (const signature of [
+      "public.socialtask_delete_task(bigint,bigint,integer)",
+      "public.socialtask_dispatch_contact_round(bigint,bigint,bigint,timestamptz,integer,jsonb)",
+    ]) {
+      const privilege = await pg.query("SELECT has_function_privilege($1,$2,'EXECUTE') AS allowed", [role, signature]);
+      assert.equal(privilege.rows[0].allowed, false);
+    }
+  }
   statusReport++;
 
   gateway = createServer(async (req, res) => {
@@ -322,7 +333,7 @@ try {
   assert.ok(crossDetail.sources.length >= 2, "客户来源应包含评论来源与另一作品来源");
   assert.equal(Number(crossDetail.sources.find((s) => Number(s.comment_id) === crossComment.id).work_id), Number(crossA.rows[0].id), "评论来源应自动推导所属作品");
 
-  const round1 = (customer) => post(`${customerPath(customer.id)}/contact-rounds`, admin, { authorId: authorPerson.id, assistantId: assistantPerson.id, privateMessage: "您好，这里是官方账号，针对您主动咨询的问题为您答复。", deadline: new Date(Date.now() + 86_400_000).toISOString() });
+  const round1 = (customer, expected = 200) => post(`${customerPath(customer.id)}/contact-rounds`, admin, { authorId: authorPerson.id, assistantId: assistantPerson.id, privateMessage: "您好，这里是官方账号，针对您主动咨询的问题为您答复。", deadline: new Date(Date.now() + 86_400_000).toISOString() }, expected);
   const stopRound = await round1(c1);
   const c2 = await createCustomer({ externalUid: "customer-uid-2" });
   const followRound = await round1(c2);
@@ -618,6 +629,93 @@ try {
       assert.equal((await once(browser,"exit"))[0],0,"real browser bot workbench");
     }
   }
+  {
+    const get = (path) => api(path, { token: admin });
+    const remove = (id, token = admin, expected = 200, version) =>
+      api(`tasks/${id}${version === undefined ? "" : "?expectedVersion=" + version}`, { method: "DELETE", token, expected });
+    const target = await get(`tasks/${mediaTicket.id}`);
+    const receipts = await pg.query(`INSERT INTO notifications(event_key,task_id,person_id,event_type,state)
+      SELECT 'QA-DELETE-'||state,$1,$2,'TASK_REMINDER',state FROM unnest(ARRAY['PENDING','SENDING','SENT']) state
+      RETURNING id,state`, [target.id, worker.id]);
+    const reportPath = "reports/tickets?type=SERVICE_TICKET";
+    const before = (await get(reportPath)).summary;
+    await remove(target.id, null, 401);
+    await remove(target.id, workerToken, 403);
+    await remove(target.id, admin, 400, "invalid");
+    await remove(target.id, admin, 409, Number(target.version) - 1);
+    assert.equal((await get(`tasks/${target.id}`)).status, "COMPLETED");
+
+    await pg.query("INSERT INTO users(username,password_hash,role) SELECT 'qa-delete-manager',password_hash,'manager' FROM users WHERE username='fixture-admin'");
+    const managerToken = (await auth("qa-delete-manager")).access_token;
+    assert.deepEqual(await remove(target.id, managerToken, 200, target.version), { deleted: true });
+    await remove(target.id, managerToken, 404);
+    await api(`tasks/${target.id}`, { token: workerToken, expected: 404 });
+    assert.ok(!(await get("tasks?q=" + target.task_no)).some(row => row.id === target.id));
+    assert.ok(!(await api("me/tasks", { token: workerToken })).some(row => row.id === target.id));
+    const survivingReceipts = await pg.query("SELECT state,task_id,deleted_task_id FROM notifications WHERE event_key LIKE 'QA-DELETE-%' ORDER BY state");
+    assert.deepEqual(survivingReceipts.rows.map(row => [row.state, row.task_id, Number(row.deleted_task_id)]), [
+      ["SENDING", null, target.id], ["SENT", null, target.id],
+    ]);
+    const sending = receipts.rows.find(row => row.state === "SENDING");
+    await pg.query("UPDATE notifications SET state='FAILED' WHERE id=$1", [sending.id]);
+    await post(`notifications/${sending.id}/retry`, admin, {}, 409);
+    assert.deepEqual(await api(`attachments/${proof.id}`, { token: admin, output: "bytes" }), png);
+    assert.ok((await get(`wecom/inbox/conversations/${conversation.id}/messages`)).some(row => row.id === messages[0].id));
+    const after = (await get(reportPath)).summary;
+    assert.equal(Number(after.total), Number(before.total) - 1);
+    assert.equal(Number(after.completed), Number(before.completed) - 1);
+    const deletionAudit = await pg.query("SELECT before_json->>'task_no' AS number FROM audit_logs WHERE entity='task' AND entity_id=$1 AND action='DELETE'", [String(target.id)]);
+    assert.deepEqual(deletionAudit.rows, [{ number: target.task_no }]);
+
+    const publishId = workA.rows[0].id;
+    const workId = crossA.rows[0].id;
+    await remove(publishId);
+    assert.ok((await get(`works/${workId}/comments`)).some(row => row.id === crossComment.id));
+    assert.ok((await get(`customers/${c1.id}`)).sources.some(row => Number(row.work_id) === Number(workId)));
+    const commentTask = await post(`works/${workId}/comment-tasks`, admin, {
+      assistantId: assistantPerson.id, commentText: "测试评论任务", deadline: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    await remove(commentTask.id);
+    const evidence = (await get(`customers/${c1.id}`)).attempts.find(row => Number(row.task_id) === Number(stopRound.author_task_id));
+    await remove(stopRound.author_task_id);
+    const customer = await get(`customers/${c1.id}`);
+    assert.equal(customer.status, "RESPONDED");
+    assert.ok(customer.attempts.some(row => row.id === evidence.id && row.attachment_id === evidence.attachment_id));
+    assert.equal((await get(`tasks/${stopRound.assistant_task_id}`)).status, "STOPPED");
+    await remove(stopRound.assistant_task_id);
+    await remove(followRow.task_id);
+    assert.ok(!(await get("customers/followups?state=PENDING")).some(row => Number(row.round_id) === Number(followRow.round_id)));
+    const mistakenCustomer = await createCustomer({ externalUid: "qa-delete-first-round" });
+    await pg.exec("ALTER TABLE tasks ADD CONSTRAINT qa_contact_dispatch_failure CHECK (type <> 'CONTACT_ASSISTANT') NOT VALID");
+    try {
+      await round1(mistakenCustomer, 409);
+      const rolledBack = await get(`customers/${mistakenCustomer.id}`);
+      assert.deepEqual(rolledBack.contact_rounds, []);
+      assert.deepEqual(rolledBack.timeline, []);
+    } finally {
+      await pg.exec("ALTER TABLE tasks DROP CONSTRAINT qa_contact_dispatch_failure");
+    }
+    const mistakenRound = await round1(mistakenCustomer);
+    await remove(mistakenRound.author_task_id);
+    assert.equal((await get(`tasks/${mistakenRound.assistant_task_id}`)).status, "PENDING");
+    await remove(mistakenRound.assistant_task_id);
+    const replacement = await round1(mistakenCustomer);
+    assert.notEqual(replacement.id, mistakenRound.id);
+    const taskPath = `tasks/${replacement.author_task_id}`;
+    const original = await get(taskPath);
+    await post(taskPath + "/sla/pause", admin, { reason: "等待客户补充信息" });
+    await remove(original.id, admin, 409, original.version);
+    const paused = await get(taskPath);
+    await post(taskPath + "/sla/resume", admin, {});
+    await remove(original.id, admin, 409, paused.version);
+    const resumed = await get(taskPath);
+    const destination = await createCustomer({ externalUid: "qa-delete-merge-destination" });
+    await post(`customers/${mistakenCustomer.id}/merge`, admin, { targetCustomerId: destination.id, reason: "测试客户归并" });
+    await remove(original.id, admin, 409, resumed.version);
+    assert.equal((await get(taskPath)).customer_id, destination.id);
+    console.log("PASS task deletion: six types, roles, stale version, audit, notifications, reports, shared media, source messages, works and contact rounds");
+  }
+
   // Coze 等单进程宿主没有独立调度容器，内置调度是唯一的定时来源。
   // 先用当前实例备好数据，再起一个内置调度实例，确认它在没有任何外部 cron 请求时自己完成一次 tick。
   await pg.query("UPDATE people SET wecom_userid=COALESCE(NULLIF(wecom_userid,''),'qa-inprocess-worker') WHERE id=$1",[worker.id]);

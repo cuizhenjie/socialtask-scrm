@@ -1,45 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { execute, insert, instant, json, list, num, one, optional, str, type Row } from "../db";
+import { execute, instant, list, num, one, str } from "../db";
 import { requireAdmin } from "../context";
 import type { Ctx } from "../dispatch";
-import { newTask, notifyTask } from "./task";
+import { dispatchContactRound, notifyTask } from "./task";
 import { runSlaTick } from "./sla";
 import { dispatchNotifications } from "./notification";
 import { purgeExpiredAttachments } from "./storage";
 
 const BUSINESS_ZONE = "Asia/Shanghai";
 
-function businessDate(value: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: BUSINESS_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(value);
-}
-
 function mayRemind(state: string | null, count: number, max: number): boolean {
   return (state === "PENDING" || state === "REWORK") && count >= 0 && max > 0 && count < max;
-}
-
-function mayFollowup(
-  author: string | null,
-  assistant: string | null,
-  customerState: string,
-  hasConsent: boolean,
-  doNotContact: boolean,
-  firstFinishedAt: Date | null,
-  now: Date,
-): boolean {
-  return (
-    hasConsent &&
-    !doNotContact &&
-    customerState === "NO_REPLY" &&
-    author === "NO_REPLY" &&
-    assistant === "NO_REPLY" &&
-    firstFinishedAt !== null &&
-    businessDate(now) > businessDate(firstFinishedAt)
-  );
 }
 
 /** 对应 SchedulerService.remindDue：超时标记 + 分级催办。 */
@@ -60,7 +31,8 @@ export async function remindDue(): Promise<Record<string, number>> {
     const max = num(task.reminder_max);
     const dueAt = instant(task.due_at);
     if (dueAt && dueAt < now && (task.overdue_at === null || task.overdue_at === undefined)) {
-      await execute("UPDATE tasks SET overdue_at=? WHERE id=?", now.toISOString(), id);
+      const marked = await execute("UPDATE tasks SET overdue_at=? WHERE id=?", now.toISOString(), id);
+      if (!marked) continue;
       overdue++;
       await notifyTask(id, Number(task.assignee_id), "TASK_OVERDUE", "任务已超时", `TASK:${id}:A${num(task.assignee_version)}:OVERDUE`);
     }
@@ -70,27 +42,30 @@ export async function remindDue(): Promise<Record<string, number>> {
     const next = count + 1;
     const atLimit = next >= max;
     const interval = num(task.reminder_interval) || 60;
-    await execute(
+    const updated = await execute(
       "UPDATE tasks SET reminder_count=?,next_remind_at=? WHERE id=?",
       next,
       atLimit ? null : new Date(now.getTime() + interval * 60_000).toISOString(),
       id,
     );
+    if (!updated) continue;
     await notifyTask(id, Number(task.assignee_id), "TASK_REMINDER", `第${next}次催办，请打开任务处理`, `TASK:${id}:A${num(task.assignee_version)}:REMIND:${next}`);
     await execute(
-      "INSERT INTO reminder_history(task_id,assignee_id,assignee_version,reminder_no,event_key) VALUES(?,?,?,?,?) ON CONFLICT (event_key) DO NOTHING",
-      id,
+      "INSERT INTO reminder_history(task_id,assignee_id,assignee_version,reminder_no,event_key) " +
+        "SELECT id,?,?,?,? FROM tasks WHERE id=? FOR KEY SHARE ON CONFLICT (event_key) DO NOTHING",
       Number(task.assignee_id),
       num(task.assignee_version),
       next,
       `TASK:${id}:A${num(task.assignee_version)}:REMIND:${next}`,
+      id,
     );
     if (atLimit) {
       await execute(
-        "INSERT INTO notifications(event_key,task_id,person_id,event_type,details,state) VALUES(?,?,NULL,'ADMIN_ESCALATION',?,'WORKBENCH') ON CONFLICT (event_key) DO NOTHING",
+        "INSERT INTO notifications(event_key,task_id,person_id,event_type,details,state) " +
+          "SELECT ?,id,NULL,'ADMIN_ESCALATION',?,'WORKBENCH' FROM tasks WHERE id=? FOR KEY SHARE ON CONFLICT (event_key) DO NOTHING",
         `TASK:${id}:A${num(task.assignee_version)}:LIMIT`,
-        id,
         "任务已达到催办上限，需要管理员人工处理",
+        id,
       );
     }
     reminded++;
@@ -104,75 +79,26 @@ export async function createFollowups(): Promise<Record<string, number>> {
   let created = 0;
   let noStaff = 0;
   const rounds = await list(
-    "SELECT r.id AS round_id,r.customer_id,c.status,c.contact_allowed,c.do_not_contact,c.consent_basis FROM contact_rounds r JOIN customers c ON c.id=r.customer_id WHERE r.round_no=1 AND r.status='ACTIVE' AND c.status IN ('NEW','NO_REPLY') AND c.contact_allowed=TRUE AND c.do_not_contact=FALSE ORDER BY r.id LIMIT 200",
+    "SELECT r.id AS round_id,r.customer_id FROM contact_rounds r JOIN customers c ON c.id=r.customer_id " +
+      "WHERE r.round_no=1 AND r.status='ACTIVE' AND c.status IN ('NEW','NO_REPLY') AND c.contact_allowed AND NOT c.do_not_contact " +
+      "AND length(btrim(coalesce(c.consent_basis,'')))>=4 " +
+      "AND NOT EXISTS (SELECT 1 FROM contact_rounds next_round WHERE next_round.customer_id=r.customer_id AND next_round.round_no=2) " +
+      "AND EXISTS (SELECT 1 FROM tasks t LEFT JOIN LATERAL (SELECT a.reply_status FROM contact_attempts a " +
+        "WHERE a.task_id=t.id AND a.round_id=r.id ORDER BY a.attempt_no DESC LIMIT 1) evidence ON TRUE " +
+        "WHERE t.round_id=r.id AND t.customer_id=c.id AND t.type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT') GROUP BY t.round_id " +
+        "HAVING count(*)=2 AND count(DISTINCT t.type)=2 AND bool_and(t.status='COMPLETED' AND evidence.reply_status IS NOT DISTINCT FROM 'NO_REPLY') " +
+        "AND (max(t.updated_at) AT TIME ZONE 'Asia/Shanghai')::date < (now() AT TIME ZONE 'Asia/Shanghai')::date) " +
+      "ORDER BY r.id LIMIT 200",
   );
   for (const row of rounds) {
-    const customerId = num(row.customer_id);
-    const customer = await one("SELECT * FROM customers WHERE id=? FOR UPDATE", customerId);
-    if (
-      !customer.contact_allowed ||
-      customer.do_not_contact ||
-      ["RESPONDED", "REFUSED"].includes(str(customer.status) ?? "")
-    ) {
-      continue;
-    }
-    if (await optional("SELECT id FROM contact_rounds WHERE customer_id=? AND round_no=2", customerId)) continue;
-    const attempts: Row[] = await list(
-      "SELECT t.type,t.status,t.updated_at,a.reply_status FROM tasks t LEFT JOIN LATERAL (SELECT reply_status FROM contact_attempts ca WHERE ca.task_id=t.id ORDER BY ca.attempt_no DESC LIMIT 1) a ON TRUE WHERE t.round_id=? AND t.type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT')",
-      num(row.round_id),
-    );
-    if (attempts.length !== 2 || attempts.some((item) => str(item.status) !== "COMPLETED")) continue;
-    let author: string | null = null;
-    let assistant: string | null = null;
-    let finished: Date | null = null;
-    for (const attempt of attempts) {
-      if (str(attempt.type) === "CONTACT_AUTHOR") author = str(attempt.reply_status);
-      if (str(attempt.type) === "CONTACT_ASSISTANT") assistant = str(attempt.reply_status);
-      const at = instant(attempt.updated_at);
-      if (at && (!finished || at > finished)) finished = at;
-    }
-    if (!mayFollowup(author, assistant, "NO_REPLY", true, false, finished, new Date())) continue;
-    const staff = await optional(
-      "SELECT p.id FROM people p LEFT JOIN tasks t ON t.assignee_id=p.id AND t.status IN ('PENDING','REWORK') "
-        + "WHERE p.person_type='support' AND p.group_name='第三组' AND p.status='ACTIVE' "
-        + "AND p.wecom_userid IS NOT NULL AND p.wecom_userid<>'' "
-        + "AND EXISTS(SELECT 1 FROM social_accounts sa WHERE sa.person_id=p.id AND sa.platform='douyin' AND sa.status='ACTIVE') "
-        + "GROUP BY p.id HAVING COUNT(t.id) < ? ORDER BY COUNT(t.id) ASC,p.id ASC LIMIT 1",
-      maxActive,
-    );
-    if (!staff) {
-      noStaff++;
-      continue;
-    }
-    const round = await insert("INSERT INTO contact_rounds(customer_id,round_no,round_type,eligibility_date) VALUES(?,2,'FOLLOWUP',CURRENT_DATE)", customerId);
-    const task = await newTask(
-      "FOLLOWUP",
-      "次日授权客服回访",
-      Number(staff.id),
-      new Date(Date.now() + 12 * 3600_000),
-      null,
-      null,
-      customerId,
-      round,
-      {
-        private_message:
-          "您好，这里是官方客服。您此前咨询过相关项目，如仍需要了解，可以由我为您答疑；如不需要，我们将不再打扰。",
-        disclose_identity: true,
-      },
-      60,
-      3,
-      null,
-    );
-    await execute("UPDATE customers SET status='FOLLOWUP_PENDING',current_owner_id=? WHERE id=?", Number(staff.id), customerId);
-    await execute(
-      "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,after_json) VALUES(?,?,?,?,CAST(? AS jsonb))",
-      null,
-      "contact_round",
-      String(round),
-      "AUTO_FOLLOWUP",
-      json({ task_id: task }),
-    );
-    created++;
+    const result = await dispatchContactRound({
+      customerId: num(row.customer_id), sourceRoundId: num(row.round_id), maxActive,
+      due: new Date(Date.now() + 12 * 3600_000),
+      tasks: [{ type: "FOLLOWUP", title: "次日授权客服回访", message: "您好，这里是官方客服。您此前咨询过相关项目，如仍需要了解，可以由我为您答疑；如不需要，我们将不再打扰。" }],
+    });
+    if (result.code === "OK") created++;
+    else if (result.code === "NO_STAFF") noStaff++;
+    else if (result.code !== "SKIP") throw new Error("次日回访派发结果无效");
   }
   return { created, missing_support: noStaff };
 }
