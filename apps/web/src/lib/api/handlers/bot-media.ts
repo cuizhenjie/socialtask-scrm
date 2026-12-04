@@ -3,7 +3,7 @@ import {execute,list,one,optional,type Row} from "../db";
 import {ApiError} from "../errors";
 import {resolveWecomUser} from "./auth";
 import {botId} from "./bot-delivery";
-import {sha256} from "../context";
+import {botEventKey,currentThreadSql} from "../wecom-member";
 
 export function botMediaRetentionDays(): number {
   for (const raw of [process.env.WECOM_BOT_MEDIA_RETENTION_DAYS, process.env.WECOM_RETENTION_DAYS]) {
@@ -30,8 +30,8 @@ export async function saveBotMedia(raw:Row){
   if(!enabled())throw new ApiError(409,"机器人原件留存未启用");
   if(typeof raw.event_id!=="string" || raw.event_id.length>160 || !Number.isInteger(index) || Number(index)<0 || Number(index)>2 || !Object.hasOwn(fmt,type) ||
      typeof data!=="string" || !data.length || data.length>Math.ceil(MAX_BYTES/3)*4)throw new ApiError(400,"原件参数无效");
-  const key=sha256(JSON.stringify(["WECOM_BOT",botId(),raw.event_id]));
-  const m=await optional("SELECT m.id,m.sender_userid,m.bot_actor_user_id FROM wecom_messages m WHERE m.msg_key=? AND m.bot_media_allowed AND m.message_at>now()-interval '10 minutes' AND m.direction='INBOUND' AND m.delivery_status<>'REDACTED'",key);
+  const key=botEventKey(botId(),raw.event_id);
+  const m=await optional("SELECT m.id,m.sender_userid,m.bot_actor_user_id FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE " + currentThreadSql() + " AND m.msg_key=? AND m.bot_media_allowed AND m.message_at>now()-interval '10 minutes' AND m.direction='INBOUND' AND m.delivery_status<>'REDACTED'",key);
   if(!m)throw new ApiError(404,"原件接收凭据已失效");
   const u=await resolveWecomUser(String(m.sender_userid));
   if(Number(u.id)!==Number(m.bot_actor_user_id))throw new ApiError(403,"成员绑定已变更");

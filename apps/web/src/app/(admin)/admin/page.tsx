@@ -1,29 +1,74 @@
 "use client";
-import {useEffect,useState} from "react";
+
+import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ClipboardList,CheckCircle2,Clock3,AlertTriangle,ArrowUpRight,Activity,UsersRound,PlayCircle,RefreshCcw,Mail,BarChart3} from "lucide-react";
-import {api,formatDate,display,typeMap,type RecordRow} from "@/lib/api";
+import {ArrowUpRight,BarChart3,ContactRound,RefreshCcw} from "lucide-react";
+import {api,display,formatDate,type RecordRow} from "@/lib/api";
 import {PageFrame,SummaryBand} from "@/components/DesignSystem";
-import {PageHeading,Status,Empty,Feedback} from "@/components/Ui";
-type Dash={total_tasks:number,pending:number,completed:number,need_review:number,overdue:number,works:number,people:number,customers:number,by_type:Array<{type:string,total:number,done:number}>,recent_tasks:RecordRow[]};
-export default function Dashboard(){
- const[data,setData]=useState<Dash|null>(null);const[error,setError]=useState("");const[loading,setLoading]=useState(true);
- async function load(){setLoading(true);setError("");try{setData(await api<Dash>("dashboard"));}catch(e){setError((e as Error).message);}finally{setLoading(false);}}
- useEffect(()=>{load()},[]);
- return <><PageHeading eyebrow="BUSINESS OVERVIEW" title="协同运营工作台" description="从任务下发到客户跟进，集中查看各环节进度。" actions={<div className="inline-actions" style={{margin:0}}><button onClick={load} className="btn" disabled={loading}><RefreshCcw size={15} className={loading?"spin":""}/> 刷新数据</button><Link className="btn btn-primary" href="/admin/tasks"><ClipboardList size={16}/> 进入任务中心</Link></div>}/>
- <Feedback error={error}/>
- <PageFrame kind="analytics" label="工作台总览">
-  <div className="overview-band"><div><span className="overview-kicker">运营待办</span><h2>当前需要关注的任务</h2><p>从消息进入会话，或打开统计查看处理进度。</p></div><div className="overview-links"><Link className="btn" href="/admin/messages"><Mail size={16}/> 企微消息</Link><Link className="btn" href="/admin/reports"><BarChart3 size={16}/> 运营统计</Link></div></div>
-  {data&&!loading&&<SummaryBand items={[
-    {label:"全部工单",value:data.total_tasks},{label:"待处理",value:data.pending},
-    {label:"待审核",value:data.need_review},{label:"已超时",value:data.overdue},{label:"已完成",value:data.completed}
-  ]}/>}
- <div className="data-grid"><div className="panel"><div className="panel-head"><div><div className="panel-title">任务完成情况</div><div className="panel-subtitle">按工单类型统计已完成 / 总量</div></div><Link className="btn btn-sm" href="/admin/tasks">查看任务 <ArrowUpRight size={14}/></Link></div><div className="panel-body">
- {loading&&!data?<p role="status" className="muted">正在读取统计…</p>:(data?.by_type||[]).length===0?<Empty message="暂未创建任务，先从内容素材开始"/>:data?.by_type.map((row,index)=><div className="progress-row" key={row.type}><span className="progress-name">{display(row.type,typeMap)}</span><div className="progress-bar" role="progressbar" aria-label={display(row.type,typeMap)} aria-valuemin={0} aria-valuemax={Math.max(1,row.total)} aria-valuenow={row.done}><div className={`progress-fill ${["","mint","orange","purple"][index%4]}`} style={{width:`${row.total?row.done/row.total*100:0}%`}}/></div><span className="progress-count">{row.done}/{row.total}</span></div>)}
- </div></div><div className="panel"><div className="panel-head"><div><div className="panel-title">关键业务对象</div><div className="panel-subtitle">从内容到客户的完整关联</div></div><Activity size={18} color="#6783b5"/></div><div className="panel-body">
- {[{name:"参与人员",value:data?.people,icon:UsersRound,href:"/admin/people"},{name:"已登记作品",value:data?.works,icon:PlayCircle,href:"/admin/works"},{name:"客户档案",value:data?.customers,icon:CheckCircle2,href:"/admin/customers"}].map(item=><Link href={item.href} className="todo-entry" key={item.name}><span className="todo-icon"><item.icon size={18}/></span><span className="todo-text"><b>{item.name}</b><small>点击查看关联业务记录</small></span><span className="tag-number">{item.value??"—"}</span></Link>)}
- <div className="info-note" style={{marginTop:14}}>首版抖音数据采用人工确认；企业微信通知须在配置真实应用凭据后才能发送。</div>
- </div></div></div>
- <div className="panel" style={{marginTop:19}}><div className="panel-head"><div><div className="panel-title">最新任务</div><div className="panel-subtitle">按任务生成时间倒序</div></div><Link className="btn btn-sm" href="/admin/tasks">查看全部</Link></div><div className="panel-body"><div className="table-wrap" role="region" aria-label="最新任务列表" tabIndex={0}><table><thead><tr><th>编号</th><th>任务名称</th><th>类别</th><th>执行人</th><th>状态</th><th>截止时间</th></tr></thead><tbody>{data?.recent_tasks.map(row=><tr key={String(row.id)}><td><Link href={`/admin/tasks?task=${row.id}`} className="code link-blue">{String(row.task_no)}</Link></td><td>{String(row.title)}</td><td>{display(row.type,typeMap)}</td><td>{String(row.assignee_name)}</td><td><Status value={row.status}/></td><td>{formatDate(row.due_at)}</td></tr>)}</tbody></table></div>{!loading&&data?.recent_tasks.length===0&&<Empty message="暂无任务记录"/>}</div></div>
- </PageFrame></>;
+import {Feedback,PageHeading} from "@/components/Ui";
+import styles from "./board.module.css";
+
+type Dashboard={customers:number;total_tasks:number;completed:number;paused:number;stopped:number;cancelled:number;open_sla_overdue:number;board:RecordRow[]};
+const columns=[["PENDING","待处理"],["REWORK","需返工"],["SUBMITTED","待审核"],["COMPLETED","已完成"]] as const;
+
+export default function Overview(){
+  const [data,setData]=useState<Dashboard|null>(null), [loading,setLoading]=useState(true), [error,setError]=useState("");
+  const [scope,setScope]=useState("customers");
+  const latest=useRef(0);
+  async function load(){
+    const version=++latest.current;
+    setLoading(true);setError("");
+    try{const next=await api<Dashboard>(scope==="customers"?"dashboard?scope=customers":"dashboard");if(version===latest.current)setData(next);}
+    catch(e){if(version===latest.current)setError((e as Error).message);}
+    finally{if(version===latest.current)setLoading(false);}
+  }
+  useEffect(()=>{void load();return()=>{latest.current++;};},[scope]);
+  return <PageFrame kind="analytics" label="客户工单看板">
+    <PageHeading title="客户与工单看板" description="查看企微客户、当前待办和超过 SLA 时限的未完成工单。" actions={
+      <div className="inline-actions">
+        <button className="btn" onClick={load} disabled={loading}><RefreshCcw size={15}/>刷新</button>
+        <Link className="btn btn-primary" href="/admin/customers"><ContactRound size={16}/>从客户派单</Link>
+      </div>}/>
+    <Feedback error={error}/>
+    <label>统计范围　<select className="filter-select" aria-label="看板统计范围" value={scope} onChange={e=>{setData(null);setScope(e.target.value);}}>
+      <option value="customers">客户工单</option><option value="all">全部工单</option>
+    </select></label>
+    <SummaryBand items={[
+      {label:"客户档案",value:data?.customers??"—"},
+      {label:"全部工单",value:data?.total_tasks??"—"},
+      {label:"未结工单 SLA 超时",value:data?<Link className="link-blue" aria-label={"查看 "+data.open_sla_overdue+" 张未结 SLA 超时工单"}
+        href={"/admin/tasks?sla=OPEN_BREACHED"+(scope==="customers"?"&scope=customers":"")}>{data.open_sla_overdue}</Link>:"—"},
+      {label:"审核已完成",value:data?.completed??"—"},
+    ]}/>
+    <div className="panel-head"><h2 className="panel-title">工单进度</h2>
+      <Link className="btn btn-sm" href={scope==="customers"?"/admin/reports?scope=customers":"/admin/reports"}><BarChart3 size={15}/>统计分析</Link></div>
+    <div className={styles.board} aria-busy={loading}>
+      {columns.map(([status,label])=>{
+        const cards=data?.board.filter(t=>t.status===status)??[];
+        return <section key={status} className={styles.column} data-status={status} aria-label={label+"工单"}>
+          <h3 className={styles.columnTitle}><Link href={"/admin/tasks?status="+status+(scope==="customers"?"&scope=customers":"")}>
+            {label}<span>{data?Number(cards[0]?.column_total??0):"—"}</span><ArrowUpRight size={15}/>
+          </Link></h3>
+          {cards.map(row=><Link className={styles.card} key={String(row.id)} href={"/admin/tasks?task="+row.id}>
+            <small>{String(row.task_no)}{row.priority!=="NORMAL"&&" · "+display(row.priority)}</small>
+            <strong>{String(row.title)}</strong>
+            {Boolean(row.customer_name)&&<span>客户 · {String(row.customer_name)}</span>}
+            <span>{String(row.assignee_name)} · {formatDate(row.due_at)} 截止</span>
+          </Link>)}
+          {!cards.length&&<p className={styles.empty}>{loading?"正在读取…":data?"暂无该状态工单":"暂未取得数据"}</p>}
+        </section>;
+      })}
+    </div>
+    {data&&(data.paused+data.stopped+data.cancelled)>0&&<div className={styles.other} aria-label="暂停及关闭的工单">
+      {([["PAUSED","已暂停",data.paused],["STOPPED","已终止",data.stopped],["CANCELLED","已取消",data.cancelled]] as const)
+        .filter(([, ,count])=>count>0).map(([status,label,count])=><Link key={status} className="link-blue"
+          href={"/admin/tasks?status="+status+(scope==="customers"?"&scope=customers":"")}>{label} {count}</Link>)}
+    </div>}
+    <nav aria-label="客户业务入口" className={styles.shortcuts}>
+      <Link className="btn" href="/admin/people">企微组织架构</Link>
+      <Link className="btn" href="/admin/kf">回复客服来信</Link>
+      <Link className="btn" href="/admin/comments">从评论定位客户</Link>
+      <Link className="btn" href="/admin/sla">配置 SLA 提醒</Link>
+    </nav>
+  </PageFrame>;
 }

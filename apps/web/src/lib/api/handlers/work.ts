@@ -96,20 +96,6 @@ async function createOfficialCommentTask(
   return taskId;
 }
 
-export async function workList(ctx: Ctx): Promise<Row[]> {
-  requireAdmin(caller(ctx));
-  return list(
-    "SELECT w.*,p.name AS author_name FROM works w JOIN people p ON p.id=w.author_person_id ORDER BY w.id DESC LIMIT 500",
-  );
-}
-
-export async function commentList(ctx: Ctx): Promise<Row[]> {
-  requireAdmin(caller(ctx));
-  return list(
-    "SELECT c.*,w.work_url FROM comments c JOIN works w ON w.id=c.work_id ORDER BY c.id DESC LIMIT 500",
-  );
-}
-
 export async function workComments(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   return list("SELECT * FROM comments WHERE work_id=? ORDER BY id DESC", pathId(ctx.params.id));

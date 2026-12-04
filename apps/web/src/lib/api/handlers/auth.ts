@@ -1,3 +1,4 @@
+import { wecomMemberSql } from "../wecom-member";
 import bcrypt from "bcryptjs";
 import { bool, list, one, optional, str } from "../db";
 import { ApiError } from "../errors";
@@ -13,8 +14,18 @@ export async function readiness() {
   try {
     const row = await one(
       "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.socialtask_job_leases') IS NOT NULL AND to_regclass('public.socialtask_attachment_uploads') IS NOT NULL AND to_regprocedure('public.socialtask_finish_upload(bigint,uuid,text,text,text,text,bigint)') IS NOT NULL AND to_regprocedure('public.socialtask_bootstrap_admin(text,text)') IS NOT NULL AND to_regprocedure('public.socialtask_publish_batch(bigint,bigint,text,timestamptz,timestamptz,timestamptz,integer,integer,text,jsonb,jsonb)') IS NOT NULL AND to_regprocedure('public.socialtask_queue_wecom_broadcast(bigint,uuid,text,bigint,bigint,text,jsonb)') IS NOT NULL AND to_regprocedure('public.socialtask_ticket_change(bigint,integer,bigint,text,jsonb,boolean)') IS NOT NULL AND to_regprocedure('public.socialtask_bot_claim_message(text,uuid)') IS NOT NULL AND to_regprocedure('public.socialtask_create_service_ticket(bigint,bigint,bigint,jsonb,jsonb,jsonb)') IS NOT NULL " +
-        "AND to_regprocedure('public.socialtask_delete_task(bigint,bigint,integer)') IS NOT NULL " +
-        "AND to_regprocedure('public.socialtask_dispatch_contact_round(bigint,bigint,bigint,timestamptz,integer,jsonb)') IS NOT NULL AS ready",
+      "AND to_regprocedure('public.socialtask_delete_task(bigint,bigint,integer)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_directory_page(uuid,integer,jsonb,jsonb,integer,text,boolean)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_wecom_member_available(public.people,text)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_claim_member_corp(bigint,bigint,text,text)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_import_content_page(bigint,text,jsonb,jsonb)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_work_native_key(text,text,text)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_review_publish_claim(bigint,bigint,bigint,text,text)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_customer_ticket_batch(bigint,uuid,text,text,jsonb,jsonb,jsonb,jsonb,bigint,text)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_redispatch_customer_ticket(bigint,bigint,text)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_apply_kf_page(text,text,text,boolean,jsonb,bigint)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_claim_kf_reply(text,text,text,text,bigint)') IS NOT NULL " +
+      "AND to_regprocedure('public.socialtask_dispatch_contact_round(bigint,bigint,bigint,timestamptz,integer,jsonb)') IS NOT NULL AS ready",
     );
     if (!bool(row.ready)) throw new Error("schema");
     await verifyAttachmentBucket();
@@ -66,7 +77,7 @@ export function me(ctx: DispatchCtx) {
 export async function resolveWecomUser(userid: string) {
   if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(userid)) throw new ApiError(403, "企业微信身份未获授权");
   const rows = await list(
-    "SELECT u.*,p.status AS person_status,p.wecom_userid AS bound_userid FROM people p LEFT JOIN users u ON u.person_id=p.id WHERE p.wecom_userid=?",
+    "SELECT u.*,p.status AS person_status,p.wecom_userid AS bound_userid FROM people p LEFT JOIN users u ON u.person_id=p.id WHERE p.wecom_userid=? AND " + wecomMemberSql("p"),
     userid,
   );
   if (rows.length !== 1) throw new ApiError(403, "企业微信身份未获授权");

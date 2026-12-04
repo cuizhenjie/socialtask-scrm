@@ -1,41 +1,71 @@
 "use client";
-import {useEffect,useState,type FormEvent} from "react";
-import {MessageCirclePlus,ExternalLink,RefreshCcw} from "lucide-react";
-import {api,jsonPost,dateInputFuture,type RecordRow} from "@/lib/api";
-import {useRows,useAction} from "@/lib/hooks";
-import {PageHeading,Empty,Modal,Field,Feedback,SubmitButton,Status,Table,DateCell} from "@/components/Ui";
-import {PageFrame} from "@/components/DesignSystem";
-export default function Works(){
- const [search,setSearch]=useState("");const [listFilter,setListFilter]=useState("");
- const{rows,loading,error,reload}=useRows("works");const action=useAction();const[show,setShow]=useState(false);const[selected,setSelected]=useState<RecordRow|null>(null);const[people,setPeople]=useState<RecordRow[]>([]);
- const[assistantId,setAssistantId]=useState("");const[commentText,setCommentText]=useState("");const[deadline,setDeadline]=useState(dateInputFuture(8));
- useEffect(()=>{api<RecordRow[]>("people/assignees").then(ps=>setPeople(ps.filter(p=>p.person_type==="assistant"))).catch(()=>{});},[]);
- async function submit(e:FormEvent){e.preventDefault();const result=await action.run(()=>jsonPost(`works/${selected?.id}/comment-tasks`,{assistantId:Number(assistantId),commentText,deadline:new Date(deadline).toISOString()}),"已派发官方评论任务");if(result){setShow(false);reload();}}
- const query=search.trim().toLocaleLowerCase();
- const visible=rows.filter(row=>(!listFilter||String(row.verify_status??"")===listFilter)&&(!query||[row.id,`W${row.id}`,row.author_name,row.work_url].some(value=>String(value??"").toLocaleLowerCase().includes(query))));
- return <><PageHeading eyebrow="PUBLISHED CONTENT" title="作品管理" description="作品由执行人回传链接自动建档；审核通过后才能创建官方评论任务。" actions={<button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button>}/>
- <PageFrame kind="table" label="作品列表">
-  <div className="table-toolbar"><div className="filters">
-   <input type="search" className="filter-input" aria-label="搜索作品" placeholder="作品编号、作者或作品链接" value={search} onChange={e=>setSearch(e.target.value)}/>
-   <select className="filter-select" aria-label="审核状态" value={listFilter} onChange={e=>setListFilter(e.target.value)}><option value="">全部审核状态</option>{Object.entries({"PENDING": "待核验", "VERIFIED": "已核验", "REJECTED": "已驳回"}).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
-   {(search||listFilter)&&<button type="button" className="btn btn-sm" onClick={()=>{setSearch("");setListFilter("");}}>清除筛选</button>}
-  </div></div>
-  <Feedback error={error||action.error} message={action.message}/>
-  <div aria-busy={loading}>
-   {loading?<p className="muted" role="status">加载作品中…</p>:!error&&<>
-    <p className="muted small" role="status">显示 {visible.length} / {rows.length} 条已载入记录</p>
-    {visible.length===0?<Empty message={query||listFilter?"没有符合当前筛选的记录。":"暂无登记作品。发布任务审核后可在这里管理作品。"}/>:<Table head={["作品编号","发布账号","作品地址","审核状态","建档时间","操作"]} rows={visible.map(w=>[
- <span className="code" key="id">W{String(w.id)}</span>,String(w.author_name),<a key="url" className="link-blue" href={String(w.work_url)} target="_blank" rel="noopener noreferrer">打开抖音作品 <ExternalLink size={13}/></a>,<Status value={w.verify_status} key="status"/>,<DateCell value={w.created_at} key="time"/>,w.verify_status==="VERIFIED"?<button className="btn btn-sm" key="action" onClick={()=>{setSelected(w);setShow(true);action.reset()}}><MessageCirclePlus size={14}/> 下发官方评论</button>:<span key="waiting" className="muted small">待人工核验</span>
- ])}/>}
-   </>}
-  </div>
- </PageFrame>
- {show&&<Modal title={`向作品 W${selected?.id} 下发官方评论`} onClose={()=>setShow(false)}><form onSubmit={submit}>
- <div className="info-note">官方助理须使用真实的官方身份发布评论。系统不会自动在抖音评论区发表评论。</div>
- <Field label="选择官方助理"><select required value={assistantId} onChange={e=>setAssistantId(e.target.value)}><option value="">请选择</option>{people.map(p=><option key={String(p.id)} value={String(p.id)}>{String(p.person_no)} · {String(p.name)}</option>)}</select></Field>
- <Field label="需要发布的评论（须事先核实真实性）"><textarea required value={commentText} onChange={e=>setCommentText(e.target.value)}/></Field>
- <Field label="截止时间"><input required type="datetime-local" value={deadline} onChange={e=>setDeadline(e.target.value)}/></Field>
- <Feedback error={action.error}/><div className="form-actions"><button type="button" className="btn" onClick={()=>setShow(false)}>取消</button><SubmitButton busy={action.busy}>下发评论任务</SubmitButton></div>
- </form></Modal>}
- </>;
+import { useState } from "react";
+import { RefreshCcw } from "lucide-react";
+import { PageFrame } from "@/components/DesignSystem";
+import { DateCell, Empty, Feedback, Field, Modal, PageHeading, Table } from "@/components/Ui";
+import { jsonPost, type RecordRow } from "@/lib/api";
+import { useAction, useRows } from "@/lib/hooks";
+import { ArchiveImport, ArchiveLink, ArchivePager, useArchiveRows } from "./ArchiveTools";
+
+function PublishClaims({ work, close, refresh }: { work: RecordRow; close: () => void; refresh: () => void }) {
+  const claims = useRows("works/" + work.id + "/publish-claims");
+  const [selected, setSelected] = useState("");
+  const [reason, setReason] = useState("");
+  const action = useAction();
+  const choice = claims.rows.find(r => String(r.id) === selected);
+  const evidence = choice ?? claims.rows[0];
+  async function review(decision: "APPROVED" | "REJECTED") {
+    if (!choice || reason.trim().length < 4 || action.busy) return;
+    const result = await action.run(() => jsonPost("works/" + work.id + "/publish-claims/" + choice.id + "/review", { decision, reason }),
+      decision === "APPROVED" ? "已确认归属，执行人可重新提交。" : "已驳回归属申请。");
+    if (result) { setSelected(""); setReason(""); await claims.reload(); refresh(); }
+  }
+  return <Modal title="核对作品发布归属" onClose={close}>
+    {evidence && <><p>{String(evidence.source_title || "作品 W" + work.id)}　<ArchiveLink row={evidence}/></p>
+      <p className="small muted">来源作者　{String(evidence.source_author || "未提供昵称")} · {String(evidence.source_author_uid || "未提供 UID")}</p></>}
+    {claims.rows.length > 0 && <>
+      <Field label="申请的执行人和发布工单"><select value={selected} onChange={e => { setSelected(e.target.value); setReason(""); }}>
+        <option value="">请选择申请</option>{claims.rows.map(r => <option key={String(r.id)} value={String(r.id)}>
+          {String(r.employee)} · {String(r.person_no)} · {String(r.task_no)} · {String(r.task_title)}</option>)}</select>
+      </Field>
+      <Field label="核验依据" tip="核对来源作品和执行人提供的发布证据后，记录确认或驳回的依据。">
+        <textarea required minLength={4} maxLength={500} value={reason} onChange={e => setReason(e.target.value)}/>
+      </Field>
+      <div className="form-actions">
+        <button type="button" className="btn" disabled={!choice || reason.trim().length < 4 || action.busy} onClick={() => review("REJECTED")}>驳回申请</button>
+        <button type="button" className="btn btn-primary" disabled={!choice || reason.trim().length < 4 || action.busy} onClick={() => review("APPROVED")}>确认归属</button>
+      </div>
+    </>}
+    {claims.loading && <p role="status">正在加载申请…</p>}
+    {!claims.loading && !claims.error && !claims.rows.length && <p>该作品的归属申请均已处理。</p>}
+    <Feedback error={claims.error || action.error} message={action.message}/>
+  </Modal>;
+}
+
+export default function Works() {
+  const [q, setQ] = useState("");
+  const [claimWork, setClaimWork] = useState<RecordRow | null>(null);
+  const archive = useArchiveRows("works", { q });
+  return <><PageHeading eyebrow="数据治理" title="作品管理" description="检索已采集和已回传的作品，查看关联评论。"
+    actions={<ArchiveImport reload={archive.reload}/>}/>
+    <PageFrame kind="table" label="作品列表">
+      <div className="table-toolbar"><input className="filter-input" type="search" aria-label="搜索作品"
+        placeholder="标题、作者、来源 ID 或链接" value={q} onChange={e => setQ(e.target.value)}/>
+        <button className="btn" onClick={archive.reload} disabled={archive.loading}><RefreshCcw size={14}/>刷新</button>
+      </div>
+      <Feedback error={archive.error}/>
+      {archive.loading ? <p role="status" className="muted">加载作品中…</p> : !archive.error && <>
+        {archive.rows.length ? <Table head={["作品", "渠道 / 来源 ID", "作者", "原始链接", "发布或建档时间", "关联评论"]} rows={archive.rows.map(w => [
+          <strong key="title">{String(w.source_title || "作品 W" + w.id)}</strong>,
+          <div key="source">{String(w.platform)}<br/><small>{String(w.platform_work_id || "执行回传")}</small></div>,
+          <div key="author">{String(w.author_name || "—")}{Boolean(w.source_author_uid) && <small> · {String(w.source_author_uid)}</small>}</div>,
+          <ArchiveLink key="url" row={w}/>, <DateCell key="date" value={w.published_at || w.created_at}/>,
+          <div key="actions" className="row-actions"><a className="link-blue" href={"/admin/comments?workId=" + w.id}>{String(w.comment_count || 0)} 条评论</a>
+            {Number(w.pending_publish_claims)>0 && <button type="button" className="btn btn-sm" onClick={() => setClaimWork(w)}>核对发布归属（{String(w.pending_publish_claims)}）</button>}</div>,
+        ])}/> : <Empty message={q ? "没有匹配的作品。" : "可导入采集服务导出的作品和评论。"} />}
+        <ArchivePager {...archive}/>
+      </>}
+    </PageFrame>
+    {claimWork && <PublishClaims work={claimWork} close={() => setClaimWork(null)} refresh={archive.reload}/>}
+  </>;
 }

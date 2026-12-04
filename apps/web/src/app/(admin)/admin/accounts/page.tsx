@@ -1,5 +1,5 @@
-import Accounts from "@/components/sections/Accounts";
+import {redirect} from "next/navigation";
 
-export default function Page() {
-  return <Accounts />;
+export default function Page(){
+  redirect("/admin/customers");
 }

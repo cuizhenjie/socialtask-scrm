@@ -15,11 +15,11 @@ from playwright.sync_api import expect, sync_playwright
 
 WIDTHS = {"desktop": (1440, 960), "mobile": (390, 844)}
 ADMIN = [
-    ("overview", "/admin", "协同运营工作台|运营总览"),
-    ("messages", "/admin/messages", "私信工作台|聚合消息工作台"),
+    ("overview", "/admin", "客户与工单看板"),
+    ("messages", "/admin/messages", "企微内部消息"),
     ("kf", "/admin/kf", "微信客服会话"),
     ("tasks", "/admin/tasks", "工单中心"),
-    ("people", "/admin/people", "人员.*分组.*标签"),
+    ("people", "/admin/people", "组织通讯录"),
     ("customers", "/admin/customers", "客户档案"),
     ("content", "/admin/content", "内容素材"),
     ("batches", "/admin/batches", "发布批次"),
@@ -66,7 +66,8 @@ def main():
         )
         for kind, (width, height) in WIDTHS.items():
             context = browser.new_context(
-                viewport={"width": width, "height": height}, device_scale_factor=1,
+                viewport={"width": width, "height": height},
+                **({"user_agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0 wxwork/4.1"} if kind=="mobile" else {}), device_scale_factor=1,
                 is_mobile=kind == "mobile", has_touch=kind == "mobile",
                 locale="zh-CN", timezone_id="Asia/Shanghai", reduced_motion="reduce",
                 service_workers="block",
@@ -148,7 +149,8 @@ def main():
             context.close()
 
             context = browser.new_context(
-                viewport={"width": width, "height": height}, device_scale_factor=1,
+                viewport={"width": width, "height": height},
+                **({"user_agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0 wxwork/4.1"} if kind=="mobile" else {}), device_scale_factor=1,
                 is_mobile=kind == "mobile", has_touch=kind == "mobile",
                 locale="zh-CN", timezone_id="Asia/Shanghai", reduced_motion="reduce",
                 service_workers="block",

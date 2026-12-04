@@ -16,12 +16,38 @@ const api={display:(x,map)=>map?.[String(x)]||labels[x]||String(x??'—'),stateM
 const rows=[{id:1,person_id:11,person_name:'林明远',peer_userid:'fixture-member-01',group_name:'内容运营组',last_message:'请确认冬季素材发布需求和版本。',last_message_at:'11-26 10:24',unread_count:0},{id:2,person_id:12,person_name:'王欣然',peer_userid:'fixture-member-02',group_name:'客服组',last_message:'请核对工单所需的材料。',last_message_at:'11-26 09:47',unread_count:3},{id:3,person_id:13,person_name:'张子铭',peer_userid:'fixture-member-03',group_name:'内容运营组',last_message:'这个工单预计什么时间完成？',last_message_at:'11-25 18:02',unread_count:1},{id:4,person_id:14,person_name:'刘思琪',peer_userid:'fixture-member-04',group_name:'客服组',last_message:'收到，稍后提交处理记录。',last_message_at:'11-25 16:20',unread_count:0},{id:5,person_id:15,person_name:'陈嘉豪',peer_userid:'fixture-member-05',group_name:'发布组',last_message:'已完成素材核对。',last_message_at:'11-24 17:35',unread_count:0}];
 const messages=[{id:1,direction:'INBOUND',message_type:'text',content:'你好，请确认本周冬季素材发布需求：\n1. 内容主题是否按冬季新品执行？\n2. 主图和短视频是否需要调整？',message_at:'11-26 10:16'},{id:2,direction:'OUTBOUND',message_type:'text',content:'收到，我会核对当前工单中的内容要求，并将更新结果同步给你。',message_at:'11-26 10:20'},{id:3,direction:'INBOUND',message_type:'text',content:'好的，麻烦把新版素材的要求补充到工单。',message_at:'11-26 10:22'},{id:4,direction:'OUTBOUND',message_type:'text',content:'已登记跟进事项。请以工单中的最新版本为准。',message_at:'11-26 10:24'}];
 const tasks=[{id:42,task_no:'TKT-2026-0042',title:'冬季新品素材版本确认',type:'SERVICE_TICKET',assignee_name:'林明远',status:'PENDING',due_at:'11-27 18:00',overdue_at:null},{id:43,task_no:'PUB-2026-0043',title:'本周作品发布与证据提交',type:'PUBLISH',assignee_name:'林明远',status:'SUBMITTED',due_at:'11-27 12:00'},{id:44,task_no:'TKT-2026-0044',title:'服务工单处理记录核验',type:'SERVICE_TICKET',assignee_name:'林明远',status:'COMPLETED',due_at:'11-25 18:00'}];
-const dash={total_tasks:128,pending:21,completed:91,need_review:12,overdue:4,works:39,people:26,customers:83,by_type:[{type:'SERVICE_TICKET',total:42,done:32},{type:'PUBLISH',total:28,done:22},{type:'OFFICIAL_COMMENT',total:16,done:12},{type:'CONTACT_AUTHOR',total:15,done:10},{type:'CONTACT_ASSISTANT',total:14,done:9},{type:'FOLLOWUP',total:13,done:6}],recent_tasks:tasks};
-const fixtureStates=name=>({AdminShell:[false,false],Dashboard:[dash,'',false],LoginPage:['','',false,'',true,'/api/auth/wecom/start'],MobileHome:[tasks,'',false,'ALL'],Messages:[scenario==='notifications'?'outbox':'inbox','',scenario==='empty'?null:rows[0],scenario==='empty'?[]:messages,scenario==='empty'?[]:rows,false,'','',{callback_configured:true,outbound_enabled:true},false,scenario!=='messages-list',[{id:11,name:'林明远',person_type:'support'}],scenario==='modal',{title:'企业微信协助请求 · 林明远',description:messages[2].content,assigneeId:'11',priority:'NORMAL',deadline:'2026-11-27T18:00',sourceMessageId:3},scenario!=='empty',false,scenario==='empty'?[]:[{id:101,task_no:'TKT-FIXTURE-101',title:'模拟关联工单',status:'PENDING',assignee_name:'林明远',due_at:'2026-11-27T10:00:00Z'}],false,'']})[name]||[];
-const modules=new Map();
+const dash={
+  customers:83,total_tasks:128,completed:91,paused:2,stopped:1,cancelled:0,open_sla_overdue:4,
+  board:[
+    [42,'PENDING','核对客户需求',21],[45,'REWORK','补充客户反馈',3],
+    [43,'SUBMITTED','审核处理结果',10],[44,'COMPLETED','完成客户回访',91],
+  ].map(([id,status,title,column_total])=>({id,status,title,column_total,task_no:'TKT-'+id,priority:'NORMAL',
+    customer_name:'样例客户',assignee_name:'林明远',due_at:'11-27 18:00'})),
+};
+const fixtureStates=name=>({AdminShell:[false,false],Overview:[dash,false,'','customers'],LoginPage:['','',false,'',true,'/api/auth/wecom/start'],MobileHome:[tasks,'',false,'ALL'],Messages:[scenario==='notifications'?'outbox':'inbox','',scenario==='empty'?null:rows[0],scenario==='empty'?[]:messages,scenario==='empty'?[]:rows,false,'','',{callback_configured:true,outbound_enabled:true},false,scenario!=='messages-list',[{id:11,name:'林明远',person_type:'support'}],scenario==='modal',{title:'企业微信协助请求 · 林明远',description:messages[2].content,assigneeId:'11',priority:'NORMAL',deadline:'2026-11-27T18:00',sourceMessageId:3},false,true,'',scenario!=='empty',false,scenario==='empty'?[]:[{id:101,task_no:'TKT-FIXTURE-101',title:'模拟关联工单',status:'PENDING',assignee_name:'林明远',due_at:'2026-11-27T10:00:00Z'}],false,'']})[name]||[];
+const modules=new Map(),routeStyles=new Map();
+function loadStylesheet(file){
+ const css=fs.readFileSync(file,'utf8');
+ if(!file.endsWith('.module.css')){routeStyles.set(file,css);return {};}
+ const webRequire=require('node:module').createRequire(path.join(WEB,'package.json'));
+ const postcss=webRequire('postcss'),local=webRequire('next/dist/compiled/postcss-modules-local-by-default');
+ const scope=webRequire('next/dist/compiled/postcss-modules-scope');
+ const moduleId=path.relative(SRC,file).replace(/[^a-z0-9_-]/gi,'_');
+ const sheet=postcss([local(),scope({generateScopedName:key=>moduleId+'_'+key})]).process(css,{from:file}).sync().root;
+ const names={};
+ sheet.walkRules(':export',rule=>{rule.walkDecls(decl=>{names[decl.prop]=decl.value;});rule.remove();});
+ routeStyles.set(file,sheet.toString());
+ return names;
+}
 const hooks={useRows:()=>({rows:[],loading:false,error:'',reload(){}}),useAction:()=>({busy:false,error:'',message:'',run(){},reset(){}})};
 function load(file){file=path.resolve(file);if(modules.has(file))return modules.get(file).exports;const mod={exports:{}};modules.set(file,mod);const src=typescript.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:typescript.ModuleKind.CommonJS,target:typescript.ScriptTarget.ES2022,jsx:typescript.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const req=(name)=>{
- if(name==='react')return react;if(name==='react/jsx-runtime')return h;if(name==='next/link')return {__esModule:true,default:({children,href,...props})=>jsx('a',{...props,href,children})};if(name==='next/navigation')return {usePathname:()=>route,useRouter:()=>({replace(){},refresh(){}})};if(name==='lucide-react')return icons;if(name==='@/lib/api')return api;if(name==='@/lib/hooks')return hooks;if(name==='@/lib/login-return')return {afterLoginPath:()=>'/admin',cardReturnPath:()=>null};if(name.endsWith('AuthGate'))return {AuthGate:({children})=>children};if(name.startsWith('@/'))return load(path.join(SRC,name.slice(2)+'.tsx'));if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name+'.tsx'));throw Error('unsupported fixture import '+name);};
+ if(name==='react')return react;if(name==='react/jsx-runtime')return h;if(name==='next/link')return {__esModule:true,default:({children,href,...props})=>jsx('a',{...props,href,children})};if(name==='next/navigation')return {usePathname:()=>route,useRouter:()=>({replace(){},refresh(){}})};if(name==='lucide-react')return icons;if(name==='@/lib/api')return api;if(name==='@/lib/hooks')return hooks;if(name==='@/lib/login-return')return {afterLoginPath:()=>'/admin',cardReturnPath:()=>null};if(name.endsWith('AuthGate'))return {AuthGate:({children})=>children};if(name.startsWith('@/') || name.startsWith('.')){
+   const target=name.startsWith('@/')?path.join(SRC,name.slice(2)):path.resolve(path.dirname(file),name);
+   if(target.endsWith('.css'))return loadStylesheet(target);
+   if(path.extname(target))return load(target);
+   return load(fs.existsSync(target+'.tsx')?target+'.tsx':target+'.ts');
+ }
+ throw Error('unsupported fixture import '+name);};
  vm.runInNewContext('(function(require,module,exports){'+src+'\n})',{console,window:{location:{search:''}},navigator:{userAgent:''},URLSearchParams,TextEncoder,document:{},setTimeout})(req,mod,mod.exports);return mod.exports;
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -30,11 +56,12 @@ function render(node){if(node==null||typeof node==='boolean')return '';if(Array.
  const open='<'+type+(attrs?' '+attrs:'')+'>';return ['input','img','br','hr','meta','link'].includes(type)?open:open+(type==='textarea'?esc(props.value||''):render(props.children))+'</'+type+'>';
 }
 const preflight='*,::before,::after{box-sizing:border-box;border-width:0;border-style:solid}body,h1,h2,h3,p,dl,dd{margin:0}h1,h2,h3{font-size:inherit;font-weight:inherit}button,input,select,textarea{font-family:inherit;font-size:100%;margin:0;padding:0;color:inherit}button{background-color:transparent;background-image:none}svg{display:inline-block;vertical-align:middle}a{color:inherit;text-decoration:inherit}';
-function html(which,legacy){scenario=which;id=0;modules.clear();let app;
+function html(which,legacy){scenario=which;id=0;modules.clear();routeStyles.clear();let app;
  if(which==='login')app=jsx(load(path.join(SRC,'app/login/page.tsx')).default,{});
  else if(which==='mobile')app=jsx(load(path.join(SRC,'app/m/page.tsx')).default,{});
  else {route=which==='dashboard'?'/admin':'/admin/messages';const Shell=load(path.join(SRC,'components/AdminShell.tsx')).AdminShell;const Page=which==='dashboard'?load(path.join(SRC,'app/(admin)/admin/page.tsx')).default:load(path.join(SRC,'components/sections/Messages.tsx')).default;app=jsx(Shell,{children:jsx(Page,{})});}
- const body=render(app),css=preflight+'\n'+fs.readFileSync(legacy,'utf8')+'\n'+fs.readFileSync(path.join(SRC,'app/redesign.css'),'utf8');
+ const body=render(app),css=preflight+'\n'+fs.readFileSync(legacy,'utf8')+'\n'+fs.readFileSync(path.join(SRC,'app/redesign.css'),'utf8')+'\n'+
+   (which==='dashboard'?fs.readFileSync(path.join(SRC,'app/workspace-system.css'),'utf8'):'')+'\n'+[...routeStyles.values()].join('\n');
  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SocialTask · 离线布局样例</title><style>'+css+'</style></head><body>'+body+'<div style="position:fixed;right:5px;bottom:4px;z-index:200;pointer-events:none;background:#132746;color:white;font:10px/1.4 sans-serif;padding:3px 6px;border-radius:4px;opacity:.88">OFFLINE FIXTURE / 模拟数据</div></body></html>';
 }
 const which=process.argv[2]||'messages';if(!['messages','messages-list','dashboard','mobile','login','modal','notifications','empty'].includes(which))throw Error('unknown scenario');process.stdout.write(html(which,process.env.UI_LEGACY_CSS||path.join(SRC,'app/globals.css')));

@@ -1,3 +1,5 @@
+import { wecomMemberSql } from "../wecom-member";
+import { wecomCorpId } from "../wecom-client";
 import {sha256} from "../context";
 import {bool,json,list,num,optional,required} from "../db";
 import type {Ctx} from "../dispatch";
@@ -21,7 +23,7 @@ async function recipients(ctx:Ctx) {
   const group=scopeId(ctx.body?.groupId),tag=scopeId(ctx.body?.tagId);
   if (group===null&&tag===null) throw new ApiError(400,"须明确选择人员分组或标签");
   const rows=await list(
-    "SELECT p.id,p.name,p.wecom_userid AS userid FROM people p WHERE p.status='ACTIVE' AND lower(p.wecom_userid)<>'@all' AND p.wecom_userid ~ '^[A-Za-z0-9_.@-]{1,128}$' "
+    "SELECT p.id,p.name,p.wecom_userid AS userid FROM people p WHERE " + wecomMemberSql("p") + " AND p.wecom_userid ~ '^[A-Za-z0-9_.@-]{1,128}$' "
       +"AND (?::bigint IS NULL OR EXISTS(SELECT FROM people_groups g WHERE g.id=? AND g.name=p.group_name)) "
       +"AND (?::bigint IS NULL OR EXISTS(SELECT FROM people_tag_links l WHERE l.person_id=p.id AND l.tag_id=?)) ORDER BY p.id LIMIT 101",
     group,group,tag,tag,
@@ -29,7 +31,7 @@ async function recipients(ctx:Ctx) {
   if (rows.length>100) throw new ApiError(400,"每次最多 100 位，请缩小分组和标签范围");
   const members=rows.map(row=>({id:num(row.id),name:String(row.name),userid:String(row.userid)}));
   if(new Set(members.map(m=>m.userid.toLowerCase())).size!==members.length) throw new ApiError(409,"接收范围存在重复企微绑定，请先核对人员档案");
-  return {group,tag,members,selection:sha256(json([group,tag,members.map(({id,userid})=>[id,userid])]))};
+  return {group,tag,members,selection:sha256(json([wecomCorpId(),group,tag,members.map(({id,userid})=>[id,userid])]))};
 }
 
 export async function previewInternalBroadcast(ctx:Ctx) {
@@ -49,8 +51,8 @@ export async function queueInternalBroadcast(ctx:Ctx) {
   if (!members.length||ctx.body.selection!==selection) throw new ApiError(409,"接收范围为空或已变化，请重新预览");
   const fingerprint=sha256(json([selection,content]));
   const queued=await optional(
-    "SELECT * FROM public.socialtask_queue_wecom_broadcast(?,?::uuid,?,?::bigint,?::bigint,?,?::jsonb)",
-    user.id,requestId,fingerprint,group,tag,content,json(members.map(({id,userid})=>({id,userid}))),
+    "SELECT * FROM public.socialtask_queue_wecom_broadcast_scoped(?,?,?::uuid,?,?::bigint,?::bigint,?,?::jsonb)",
+    wecomCorpId(),user.id,requestId,fingerprint,group,tag,content,json(members.map(({id,userid})=>({id,userid}))),
   );
   if (!queued) throw new ApiError(409,"接收范围或请求内容已变化，请重新预览");
   return {queued:num(queued.queued),replayed:bool(queued.replayed),requestId};

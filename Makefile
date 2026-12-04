@@ -5,7 +5,7 @@ READY=node -e "fetch('http://127.0.0.1:3000/api/v1/ready',{signal:AbortSignal.ti
 # Offline QA gates for the isolated Next.js/PGlite harness (no WeCom, no production workspace).
 QA_RUNTIME=SOCIALTASK_WORKBENCH_QA=1 SOCIALTASK_REMINDERS_QA=1 SOCIALTASK_WECOM_QA=1 SOCIALTASK_BOT_QA=1
 # Browser gates need Python Playwright + Chromium, so they live in `test-browser` and never in `test`.
-QA_BROWSER=SOCIALTASK_UI_QA=1 SOCIALTASK_FULL_UI_QA=1 SOCIALTASK_WECOM_UI_QA=1 SOCIALTASK_WECOM_BOT_UI_QA=1
+QA_BROWSER=SOCIALTASK_ARCHIVE_UI_QA=1 SOCIALTASK_UI_QA=1 SOCIALTASK_FULL_UI_QA=1 SOCIALTASK_WECOM_UI_QA=1 SOCIALTASK_WECOM_BOT_UI_QA=1
 QA_EVIDENCE_DIRS=QA_EVIDENCE_DIR=$${QA_EVIDENCE_DIR:-qa-evidence-socialtask} QA_FULL_UI_DIR=$${QA_FULL_UI_DIR:-/tmp/socialtask-full-ui} QA_WECOM_UI_DIR=$${QA_WECOM_UI_DIR:-/tmp/socialtask-wecom-ui}
 # The WeCom bot worker needs Node >= 22 (workers/wecom-bot/package.json engines); CI runs it on Node 24.
 BOT_DEPS=workers/wecom-bot/node_modules
@@ -38,6 +38,9 @@ test:
 	node --experimental-strip-types scripts/check-login-return.mjs
 	node --experimental-strip-types scripts/check-wecom-oauth.mjs
 	python3 scripts/check-contract.py
+	node --test scripts/test-content-collector.mjs
+	node scripts/test-wecom-directory.mjs
+	node scripts/test-wecom-member-scope.mjs
 	@test -d $(BOT_DEPS) || npm ci --prefix workers/wecom-bot --no-audit --no-fund --include=dev
 	$(QA_RUNTIME) SOCIALTASK_BOT_WIRE_QA=1 node scripts/test-next-runtime.mjs
 	npm test --prefix plugins/dsh-socialtask

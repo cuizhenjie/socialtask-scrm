@@ -562,12 +562,12 @@ def main():
     # NODE 11: Full Browser UI Walkthrough Across ALL 15 Admin Routes + Mobile H5 (A27/A28)
     # =========================================================================
     admin_routes = [
-        ("/admin", "运营总览", "e2e-02-admin-dashboard"),
-        ("/admin/messages", "企业微信聚合消息工作台", "e2e-03-admin-messages"),
+        ("/admin", "客户与工单看板", "e2e-02-admin-dashboard"),
+        ("/admin/messages", "企微内部消息", "e2e-03-admin-messages"),
         ("/admin/kf", "微信客服会话", "e2e-04-admin-kf"),
         ("/admin/tasks", "统一任务工单中心", "e2e-05-admin-tasks"),
-        ("/admin/people", "人员、分组与标签", "e2e-06-admin-people"),
-        ("/admin/customers", "客户档案管理", "e2e-07-admin-customers"),
+        ("/admin/people", "组织通讯录", "e2e-06-admin-people"),
+        ("/admin/customers", "客户档案", "e2e-07-admin-customers"),
         ("/admin/content", "内容素材", "e2e-08-admin-content"),
         ("/admin/batches", "发布批次", "e2e-09-admin-batches"),
         ("/admin/works", "作品", "e2e-10-admin-works"),

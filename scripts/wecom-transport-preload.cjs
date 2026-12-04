@@ -5,9 +5,15 @@ const destination = process.env.QA_WECOM_ORIGIN;
 if (!loopback.test(destination ?? "")) throw Error("Missing loopback WeCom fixture");
 const allowed = new Set([destination, process.env.SUPABASE_URL]);
 if (![...allowed].every(origin => loopback.test(origin ?? ""))) throw Error("Fixture must only use dedicated loopback services");
+const paths = new Set([
+  "/cgi-bin/gettoken", "/cgi-bin/message/send", "/cgi-bin/kf/sync_msg", "/cgi-bin/kf/send_msg",
+  "/cgi-bin/department/list", "/cgi-bin/user/list", "/cgi-bin/externalcontact/get_follow_user_list",
+  "/cgi-bin/externalcontact/batch/get_by_user", "/cgi-bin/externalcontact/add_msg_template",
+  "/cgi-bin/externalcontact/get_groupmsg_send_result", "/cgi-bin/externalcontact/cancel_groupmsg_send",
+]);
 globalThis.fetch = async (input, opts) => {
   const url = new URL(input instanceof Request ? input.url : input);
-  if (url.origin === "https://qyapi.weixin.qq.com" && ["/cgi-bin/gettoken", "/cgi-bin/message/send"].includes(url.pathname)) {
+  if (url.origin === "https://qyapi.weixin.qq.com" && paths.has(url.pathname)) {
     if (input instanceof Request) throw Error("Unexpected Request in fixture transport");
     return fetchReal(destination + url.pathname + url.search, { ...opts, redirect:"error" });
   }

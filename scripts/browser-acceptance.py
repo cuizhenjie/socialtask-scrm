@@ -178,7 +178,7 @@ def main():
             page.goto(WEB+'/login');login_browser(page,admin_user,admin_password)
             expect(page).to_have_url(WEB+'/admin')
             page.goto(WEB+'/admin/messages')
-            expect(page.get_by_role('heading', name='私信工作台', exact=True)).to_be_visible()
+            expect(page.get_by_role('heading', name='企微内部消息', exact=True)).to_be_visible()
             row_a=page.locator('.inbox-item').filter(has_text=a['person']['name'])
             row_b=page.locator('.inbox-item').filter(has_text=b['person']['name'])
             expect(row_a).to_be_visible();expect(row_b).to_be_visible()
@@ -212,8 +212,8 @@ def main():
             for section,heading,name in [
                 ('tasks','工单中心','04-service-tickets'),
                 ('sla','工单 SLA 策略','05-sla-policies'),
-                ('people','人员、分组与标签','06-people-groups-tags'),
-                ('customers','客户档案管理','07-customer-groups-tags'),
+                ('people','组织通讯录','06-people-groups-tags'),
+                ('customers','客户档案','07-customer-groups-tags'),
                 ('reports','工单运营与 SLA 统计','08-ticket-reports')]:
                 page.goto(WEB+'/admin/'+section)
                 expect(page.get_by_role('heading',name=heading,exact=True)).to_be_visible()

@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { execute, bool, optional, str, type Row } from "./db";
+import { wecomCorpId } from "./wecom-client";
+import { wecomMemberSql } from "./wecom-member";
 import { ApiError } from "./errors";
 
 export type RequestUser = { id: number; username: string; role: string; personId: number | null };
@@ -25,8 +27,10 @@ export function principal(row: Row): RequestUser {
 export async function authenticate(token: string | null | undefined): Promise<RequestUser | null> {
   if (!token || token.length < 35 || token.length > 150) return null;
   const row = await optional(
-    "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked=FALSE AND s.expires_at>CURRENT_TIMESTAMP AND u.active=TRUE",
-    sha256(token),
+    "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN people p ON p.id=u.person_id WHERE s.token_hash=? AND s.revoked=FALSE AND s.expires_at>CURRENT_TIMESTAMP AND u.active=TRUE " +
+    "AND (s.auth_method<>'WECOM' OR (s.wecom_corp_id=? AND " + wecomMemberSql("p") +
+    " AND NOT EXISTS(SELECT 1 FROM people q WHERE q.id<>p.id AND q.wecom_userid=p.wecom_userid AND " + wecomMemberSql("q") + ")))",
+    sha256(token), wecomCorpId(),
   );
   return row ? principal(row) : null;
 }
@@ -60,11 +64,11 @@ export function userView(user: RequestUser) {
 export async function issueSession(user: Row, method: "PASSWORD" | "WECOM") {
   const token = randomBytes(32).toString("base64url");
   await execute(
-    "INSERT INTO sessions(user_id,token_hash,expires_at,auth_method) VALUES(?,?,?,?)",
+    "INSERT INTO sessions(user_id,token_hash,expires_at,auth_method,wecom_corp_id) VALUES(?,?,?,?,?)",
     Number(user.id),
     sha256(token),
     new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
-    method,
+    method,method === "WECOM" ? wecomCorpId() : null,
   );
   return {
     access_token: token,

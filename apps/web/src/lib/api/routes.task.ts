@@ -1,3 +1,6 @@
+import { createCustomerDispatch, previewCustomerDispatch } from "./handlers/customer-dispatch";
+import { syncCustomerTicketDelivery } from "./handlers/customer-delivery";
+import { redispatchCustomerTicket } from "./handlers/customer-delivery-stop";
 import type { Route } from "./dispatch";
 import {
   cancelTask,
@@ -23,6 +26,10 @@ export const routes: Route[] = [
   { method: "GET", path: "tasks", handler: listTasks },
   { method: "GET", path: "me/tasks", handler: listMyTasks },
   { method: "POST", path: "tickets", handler: createTicket },
+  { method: "POST", path: "tickets/customer-dispatch/preview", handler: previewCustomerDispatch },
+  { method: "POST", path: "tickets/customer-dispatch", handler: createCustomerDispatch },
+  { method: "POST", path: "tasks/:id/customer-delivery/sync", handler: syncCustomerTicketDelivery },
+  { method: "POST", path: "tasks/:id/customer-delivery/redispatch", handler: redispatchCustomerTicket },
   { method: "POST", path: "tickets/batch", handler: createTicketBatch },
   { method: "GET", path: "tasks/:id", handler: getTask },
   { method: "DELETE", path: "tasks/:id", handler: deleteTask },

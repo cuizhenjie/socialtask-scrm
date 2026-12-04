@@ -1,7 +1,8 @@
+import { wecomCorpId } from "@/lib/api/wecom-client";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, errorResponse, jsonResponse } from "@/lib/api/errors";
 import { execute, optional, type Row } from "@/lib/api/db";
-import { sha256 } from "@/lib/api/context";
+import { botEventKey } from "@/lib/api/wecom-member";
 import { permitBotMedia, saveBotMedia } from "@/lib/api/handlers/bot-media";
 import { botId, botConfigured, claimBotDelivery, ackBotDelivery, recordBotHeartbeat } from "@/lib/api/handlers/bot-delivery";
 import { runBotEvent, type BotEvent } from "@/lib/api/handlers/bot-engine";
@@ -33,9 +34,9 @@ function validate(raw:Row):BotEvent{
   return raw as BotEvent;
 }
 async function onEvent(raw:Row){
-  const event=validate(raw),bot=botId(),key=sha256(JSON.stringify(["WECOM_BOT",bot,event.event_id]));
+  const event=validate(raw),bot=botId(),key=botEventKey(bot,event.event_id);
   const content=event.kind==="card_action" ? "[工单卡片操作]" : event.text || ("[机器人媒体或事件："+event.message_type+"]");
-  const row=await optional("SELECT * FROM public.socialtask_bot_receive(?,?,?,?,?,?,?,?)",bot,event.chat_type,event.chat_id,event.actor_id,key,event.event_id,event.kind==="card_action"?"CARD_ACTION":(["text","image","file","mixed","video","voice","enter_chat"].includes(event.message_type)?event.message_type.toUpperCase():"OTHER"),content);
+  const row=await optional("SELECT * FROM public.socialtask_bot_receive_scoped(?,?,?,?,?,?,?,?,?)",wecomCorpId(),bot,event.chat_type,event.chat_id,event.actor_id,key,event.event_id,event.kind==="card_action"?"CARD_ACTION":(["text","image","file","mixed","video","voice","enter_chat"].includes(event.message_type)?event.message_type.toUpperCase():"OTHER"),content);
   if(!row)return {}; // Concurrent replay or previously accepted; never repeat a business action.
   const messageId=Number(row.message_id);
   try{

@@ -176,9 +176,9 @@ APP_PUBLIC_URL=https://your-approved-domain.example
 }
 ```
 
-匹配规则：`task_type + priority` 精确优先，缺省降级到 `ALL + priority`；同一作用域唯一。首次响应记第一次执行人提交，解决记管理员审批通过。响应和解决为两个独立时钟，均按工单创建时间开始。业务截止时间 `tasks.due_at` 与 SLA 解决截止是不同概念。**当前不支持中国法定节假日例外、审批阶段时钟暂停或客户实际聊天的消息响应时刻**，工作时间日历仅处理星期和每日起止时间。
+策略优先匹配 `task_type + priority`，缺省时采用 `ALL + priority`。首次响应取执行人第一次提交的时间，解决取管理员审批通过的时间。两个时钟都从工单创建时开始计算。业务截止另存于 `tasks.due_at`。工作日历可配置每周工作日、每日起止时间及指定的休息日和补班日。管理员可在工单中查看、暂停和恢复符合条件的 SLA 时钟。
 
-预警到期前产生 `SLA_RESPONSE_WARNING` / `SLA_RESOLUTION_WARNING` 工作台通知；违约触发 `SLA_RESPONSE_BREACH` / `SLA_RESOLUTION_BREACH`，每个工单每类型至多一次。管理员可在消息工作台人工处理。
+首响和解决时限临近时产生 `SLA_RESPONSE_WARNING` 或 `SLA_RESOLUTION_WARNING`，超时后产生相应的 `BREACH` 通知，每个工单每类至多一次。开启 `WECOM_SLA_REMINDERS_ENABLED` 并配置成员通知渠道后，调度器向执行人发送预警和超时提醒。多级升级事件留在工作台供管理人员处理。
 
 ### 普通服务工单创建
 
@@ -219,7 +219,7 @@ Content-Type: application/json
 {"segmentId":2,"tagIds":[1,3]}
 ```
 
-更新客户分组/标签**不会**自动开启联系许可、解除客户拒绝联系，也不会以昵称为依据合并客户。迁移时旧客户统一进入默认“未分组”；如果后续需要多租户隔离、标签批量分配与客户归因维度统计，应单独增加对应模块与验收案例。
+分组和标签用于本后台的客户分类。旧客户默认归入「未分组」。批量设置分组或追加标签使用 `POST /customers/classification`，提交 `customerIds`、可选 `segmentId` 和 `tagIds`。客户联系许可及拒联记录单独维护。
 
 ### 企微消息保留期与工单来源
 
@@ -236,9 +236,25 @@ Content-Type: application/json
 - `GET /wecom/inbox/messages/{id}/media`：管理员下载未过期的图片/语音/视频原件，固定官方 API，媒体 ID 不进入列表响应，下载以附件形式返回。有效期 3 天，未落地存档。
 - 发送前先提交 SENDING 记录。ACCEPTED 是平台接受，FAILED 是明确拒绝，UNKNOWN 是超时等不确定结果；进程异常遗留 SENDING 五分钟后展示 UNKNOWN。不自动重发，操作人员核对后再决定。自建应用普通入站回调不承诺接收文件。
 
-## 微信客服独立渠道（V7）
+## 企微客户、工单与内部数据治理
 
-仅 admin 可调用 `GET /kf/state`、`GET /kf/conversations`、`GET /kf/conversations/{peer}/messages`，以及 `POST /kf/sync`（`{"confirm":true}`）。默认关闭，需独立 Secret、账号 ID、显式授权开关，配置不同于自建应用。每 60 秒最多拉取一页 100 条，服务器持久化游标与租约，重复消息去重，撤回正文清理，错误不推进游标。当前只读文本和非文本类型/事件元数据，未实现客户回复、媒体下载或自动身份关联。会话内容存档不等于微信客服；详见 docs/wechat-kf.md。
+| 操作 | 请求 |
+| --- | --- |
+| 同步组织架构或外部联系人 | `POST /wecom/directory/{scope}/sync`，scope 为 `organization` 或 `customers`。首次不传 runId，后续携带返回的运行 ID 推进到完成。可通过同路径 GET 查询状态。 |
+| 查询部门和客户 | `GET /wecom/directory/departments`、`GET /customers`。客户支持分组、标签、关键字和分页筛选。 |
+| 维护客户分类与画像 | `POST /customers/classification` 批量分类。`PUT /customers/{id}/channel-profiles/{platform}` 维护该客户的渠道标识、昵称、头像与主页。 |
+| 预览并派发客户工单 | `POST /tickets/customer-dispatch/preview` 传 customerIds 和可选 sourceCommentId。确认后向 `POST /tickets/customer-dispatch` 提交相同范围、预览返回的 selection、唯一 requestId、内部说明和客户可见正文 customerMessage。 |
+| 查回执与执行状态 | 工单详情返回逐客户投递状态。调度器轮询群发结果，管理员也可调用 `POST /tasks/{id}/customer-delivery/sync`。审批和 SLA 使用各工单独立的工作流。 |
+| 停止群发后的单客重派 | 当一个企微群发任务因客户撤回联系许可而整组停止，管理员可调用 `POST /tasks/{id}/customer-delivery/redispatch`，在原工单上重新派发。服务端再次校验收件客户仍有联系许可、跟进成员有效、原群发已停止且该客户的回执已确认未发送。 |
+| 按客户范围统计 | `GET /dashboard?scope=customers` 与 `GET /reports/tickets?scope=customers`。看板每列展示至多四张工单，列标题统计全部匹配记录。 |
+| 关联微信客服会话 | 系统管理员向 `PUT /kf/conversations/{peer}/customer` 提交 customerId 和 previousCustomerId，首次关联时后者为 null。用 `GET /kf/conversations?customerId=…` 定位会话。 |
+| 导入、检索与定位评论 | `POST /governance/import`、`GET /works`、`GET /comments`。核对 `GET /comments/{id}/customers` 的结果，向 `POST /comments/{id}/customer` 提交已人工确认的客户。 |
+
+采集服务的分页协议、断点恢复、认证与输入示例见[数据接入说明](content-archive.md)。
+
+## 微信客服会话
+
+系统管理员可调用 `GET /kf/state`、`GET /kf/conversations`、`GET /kf/conversations/{peer}/messages`、`POST /kf/sync`（`{"confirm":true}`）。同步以当前授权账号为范围，游标与整页数据同时提交。发送使用 `POST /kf/conversations/{peer}/reply`，传 `requestId`（UUID）和 `content`。响应包含本地消息 ID、`reply_state`、`reply_error`。重复请求沿用原请求 ID。[接入及状态说明](wechat-kf.md)
 
 ## SLA V8 日历、暂停与升级
 

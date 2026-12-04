@@ -1,3 +1,5 @@
+import { currentThreadSql,wecomMemberSql } from "../wecom-member";
+import { wecomCorpId } from "../wecom-client";
 import { randomUUID } from "node:crypto";
 import { sha256, type RequestUser, requireAdmin } from "../context";
 import { execute, one, optional, str, type Row } from "../db";
@@ -51,12 +53,14 @@ export async function recordBotHeartbeat(raw: Row) {
 // Recipient routing facts, kept apart so the two claimers select complementary rows:
 // bot-servable = the member opened a bot single chat; app-servable = the member is active,
 // bound to a unique wecom_userid and not deactivated locally.
-export const BOT_SERVABLE_SQL = "EXISTS(SELECT 1 FROM people p JOIN wecom_conversations c ON c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid WHERE p.id=n.person_id AND p.status='ACTIVE')";
-export const APP_SERVABLE_SQL = "EXISTS(SELECT 1 FROM people p WHERE p.id=n.person_id AND p.status='ACTIVE' AND p.wecom_userid IS NOT NULL AND p.wecom_userid<>'' AND NOT EXISTS(SELECT 1 FROM people q WHERE q.status='ACTIVE' AND q.wecom_userid=p.wecom_userid AND q.id<>p.id) AND NOT EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active))";
+export const botServableSql = () => "EXISTS(SELECT 1 FROM people p JOIN wecom_conversations c ON c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid WHERE p.id=n.person_id AND " + currentThreadSql() + " AND " + wecomMemberSql("p") + ")";
+export const appServableSql = () => "EXISTS(SELECT 1 FROM people p WHERE p.id=n.person_id AND " + wecomMemberSql("p") +
+  " AND NOT EXISTS(SELECT 1 FROM people q WHERE " + wecomMemberSql("q") + " AND q.wecom_userid=p.wecom_userid AND q.id<>p.id)" +
+  " AND NOT EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active))";
 // With an application fallback the bot only claims what it can deliver or must stop; the
 // remaining rows stay PENDING for the application channel.
 const NOTICE_CLAIM = "UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT id FROM notifications WHERE state='PENDING' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
-const NOTICE_CLAIM_ROUTED = "UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' AND ("+BOT_SERVABLE_SQL+" OR NOT "+APP_SERVABLE_SQL+") ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
+const noticeClaimRouted = () => "UPDATE notifications SET state='SENDING',bot_lease=?::uuid,delivery_bot_id=?,send_attempts=send_attempts+1,attempted_at=now() WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' AND ("+botServableSql()+" OR NOT "+appServableSql()+") ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *";
 const NOT_CONFIGURED = "UPDATE notifications SET state='NOT_CONFIGURED',bot_lease=NULL,last_error='机器人未建立已绑定成员的单聊，或接收范围已变化' WHERE id=? AND bot_lease=?::uuid";
 
 type Upload = {filename:string;type:string;bytes:Buffer};
@@ -69,13 +73,13 @@ export async function enqueueBotMessage(actor:RequestUser,threadId:number,reques
   const key=sha256(`BOT_OUT:${actor.id}:${threadId}:${requestId.toLowerCase()}`);
   const type=upload?.type.toUpperCase()||"TEXT", encoded=upload?.bytes.toString("base64")??null;
   const fingerprint=sha256(JSON.stringify([type,content,upload?.filename,encoded?sha256(encoded):null]));
-  const receipt=await one("SELECT public.socialtask_bot_queue(?,?,?,?,?,?,?,?,?) AS id",botId(),threadId,actor.id,key,fingerprint,type,content,upload?.filename??null,encoded);
+  const receipt=await one("SELECT public.socialtask_bot_queue_scoped(?,?,?,?,?,?,?,?,?,?) AS id",wecomCorpId(),botId(),threadId,actor.id,key,fingerprint,type,content,upload?.filename??null,encoded);
   if (!receipt.id) throw new ApiError(409,"会话或成员绑定已变更，或请求编号已用于其他内容");
   return one("SELECT id,conversation_id,direction,message_type,content,message_at,delivery_status,media_filename,media_bytes FROM wecom_messages WHERE id=?",receipt.id);
 }
 
 async function claimMessage(token:string) {
-  const row=await optional("SELECT * FROM public.socialtask_bot_claim_message(?,?::uuid)",botId(),token);
+  const row=await optional("SELECT * FROM public.socialtask_bot_claim_message_scoped(?,?,?::uuid)",wecomCorpId(),botId(),token);
   if (!row) return null;
   const head={id:`m:${row.id}`,lease_token:token,chat_id:row.peer};
   return row.encoded ? {...head,attachment:{filename:row.fname,type:String(row.typ).toLowerCase(),content_base64:row.encoded}} : {...head,text:row.body};
@@ -85,15 +89,15 @@ async function claimNotice(token:string) {
   const appReady=outboundConfigured();
   for(let i=0;i<16;i++){
     const n=appReady
-      ? await optional(NOTICE_CLAIM_ROUTED,token,botId(),botId())
+      ? await optional(noticeClaimRouted(),token,botId(),botId())
       : await optional(NOTICE_CLAIM,token,botId());
     if(!n)return null;
     // The member row and the bot conversation are read separately: a missing single chat is a
     // routing gap, a stopped member or a broken binding is a deliberate stop.
-    const p=await optional("SELECT p.status,p.wecom_userid,EXISTS(SELECT 1 FROM people q WHERE q.status='ACTIVE' AND q.wecom_userid=p.wecom_userid AND q.id<>p.id) AS conflicting,EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active) AS deactivated FROM people p WHERE p.id=?",n.person_id);
+    const p=await optional("SELECT p.status,p.wecom_userid, " + wecomMemberSql("p") + " AS available,EXISTS(SELECT 1 FROM people q WHERE " + wecomMemberSql("q") + " AND q.wecom_userid=p.wecom_userid AND q.id<>p.id) AS conflicting,EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id AND NOT u.active) AS deactivated FROM people p WHERE p.id=?",n.person_id);
     const userid=p?str(p.wecom_userid):null;
-    const chat=userid?await optional("SELECT c.id FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=? AND c.peer_userid=?",botId(),n.person_id,userid):null;
-    if(!p||p.status!=="ACTIVE"||!userid||p.conflicting||p.deactivated){
+    const chat=userid?await optional("SELECT c.id FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=? AND c.peer_userid=? AND " + currentThreadSql(),botId(),n.person_id,userid):null;
+    if(!p||!p.available||(n.wecom_target_corp_id!=null&&n.wecom_target_corp_id!==wecomCorpId())||!userid||p.conflicting||p.deactivated){
       await execute(NOT_CONFIGURED,n.id,token);
       continue;
     }

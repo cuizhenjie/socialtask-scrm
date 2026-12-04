@@ -1,4 +1,5 @@
 "use client";
+import {customerDeliveryLabel} from "@/lib/customer-delivery-labels";
 import {useEffect,useState,type FormEvent} from "react";
 import {useRouter,useParams} from "next/navigation";
 import Link from "next/link";
@@ -40,6 +41,8 @@ export default function MobileTaskDetail(){
  },[draftReady,draftKey,link,confirmed,reply,note,fieldValues,publishSource,identityConfirmed,intent,focusPoints,continueContact]);
  function clearDraft(){setLink("");setConfirmed(false);setReply("NO_REPLY");setNote("");setFieldValues({});setPublishSource("PLATFORM");setIdentityConfirmed(false);setIntent("UNKNOWN");setFocusPoints("");setContinueContact("UNKNOWN");setDraftRestored(false);try{sessionStorage.removeItem(draftKey);}catch{}}
  const payload=task?.payload_json?(typeof task.payload_json==="string"?JSON.parse(String(task.payload_json)):task.payload_json) as RecordRow:{};
+ const customerDelivery=task?.customer_delivery as RecordRow|undefined;
+ const sourceComment=payload.comment_source as RecordRow|undefined;
  const snapshot=payload.template_snapshot as TicketSnapshot|undefined;
  const content=task?.content as RecordRow|undefined;
  let assets:number[]=[];try{const ids=content?.asset_ids_json;if(ids){assets=Array.isArray(ids)?ids.map(Number):JSON.parse(String(ids));}}catch{}
@@ -66,9 +69,11 @@ export default function MobileTaskDetail(){
  {content&&<div className="detail-content"><h3>作品发布素材</h3><strong>{String(content.title)}</strong><p>{String(content.body)}</p><small>{String(content.hashtags)}</small>
  {assets.length>0&&<div className="mobile-assets">{assets.map(asset=><a key={asset} className="btn btn-sm" href={`/api/proxy/attachments/${asset}`} target="_blank" rel="noopener noreferrer">素材 #{asset} <ExternalLink size={13}/></a>)}</div>}</div>}
  {snapshot&&<DispatchSnapshot snapshot={snapshot}/>}
- {task.work!=null&&<div className="detail-content"><h3>关联作品</h3><a href={String((task.work as RecordRow).work_url)} className="link-blue" target="_blank" rel="noopener noreferrer">打开抖音作品 <ExternalLink size={13}/></a></div>}
+ {task.work!=null&&<div className="detail-content"><h3>关联作品</h3><a href={String((task.work as RecordRow).work_url)} className="link-blue" target="_blank" rel="noopener noreferrer">打开来源作品 <ExternalLink size={13}/></a></div>}
  {task.customer!=null&&<div className="detail-content"><h3>客户信息</h3><p>{String((task.customer as RecordRow).nickname)} · 当前状态 {display((task.customer as RecordRow).status)}</p></div>}
  {typeof payload.private_message==="string"&&<div className="detail-content"><h3>私信内容</h3><p className="message-script">{String(payload.private_message)}</p><small>须以实际身份沟通；客户回复或拒绝后应立即停止重复联系。</small></div>}
+ {customerDelivery&&<div className="detail-content"><h3>发给客户的工单内容</h3><p>{String(customerDelivery.customer_message)}</p><small>{customerDeliveryLabel(customerDelivery.delivery_state,customerDelivery.stop_state)}</small></div>}
+ {sourceComment&&<div className="detail-content"><h3>来源评论 · {String(sourceComment.nickname)}</h3><p>{String(sourceComment.content)}</p>{Boolean(sourceComment.comment_url)&&<a href={String(sourceComment.comment_url)} className="link-blue" target="_blank" rel="noopener noreferrer">打开原评论</a>}</div>}
  {typeof payload.comment_text==="string"&&<div className="detail-content"><h3>官方评论文案</h3><p>{String(payload.comment_text)}</p><small>官方助理公开评论只需确认发布，后台管理员将核验评论区。</small></div>}
  </div>
  {canSubmit?<form className="mobile-detail mobile-submit" onSubmit={submit}>

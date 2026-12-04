@@ -55,7 +55,7 @@ function ConversationDetails({thread}:{thread:RecordRow|null}){
     <div><dt>{group?"群聊 ChatID":"企业微信 UserID"}</dt><dd>{String(thread.peer_userid||"—")}</dd></div>
     {!group&&<><div><dt>所属分组</dt><dd>{String(thread.group_name||"—")}</dd></div><div><dt>人员档案</dt><dd>{thread.person_id?`#${thread.person_id}`:"未关联"}</dd></div></>}
     <div><dt>最近消息时间</dt><dd>{formatDate(thread.last_message_at)}</dd></div>
-  </dl>{!group&&<Link href="/admin/people" className="btn context-link">人员与账号 <ArrowUpRight size={14}/></Link>}</>:<Empty message="选择会话后查看详细信息"/>}
+  </dl>{!group&&<Link href="/admin/people" className="btn context-link">企微组织架构 <ArrowUpRight size={14}/></Link>}</>:<Empty message="选择会话后查看详细信息"/>}
  </section>;
 }
 export default function Messages(){
@@ -185,7 +185,7 @@ export default function Messages(){
  }
  const unread=threads.filter(t=>Number(t.unread_count)>0).length;
  const shown=unreadOnly?threads.filter(t=>Number(t.unread_count)>0||String(t.id)===selection.current.id):threads;
- return <div className={`message-workbench ${tab==="inbox"&&mobileThread&&thread?"mobile-thread-active":""}`}><PageHeading eyebrow="WECOM / MESSAGE HUB" title="私信工作台" description="处理企业微信应用消息和机器人单聊、群聊，可从收到的消息跟进工单。" actions={<button type="button" className="btn" onClick={refresh} disabled={tab==="inbox"?loading:outbox.loading}><RefreshCcw size={15} className={(tab==="inbox"?loading:outbox.loading)?"spin":""}/> 刷新</button>}/>
+ return <div className={`message-workbench ${tab==="inbox"&&mobileThread&&thread?"mobile-thread-active":""}`}><PageHeading eyebrow="WECOM / MESSAGE HUB" title="企微内部消息" description="处理企业微信应用消息和机器人单聊、群聊，可从收到的消息跟进工单。" actions={<button type="button" className="btn" onClick={refresh} disabled={tab==="inbox"?loading:outbox.loading}><RefreshCcw size={15} className={(tab==="inbox"?loading:outbox.loading)?"spin":""}/> 刷新</button>}/>
  <div className="channel-strip"><div className="channel-summary"><ShieldCheck size={18}/><div><b>企业微信</b><small>应用消息与智能机器人</small></div></div><div className="channel-states"><span className={`channel-state ${config?.callback_configured?"configured":""}`}><i/>应用回调：{config?config.callback_configured?"已配置 · 待验收":"未配置":"未知"}</span><span className={`channel-state ${config?.outbound_enabled?"configured":""}`}><i/>应用出站：{config?config.outbound_enabled?"已开启 · 待验收":"关闭":"未知"}</span><span className={`channel-state ${config?.bot_configured?"configured":""}`}><i/>机器人：{config?(config.bot_configured?"配置齐备":config.bot_enabled?"配置不完整":"未启用"):"未知"}</span><Link href="/admin/kf" className="channel-state channel-entry"><Headphones size={14}/> 微信客服 <ArrowUpRight size={12}/></Link></div></div>
  <div className="workbench-tabs" role="group" aria-label="消息渠道"><button type="button" aria-pressed={tab==="inbox"} className={tab==="inbox"?"active":""} onClick={()=>setTab("inbox")}><MessageCircle size={17}/> 会话收件箱</button><button type="button" aria-pressed={tab==="outbox"} className={tab==="outbox"?"active":""} onClick={()=>setTab("outbox")}><Send size={16}/> 任务通知 / 催办记录</button></div>
  <Feedback error={error||action.error||(tab==="outbox"?outbox.error:"")} message={action.message||broadcastResult}/>

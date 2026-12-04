@@ -55,6 +55,10 @@ try {
   await execSql("migrations/20261203_p0_identity_transactions.sql"); // safe re-application
   await execSql("migrations/20261204_delete_task.sql");
   await execSql("migrations/20261204_delete_task.sql");
+  for (const name of ["20261204_wecom_directory","20261204_content_governance","20261204_wecom_customer_tickets","20261204_kf_replies"]) {
+    await execSql("migrations/"+name+".sql");
+    await execSql("migrations/"+name+".sql"); // upgraded and newly initialized workspaces converge
+  }
   await execSql("migrations/20261128_attachment_uploads.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
@@ -628,6 +632,21 @@ try {
         env:{...process.env,QA_WEB_URL:base,QA_CONFIRM_DISPOSABLE:"YES",QA_ADMIN_USERNAME:"fixture-admin",QA_ADMIN_PASSWORD:password}});
       assert.equal((await once(browser,"exit"))[0],0,"real browser bot workbench");
     }
+    const beforeBotOnly = once(child, "exit");
+    child.kill();
+    await beforeBotOnly;
+    const botOnlyEnv={
+      WECOM_BOT_ENABLED: "true", WECOM_BOT_ID: botId, WECOM_BOT_BRIDGE_SECRET: secret,
+      WECOM_ENABLED: "false", WECOM_CALLBACK_ENABLED: "false", WECOM_MEDIA_ENABLED: "false", WECOM_OAUTH_ENABLED: "false",
+      WECOM_CORP_ID: "", WECOM_AGENT_ID: "", WECOM_AGENT_SECRET: "", WECOM_CALLBACK_TOKEN: "", WECOM_ENCODING_AES_KEY: "",
+    };
+    await startApp("false",botOnlyEnv);
+    await api(`wecom/inbox/conversations/${conversation.id}/messages`,{token:admin,expected:404});
+    // Deletion checks below use the original tenant and its retained message source.
+    const stoppedBotOnly=once(child,"exit");
+    child.kill();
+    await stoppedBotOnly;
+    await startApp("false");
   }
   {
     const get = (path) => api(path, { token: admin });
@@ -741,6 +760,31 @@ try {
     }
     assert.ok(inProcessDigest,"in-process scheduler must complete a tick without any external cron request");
     console.log("PASS in-process scheduler: single-process host runs a tick with no external cron");
+  }
+  if (process.env.SOCIALTASK_WECOM_QA === "1") {
+    async function restartApp(schedulerEnabled, env) {
+      const stopped=once(child,"exit");
+      child.kill();
+      await stopped;
+      await startApp(schedulerEnabled,env);
+    }
+    const {verifyContentGovernance,verifyArchiveBrowser}=await import("./qa-content-governance.mjs");
+    await verifyContentGovernance({pg,api,post,admin,workerToken});
+    const {verifyKfReplies}=await import("./qa-kf-replies.mjs");
+    await verifyKfReplies({pg,api,post,admin,workerToken,corp,restartApp,base,password});
+    const {verifyCustomerDispatch}=await import("./qa-customer-dispatch.mjs");
+    await verifyCustomerDispatch({pg,post,api,admin,workerToken,worker,corp,startApp:restartApp,
+      browserArchive:process.env.SOCIALTASK_ARCHIVE_UI_QA==="1"?(args)=>verifyArchiveBrowser({pg,base,password,api,post,admin,...args}):undefined});
+    const board=await api("dashboard?scope=customers",{token:admin});
+    const totals=(await pg.query("SELECT status,count(*)::int AS total FROM tasks WHERE customer_id IS NOT NULL GROUP BY status")).rows;
+    assert.equal(Number(board.total_tasks),totals.reduce((n,row)=>n+row.total,0));
+    for(const {status,total} of totals.filter(r=>["PENDING","REWORK","SUBMITTED","COMPLETED"].includes(r.status))){
+      const cards=board.board.filter(r=>r.status===status);
+      assert.equal(cards.length,Math.min(total,4));
+      assert.ok(cards.every(r=>r.customer_id&&Number(r.column_total)===total));
+    }
+    console.log("PASS 客户工单看板各列全量计数、卡片样本与数据库一致");
+
   }
 } catch (e) {
   console.error(appLog, rpcErrors);

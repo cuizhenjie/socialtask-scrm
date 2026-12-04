@@ -3,6 +3,9 @@ import {useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {RefreshCcw,Search,Check,RotateCcw,ArrowRightLeft,Ban,ExternalLink,Plus,Send,SlidersHorizontal,ListTodo,Trash2} from "lucide-react";
 import {api,ApiError,jsonPost,formatDate,display,typeMap,dateInputFuture,type RecordRow} from "@/lib/api";
 import {TicketFields,DispatchSnapshot,type TicketTemplate,type TicketSnapshot} from "@/components/TicketFields";
+import {DirectoryPages} from "@/components/WecomDirectoryControls";
+import {CustomerDispatch} from "./CustomerDispatch";
+import {customerDeliveryLabel,customerStopLabels} from "@/lib/customer-delivery-labels";
 import {PageFrame} from "@/components/DesignSystem";
 import {useRows,useAction} from "@/lib/hooks";
 import {PageHeading,Modal,Field,Feedback,Status,Table,DateCell,SubmitButton,Empty} from "@/components/Ui";
@@ -39,7 +42,12 @@ function clearTaskLink(id:number){
 }
 export default function Tasks(){
  const[q,setQ]=useState(""),[state,setState]=useState(""),[type,setType]=useState(""),[group,setGroup]=useState(""),[tag,setTag]=useState(""),[priority,setPriority]=useState(""),[slaState,setSlaState]=useState("");
- const query=new URLSearchParams();if(q)query.set("q",q);if(state)query.set("status",state);if(type)query.set("type",type);if(group)query.set("group",group);if(tag)query.set("tagId",tag);if(priority)query.set("priority",priority);if(slaState)query.set("sla",slaState);
+ const [dispatch,setDispatch]=useState<{ids:number[];commentId:number|null}|null>(null);
+ const [dispatchBatch,setDispatchBatch]=useState("");
+ const [page,setPage]=useState(1);
+ const pageSize=50;
+ const [customerScope,setCustomerScope]=useState(false);
+ const query=new URLSearchParams({page:String(page),pageSize:String(pageSize)});if(customerScope)query.set("scope","customers");if(dispatchBatch)query.set("dispatchBatch",dispatchBatch);if(q)query.set("q",q);if(state)query.set("status",state);if(type)query.set("type",type);if(group)query.set("group",group);if(tag)query.set("tagId",tag);if(priority)query.set("priority",priority);if(slaState)query.set("sla",slaState);
  const {rows,loading,error,reload}=useRows("tasks"+(query.size?"?"+query.toString():""));const[people,setPeople]=useState<RecordRow[]>([]),[groups,setGroups]=useState<RecordRow[]>([]),[tags,setTags]=useState<RecordRow[]>([]);const action=useAction();
  const[detail,setDetail]=useState<RecordRow|null>(null),[reason,setReason]=useState(""),[transferTo,setTransferTo]=useState(""),[newTicket,setNewTicket]=useState(false),[chosenPriority,setChosenPriority]=useState("NORMAL");
  const detailRequest=useRef(0);
@@ -70,7 +78,24 @@ export default function Tasks(){
  function selectAllBatchFiltered(){const ids=filteredBatchStaff.map(p=>Number(p.id));setBatchSelected(s=>Array.from(new Set([...s,...ids])));}
  useEffect(()=>{api<RecordRow[]>("people/assignees").then(setPeople).catch(()=>{});api<RecordRow[]>("people/groups").then(setGroups).catch(()=>{});api<RecordRow[]>("people/tags").then(setTags).catch(()=>{});},[]);
  useEffect(()=>{
-  const id=Number(new URLSearchParams(window.location.search).get("task"));
+  const params=new URLSearchParams(window.location.search);
+  setCustomerScope(params.get("scope")==="customers");
+  const linkedPage=Number(params.get("page")||1);
+  if(Number.isSafeInteger(linkedPage)&&linkedPage>0)setPage(linkedPage);
+  setQ(params.get("q")||"");setType(params.get("type")||"");setGroup(params.get("group")||"");
+  setTag(params.get("tagId")||"");setPriority(params.get("priority")||"");setSlaState(params.get("sla")||"");
+  if(params.get("sla")||params.get("priority")||params.get("group")||params.get("tagId"))setAdvanced(true);
+  const linkedState=params.get("status");
+  if(linkedState&&["PENDING","REWORK","SUBMITTED","COMPLETED","STOPPED","PAUSED","CANCELLED"].includes(linkedState))setState(linkedState);
+  const batch=params.get("dispatchBatch");
+  if(batch)setDispatchBatch(batch);
+  const choices=params.get("customerIds")??params.get("customerId");
+  if(choices){
+   const ids=[...new Set(choices.split(",").map(Number))];
+   const commentId=params.has("commentId")?Number(params.get("commentId")):null;
+   setDispatch({ids,commentId});
+  }
+  const id=Number(params.get("task"));
   if(Number.isSafeInteger(id)&&id>0)void open(id);
   return ()=>{detailRequest.current++;};
  },[]);
@@ -133,40 +158,70 @@ export default function Tasks(){
  const fieldLabels:Record<string,string>={notes:"处理结果"};
  for(const field of ((payload?.template_snapshot as TicketSnapshot|undefined)?.template.fields??[]))fieldLabels[field.key]=field.label;
  const sla=detail?.sla as RecordRow|undefined;
+ const delivery=detail?.customer_delivery as RecordRow|undefined;
+ const commentSource=payload?.comment_source as RecordRow|undefined;
+ function closeDispatch(){
+  setDispatch(null);
+  const url=new URL(window.location.href);
+  ["customerId","customerIds","commentId"].forEach(key=>url.searchParams.delete(key));
+  window.history.replaceState(window.history.state,"",url);
+ }
+ function showDispatch(batch:string,taskId:number|null){
+  closeDispatch();setDispatchBatch(batch);setPage(1);setState("");setQ("");setType("");setGroup("");setTag("");setPriority("");setSlaState("");
+  const url=new URL(window.location.href);url.searchParams.set("dispatchBatch",batch);["page","q","type","group","tagId","priority","sla","status"].forEach(key=>url.searchParams.delete(key));
+  if(taskId!==null){url.searchParams.set("task",String(taskId));void open(taskId);}
+  window.history.replaceState(window.history.state,"",url);
+  void reload();
+ }
  const [pauseReason,setPauseReason]=useState("");
  const [advanced,setAdvanced]=useState(false);
- const isFiltered=Boolean(q||state||type||group||tag||priority||slaState);
- const clearFilters=()=>{setQ("");setState("");setType("");setGroup("");setTag("");setPriority("");setSlaState("");};
- return <div className="st-ticket-workspace"><PageHeading eyebrow="3COOL / 工单队列" title="工单中心" description="在同一队列跟进任务、服务工单与 SLA。业务截止时间和 SLA 分开记录。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload} disabled={loading}><RefreshCcw size={15}/> 刷新</button><button type="button" className="btn" onClick={openBatch} disabled={action.busy}><Send size={15}/> 批量派单</button><button className="btn btn-primary" onClick={openCreate} disabled={action.busy}><Plus size={15}/> 新建服务工单</button></div>}/>
- {!detail&&!newTicket&&!batchOpen&&<Feedback error={action.error} message={action.message}/>}
+ function changeFilter(key:string,value:string,update:(value:string)=>void){
+  setPage(1);update(value);
+  const url=new URL(window.location.href);url.searchParams.delete("page");
+  if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
+  window.history.replaceState(window.history.state,"",url);
+ }
+ function choosePage(next:number) {
+  setPage(next);const url=new URL(window.location.href);
+  if(next===1)url.searchParams.delete("page");else url.searchParams.set("page",String(next));
+  window.history.replaceState(window.history.state,"",url);
+ }
+ const isFiltered=Boolean(customerScope||q||state||type||group||tag||priority||slaState||dispatchBatch);
+ const clearFilters=()=>{setPage(1);setDispatchBatch("");setCustomerScope(false);const url=new URL(window.location.href);["scope","dispatchBatch","page","q","type","group","tagId","priority","sla","status"].forEach(key=>url.searchParams.delete(key));window.history.replaceState(window.history.state,"",url);setQ("");setState("");setType("");setGroup("");setTag("");setPriority("");setSlaState("");};
+ return <div className="st-ticket-workspace"><PageHeading eyebrow="3COOL / 工单队列" title="工单中心" description="在同一队列跟进任务、服务工单与 SLA。业务截止时间和 SLA 分开记录。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload} disabled={loading}><RefreshCcw size={15}/> 刷新</button><a className="btn btn-primary" href="/admin/customers">向客户派单</a><button type="button" className="btn" onClick={openBatch} disabled={action.busy}><Send size={15}/> 内部批量派单</button><button className="btn btn-primary" onClick={openCreate} disabled={action.busy}><Plus size={15}/> 新建服务工单</button></div>}/>
+ {dispatch&&<CustomerDispatch ids={dispatch.ids} commentId={dispatch.commentId} onClose={closeDispatch} onCreated={showDispatch}/>}
+ {dispatchBatch&&<p className="info-note" role="status">正在查看同一批次的客户工单 <button type="button" className="btn btn-link" onClick={clearFilters}>查看全部工单</button></p>}
+ {!detail&&!newTicket&&!batchOpen&&!dispatch&&<Feedback error={action.error} message={action.message}/>}
  <PageFrame kind="workbench" label="工单队列"><div className="st-ticket-queue">
- <nav className="st-queue-tabs" aria-label="工单状态快捷筛选">{QUEUES.map(queue=><button type="button" key={queue.value} aria-pressed={state===queue.value} onClick={()=>setState(queue.value)}>{queue.label}</button>)}</nav>
+ <nav className="st-queue-tabs" aria-label="工单状态快捷筛选">{QUEUES.map(queue=><button type="button" key={queue.value} aria-pressed={state===queue.value} onClick={()=>changeFilter("status",queue.value,setState)}>{queue.label}</button>)}</nav>
  <div className="st-queue-toolbar">
-  <div className="search-inline"><Search size={16} aria-hidden="true"/><input aria-label="搜索工单" type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="任务编号 / 标题 / 执行人"/></div>
-  <select aria-label="工单状态" className="filter-select" value={state} onChange={e=>setState(e.target.value)}><option value="">全部状态</option>{["PENDING","SUBMITTED","REWORK","COMPLETED","STOPPED","PAUSED","CANCELLED"].map(x=><option key={x} value={x}>{display(x)}</option>)}</select>
-  <select aria-label="工单类型" className="filter-select" value={type} onChange={e=>setType(e.target.value)}><option value="">全部类型</option>{["PUBLISH","OFFICIAL_COMMENT","CONTACT_AUTHOR","CONTACT_ASSISTANT","FOLLOWUP","SERVICE_TICKET"].map(x=><option key={x} value={x}>{display(x,typeMap)}</option>)}</select>
+  <div className="search-inline"><Search size={16} aria-hidden="true"/><input aria-label="搜索工单" type="search" value={q} onChange={e=>changeFilter("q",e.target.value,setQ)} placeholder="工单编号 / 标题 / 执行人 / 客户"/></div>
+  <select aria-label="工单范围" className="filter-select" value={customerScope?"customers":""} onChange={e=>changeFilter("scope",e.target.value,value=>setCustomerScope(value==="customers"))}><option value="">全部工单</option><option value="customers">客户工单</option></select>
+  <select aria-label="工单状态" className="filter-select" value={state} onChange={e=>changeFilter("status",e.target.value,setState)}><option value="">全部状态</option>{["PENDING","SUBMITTED","REWORK","COMPLETED","STOPPED","PAUSED","CANCELLED"].map(x=><option key={x} value={x}>{display(x)}</option>)}</select>
+  <select aria-label="工单类型" className="filter-select" value={type} onChange={e=>changeFilter("type",e.target.value,setType)}><option value="">全部类型</option>{["PUBLISH","OFFICIAL_COMMENT","CONTACT_AUTHOR","CONTACT_ASSISTANT","FOLLOWUP","SERVICE_TICKET"].map(x=><option key={x} value={x}>{display(x,typeMap)}</option>)}</select>
   <button type="button" className="btn st-filter-toggle" aria-expanded={advanced} aria-controls="ticket-extra-filters" onClick={()=>setAdvanced(v=>!v)}><SlidersHorizontal size={15}/> 更多筛选{!advanced&&(group||tag||priority||slaState)?" · 已启用":""}</button>
   {isFiltered&&<button type="button" className="btn btn-link" onClick={clearFilters}>清除筛选</button>}
  </div>
  <div className="st-queue-toolbar st-extra-filters" id="ticket-extra-filters" hidden={!advanced}>
-  <select aria-label="工单分组" className="filter-select" value={group} onChange={e=>setGroup(e.target.value)}><option value="">所有分组</option>{groups.map(g=><option key={String(g.id)}>{String(g.name)}</option>)}</select>
-  <select aria-label="人员标签" className="filter-select" value={tag} onChange={e=>setTag(e.target.value)}><option value="">所有标签</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select>
-  <select aria-label="工单优先级" className="filter-select" value={priority} onChange={e=>setPriority(e.target.value)}><option value="">全部优先级</option><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select>
-  <select aria-label="SLA 状态" className="filter-select" value={slaState} onChange={e=>setSlaState(e.target.value)}><option value="">全部 SLA</option><option value="BREACHED">已违约</option><option value="AT_RISK">临近时限</option><option value="ON_TRACK">正常</option><option value="MET">已关闭</option><option value="CLOCK_PAUSED">SLA 已暂停</option></select>
+  <select aria-label="工单分组" className="filter-select" value={group} onChange={e=>changeFilter("group",e.target.value,setGroup)}><option value="">所有分组</option>{groups.map(g=><option key={String(g.id)}>{String(g.name)}</option>)}</select>
+  <select aria-label="人员标签" className="filter-select" value={tag} onChange={e=>changeFilter("tagId",e.target.value,setTag)}><option value="">所有标签</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select>
+  <select aria-label="工单优先级" className="filter-select" value={priority} onChange={e=>changeFilter("priority",e.target.value,setPriority)}><option value="">全部优先级</option><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select>
+  <select aria-label="SLA 状态" className="filter-select" value={slaState} onChange={e=>changeFilter("sla",e.target.value,setSlaState)}><option value="">全部 SLA</option><option value="OPEN_BREACHED">未结 SLA 超时</option><option value="BREACHED">已违约</option><option value="AT_RISK">临近时限</option><option value="ON_TRACK">正常</option><option value="MET">已关闭</option><option value="CLOCK_PAUSED">SLA 已暂停</option></select>
  </div>
  <div className="st-queue-results" aria-busy={loading}>
  {loading?<p className="st-queue-note muted" role="status">正在查询工单…</p>:error?<div className="st-queue-note"><Feedback error={error}/><button className="btn" type="button" onClick={reload}>重新查询</button></div>:rows.length===0?<Empty message={isFiltered?"没有符合当前筛选的工单。":"还没有工单，可新建服务工单或从应用消息建单。"}/>:<>
  <Table head={["工单","负责人 / 分组","优先级","状态","SLA","业务截止","操作"]} rows={rows.map(t=>[
-  <div className="st-ticket-name" key="title"><b>{String(t.title)}</b><div className="muted small"><span className="code">{String(t.task_no)}</span> · {display(t.type,typeMap)}</div></div>,
+  <div className="st-ticket-name" key="title"><b>{String(t.title)}</b><div className="muted small"><span className="code">{String(t.task_no)}</span> · {display(t.type,typeMap)}{t.customer_name ? ` · ${t.customer_name}` : ""}</div>{Boolean(t.delivery_state)&&<small>{customerDeliveryLabel(t.delivery_state,t.stop_state)}</small>}</div>,
   <div key="person">{String(t.assignee_name??"未分配")}<div className="muted small">{String(t.group_name??"未分组")}</div></div>,
   <span key="pr" className={`tiny-tag priority-${String(t.priority).toLowerCase()}`}>{t.priority?display(t.priority):"—"}</span>,<Status key="status" value={t.status}/>,<Status key="sla" value={t.sla_state}/>,<DateCell key="due" value={t.due_at}/>,<button className="btn btn-sm" key="open" disabled={action.busy} onClick={()=>open(Number(t.id))}>查看/处理</button>
  ])}/>
  <ul className="st-mobile-tickets" aria-label="工单列表">{rows.map(t=><li key={String(t.id)}>
   <div className="st-mobile-ticket-top"><span className="code">{String(t.task_no)}</span><span className="st-mobile-ticket-states"><Status value={t.status}/><Status value={t.sla_state}/></span></div>
-  <b>{String(t.title)}</b><span className="muted">{display(t.type,typeMap)} · {t.priority?display(t.priority):"—"} · {String(t.assignee_name??"未分配")}</span>
+  <b>{String(t.title)}</b><span className="muted">{display(t.type,typeMap)} · {t.priority?display(t.priority):"—"} · {String(t.assignee_name??"未分配")}{t.customer_name ? ` · ${t.customer_name} · ${customerDeliveryLabel(t.delivery_state,t.stop_state)}` : ""}</span>
   <div className="st-mobile-ticket-foot"><span>截止：<DateCell value={t.due_at}/></span><button type="button" className="btn btn-sm" disabled={action.busy} onClick={()=>open(Number(t.id))}>查看/处理</button></div>
- </li>)}</ul><p className="st-mobile-count muted" role="status"><ListTodo size={15}/> 共 {rows.length} 条当前结果</p>
+ </li>)}</ul><p className="st-mobile-count muted" role="status"><ListTodo size={15}/> 本页 {rows.length} 条</p>
  </>}
+ {!loading&&!error&&<DirectoryPages page={page} size={pageSize} rows={rows} onPage={choosePage}/>}
  </div></div></PageFrame>
  {newTicket&&<Modal title="新建服务工单" onClose={()=>setNewTicket(false)}><form onSubmit={create}>
  <Field label="工单标题"><input required maxLength={240} value={ticket.title} onChange={e=>setTicket(v=>({...v,title:e.target.value}))}/></Field>
@@ -206,10 +261,21 @@ export default function Tasks(){
  </form></Modal>}
  {detail&&<Modal title={`工单详情 · ${String(detail.task_no)}`} onClose={closeDetail}>
  <div className="detail-list">{[["工单名称",detail.title],["工单类型",display(detail.type,typeMap)],["状态",display(detail.status)],["执行人员",detail.assignee_name],["优先级",display(detail.priority)],["业务截止时间",formatDate(detail.due_at)]].map(([k,v])=><div className="detail-field" key={String(k)}><label>{String(k)}</label><strong>{String(v)}</strong></div>)}</div>
+ {delivery&&<><h3 className="section-label">企微客户投递</h3><div className="info-note">
+ <b>{customerDeliveryLabel(delivery.group_state==="SENDING"&&delivery.delivery_state==="QUEUED"?"SENDING":delivery.delivery_state,delivery.stop_state)}</b>
+ <p><a className="link-blue" href={`/admin/customers/${detail.customer_id}`}>{String((detail.customer as RecordRow)?.nickname)}</a> · 跟进成员 {String(delivery.sender_name)}</p>
+ <p>{String(delivery.customer_message)}</p>{Boolean(delivery.sent_at)&&<p>企微发送时间 {formatDate(delivery.sent_at)}</p>}
+ {Boolean(delivery.detail||delivery.poll_error)&&<p>{String(delivery.detail||delivery.poll_error)}</p>}
+ {Boolean(delivery.stop_state)&&<p>{customerStopLabels[String(delivery.stop_state)]}{delivery.stop_error ? ` · ${delivery.stop_error}` : ""}</p>}
+ <div className="inline-actions">{["QUEUED","WAITING"].includes(String(delivery.group_state))&&<button type="button" className="btn btn-sm" disabled={action.busy} onClick={()=>act(`tasks/${detail.id}/customer-delivery/sync`,{})}>{delivery.group_state==="QUEUED"?"提交企微队列":"查询企微回执"}</button>}
+ {delivery.group_state==="WAITING"&&Boolean(delivery.stop_needed)&&["REJECTED","UNKNOWN"].includes(String(delivery.stop_state))&&<button type="button" className="btn btn-sm" disabled={action.busy} onClick={()=>act(`tasks/${detail.id}/customer-delivery/sync`,{retryStop:true})}>重新申请停止群发</button>}
+ {Boolean(delivery.can_redispatch)&&["PENDING","REWORK"].includes(String(detail.status))&&<button type="button" className="btn btn-sm" disabled={action.busy} onClick={()=>act(`tasks/${detail.id}/customer-delivery/redispatch`,{})}>重新派送给该客户</button>}
+ <a className="link-blue" href={`/admin/tasks?dispatchBatch=${delivery.batch_id}`}>查看同批工单</a></div></div></>}
+ {commentSource&&<div className="info-note"><b>原评论 · {String(commentSource.nickname)}</b><p>{String(commentSource.content)}</p>{Boolean(commentSource.comment_url)&&<a href={String(commentSource.comment_url)} className="link-blue" target="_blank" rel="noopener noreferrer">打开原评论</a>}</div>}
  {sla&&<><h3 className="section-label">SLA 计时与处理情况</h3><div className="info-note"><b>{String(sla.policy_name)}</b> · {String(sla.calendar_mode)}<div className="detail-list" style={{marginTop:12}}>{[["响应应在",formatDate(sla.response_due_at)],["实际响应",formatDate(sla.first_response_at)],["解决应在",formatDate(sla.resolution_due_at)],["已解决",formatDate(sla.resolved_at)],["响应违约",sla.response_breached_at?"是":"否"],["解决违约",sla.resolution_breached_at?"是":"否"],["暂停次数",sla.pause_count??0],["响应升级级别",sla.response_escalation_level??0],["解决升级级别",sla.resolution_escalation_level??0]].map(([k,v])=><div className="detail-field" key={String(k)}><label>{String(k)}</label><strong>{String(v)}</strong></div>)}</div></div></>}
  {detail.content!=null&&<><h3 className="section-label">下发内容</h3><div className="info-note"><b>{String((detail.content as RecordRow).title)}</b><p>{String((detail.content as RecordRow).body)}</p></div></>}
  {payload?.template_snapshot!=null&&<DispatchSnapshot snapshot={payload.template_snapshot as TicketSnapshot}/>}
- {payload&&<><h3 className="section-label">工单说明与附加信息</h3><div className="info-note">{payload.description?<p>{String(payload.description)}</p>:<p className="muted">无补充说明</p>}{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot"].includes(key)&&value!==null&&value!==undefined&&value!=="").length>0&&<div className="detail-list" style={{marginTop:10}}>{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot"].includes(key)&&value!==null&&value!==undefined&&value!=="").map(([key,value])=><div className="detail-field" key={key}><label>{key}</label><strong>{typeof value==="object"?JSON.stringify(value):String(value)}</strong></div>)}</div>}</div></>}
+ {payload&&<><h3 className="section-label">工单说明与附加信息</h3><div className="info-note">{payload.description?<p>{String(payload.description)}</p>:<p className="muted">无补充说明</p>}{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot","comment_source"].includes(key)&&value!==null&&value!==undefined&&value!=="").length>0&&<div className="detail-list" style={{marginTop:10}}>{Object.entries(payload).filter(([key,value])=>!["description","template_snapshot","comment_source"].includes(key)&&value!==null&&value!==undefined&&value!=="").map(([key,value])=><div className="detail-field" key={key}><label>{key}</label><strong>{typeof value==="object"?JSON.stringify(value):String(value)}</strong></div>)}</div>}</div></>}
  {detail.work!=null&&<a className="link-blue" href={String((detail.work as RecordRow).work_url)} target="_blank" rel="noopener noreferrer">人工核验作品 <ExternalLink size={13}/></a>}
  {detail.customer!=null&&<p className="muted">客户：{String((detail.customer as RecordRow).nickname)} · {display((detail.customer as RecordRow).status)}</p>}
  <h3 className="section-label">历史提交</h3>{(detail.submissions as RecordRow[]||[]).length===0?<p className="muted">暂无提交</p>:(detail.submissions as RecordRow[]).map(s=><div className="record-card" key={String(s.id)}><b>第 {String(s.revision)} 次</b> · {{PENDING:"待审核",SUBMITTED:"待审核",APPROVED:"已通过",REJECTED:"已退回",REWORK:"待重做"}[String(s.review_status)]||display(s.review_status)}<div className="meta">{formatDate(s.submitted_at)}</div><SubmissionBody raw={s.payload_json} labels={fieldLabels}/>{s.attachment_id!=null&&<a className="link-blue" href={`/api/proxy/attachments/${s.attachment_id}`} target="_blank" rel="noreferrer">查看附件（管理权限）</a>}</div>)}

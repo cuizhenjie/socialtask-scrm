@@ -12,7 +12,7 @@ export async function verifyBotFlow({call,pg,api,post,admin,worker,workerToken,b
   await post("people/"+manager.id+"/credentials",admin,{username:"bot-manager-fixture",password:"isolated-bot-manager-pass"});
   await pg.query("UPDATE users SET role='manager' WHERE person_id=$1",[manager.id]);
   // Other scenario groups may have intentionally unbound the shared fixture.
-  await pg.query("UPDATE people SET wecom_userid=$1,status='ACTIVE' WHERE id=$2",[user,worker.id]);
+  await pg.query("UPDATE people SET wecom_userid=$1,status='ACTIVE',wecom_directory_corp=$3 WHERE id=$2",[user,worker.id,manager.wecom_directory_corp]);
   const single=(id,text)=>({event_id:randomUUID(),kind:"message",chat_type:"single",chat_id:id,actor_id:id,message_type:"text",text});
   const event=(id,text)=>bridge("event",single(id,text));
   const click=(id,card,key)=>bridge("event",{...single(id,""),kind:"card_action",message_type:"event",action_key:key,task_id:card.task_id});
@@ -87,7 +87,7 @@ export async function verifyBotFlow({call,pg,api,post,admin,worker,workerToken,b
   const direct=(await pg.query("SELECT id FROM wecom_conversations WHERE channel='WECOM_BOT' AND bot_chat_type='single' AND peer_userid=$1 AND bot_id=$2",[user,botId])).rows[0];
   const queued=await post("wecom/inbox/conversations/"+direct.id+"/reply",admin,{requestId:randomUUID(),content:"原接收人私信"});
   await pg.query("UPDATE people SET wecom_userid=NULL WHERE id=$1",[worker.id]);
-  await pg.query("UPDATE people SET wecom_userid=$1 WHERE id=$2",[user,rebound.id]);
+  await pg.query("UPDATE people SET wecom_userid=$1,wecom_directory_corp=$3 WHERE id=$2",[user,rebound.id,manager.wecom_directory_corp]);
   await event(user,"帮助");
   assert.equal((await bridge("claim",{})).delivery,null);
   assert.equal((await pg.query("SELECT delivery_status FROM wecom_messages WHERE id=$1",[queued.id])).rows[0].delivery_status,"FAILED");

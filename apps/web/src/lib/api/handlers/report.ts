@@ -61,6 +61,8 @@ export async function ticketReport(ctx: Ctx): Promise<Row> {
 
   const taskWindow = shanghaiDateRange(fromDate, toDate, "t.created_at");
   let where = " WHERE 1=1" + taskWindow.sql;
+  const scope = ctx.query.get("scope");
+  if (scope === "customers") where += " AND t.customer_id IS NOT NULL";
   const args: unknown[] = [...taskWindow.args];
   if (group !== null && group.trim() !== "") {
     where += " AND p.group_name=?";
@@ -145,6 +147,12 @@ export async function ticketReport(ctx: Ctx): Promise<Row> {
     ...args,
   );
 
+  const delivery = await list(
+    "SELECT CASE WHEN r.delivery_state='WAITING_MEMBER' AND d.stop_state='ACCEPTED' THEN 'VERIFY_STOP_RECEIPT' ELSE r.delivery_state END AS dimension,COUNT(*) AS total,COUNT(*) FILTER (WHERE t.status='COMPLETED') AS completed"
+      + fromJoin + " JOIN customer_ticket_recipients r ON r.task_id=t.id JOIN customer_ticket_sends d ON d.id=r.send_id" + where + " GROUP BY 1 ORDER BY total DESC",
+    ...args,
+  );
+
   const pbWindow = shanghaiDateRange(fromDate, toDate, "pb.created_at");
   const wWindow = shanghaiDateRange(fromDate, toDate, "w.created_at");
   const cmWindow = shanghaiDateRange(fromDate, toDate, "cm.created_at");
@@ -183,6 +191,7 @@ export async function ticketReport(ctx: Ctx): Promise<Row> {
 
   return {
     summary,
+    by_customer_delivery: delivery,
     by_status: byStatus,
     by_type: byType,
     by_group: byGroup,
@@ -204,7 +213,7 @@ export async function ticketReport(ctx: Ctx): Promise<Row> {
     },
     filters: {
       time_basis: "created_at Asia/Shanghai",
-      scope: "all ticket types",
+      scope: scope === "customers" ? "customers" : "all ticket types",
       sla_definition: "review-approved completion",
     },
   };

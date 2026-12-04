@@ -7,7 +7,7 @@ const {PGlite} = web("@electric-sql/pglite"), ts = web("typescript");
 require.extensions[".ts"] = (mod,file) => mod._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true,
 }}).outputText,file);
-Object.assign(process.env, {SUPABASE_URL:"https://isolated.invalid",SUPABASE_SERVICE_ROLE_KEY:"fixture-only",APP_PUBLIC_URL:"https://fixture.invalid"});
+Object.assign(process.env, {SUPABASE_URL:"https://isolated.invalid",SUPABASE_SERVICE_ROLE_KEY:"fixture-only",APP_PUBLIC_URL:"https://fixture.invalid",WECOM_CORP_ID:"",WECOM_BOT_ENABLED:"true",WECOM_BOT_ID:"bot-A"});
 const {runBotEvent,notificationCard,botDeadline} = require("../apps/web/src/lib/api/handlers/bot-engine.ts");
 const {loginWecom} = require("../apps/web/src/lib/api/handlers/auth.ts");
 const pg = new PGlite();

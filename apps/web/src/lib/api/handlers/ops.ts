@@ -1,3 +1,4 @@
+import { wecomMemberSql } from "../wecom-member";
 import { randomUUID } from "node:crypto";
 import { execute, instant, list, num, one, str } from "../db";
 import { requireAdmin } from "../context";
@@ -5,6 +6,7 @@ import type { Ctx } from "../dispatch";
 import { dispatchContactRound, notifyTask } from "./task";
 import { runSlaTick } from "./sla";
 import { dispatchNotifications } from "./notification";
+import { dispatchCustomerTickets } from "./customer-delivery";
 import { purgeExpiredAttachments } from "./storage";
 
 const BUSINESS_ZONE = "Asia/Shanghai";
@@ -117,6 +119,7 @@ async function purgeMessageBodies() {
     );
   }
   if (Number.isInteger(kfDays) && kfDays >= 1 && kfDays <= 90) {
+    await execute("UPDATE kf_messages SET reply_address=NULL WHERE reply_address IS NOT NULL AND message_at<=now()-interval '48 hours'");
     kf = await execute("DELETE FROM kf_messages WHERE message_at < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day'))", kfDays);
   }
   return { redacted, inbox, kf };
@@ -171,7 +174,7 @@ export async function enqueueDailyDigest(now = new Date()): Promise<Record<strin
       "COALESCE(SUM(CASE WHEN s.paused_at IS NULL AND ((s.first_response_at IS NULL AND s.response_due_at>now() AND s.response_due_at<=(now()+(s.response_warning_minutes*INTERVAL '1 minute'))) " +
       "OR (s.resolved_at IS NULL AND s.resolution_due_at>now() AND s.resolution_due_at<=(now()+(s.resolution_warning_minutes*INTERVAL '1 minute')))) THEN 1 ELSE 0 END),0) AS at_risk_count " +
       "FROM tasks t JOIN people p ON p.id=t.assignee_id LEFT JOIN task_sla s ON s.task_id=t.id " +
-      "WHERE t.status IN ('PENDING','REWORK','SUBMITTED') AND p.status='ACTIVE' AND COALESCE(p.wecom_userid,'')<>'' " +
+      "WHERE t.status IN ('PENDING','REWORK','SUBMITTED') AND " + wecomMemberSql("p") + " " +
       "GROUP BY t.assignee_id,p.name ORDER BY t.assignee_id",
   );
   for (const row of assigneeRows) {
@@ -201,7 +204,7 @@ export async function enqueueDailyDigest(now = new Date()): Promise<Record<strin
   if (pendingRework + submitted + breached > 0) {
     const admins = await list(
       "SELECT DISTINCT p.id AS person_id FROM users u JOIN people p ON p.id=u.person_id " +
-        "WHERE u.active=TRUE AND LOWER(u.role) IN ('admin','manager') AND p.status='ACTIVE' AND COALESCE(p.wecom_userid,'')<>'' ORDER BY p.id",
+        "WHERE u.active=TRUE AND LOWER(u.role) IN ('admin','manager') AND " + wecomMemberSql("p") + " ORDER BY p.id",
     );
     const adminDetails = `[${parts.date} 管理队列汇总] 当前全队列待审核 ${submitted} 条、待处理/返工 ${pendingRework} 条（24h内截止 ${due24h}）、SLA 违约 ${breached} 条，请登录工作台跟进审核。`.slice(0, 750);
     for (const adminRow of admins) {
@@ -229,7 +232,7 @@ export async function runOpsTick(): Promise<Record<string, unknown>> {
   try {
     for (const [name, job] of Object.entries({
       reminders: remindDue, followups: createFollowups, sla: runSlaTick, digest: enqueueDailyDigest,
-      notifications: dispatchNotifications, messages: purgeMessageBodies, attachments: purgeExpiredAttachments,
+      notifications: dispatchNotifications, customer_deliveries: dispatchCustomerTickets, messages: purgeMessageBodies, attachments: purgeExpiredAttachments,
     })) {
       try {
         const output = await job();

@@ -3,6 +3,7 @@ import { execute, list, optional, required, type Row } from "../db";
 import type { Ctx } from "../dispatch";
 import { ApiError, DbConflictError } from "../errors";
 import { resolveWecomUser } from "./auth";
+import { currentThreadSql } from "../wecom-member";
 import { cancelTask, createTicket, getTask, parseDeadline, reviewTask, submitTask, transferTask } from "./task";
 import { priorityCode } from "./sla";
 import { button, card, createGuide, helpCard, homeButton, reportCard, requiresTicketForm, row, states, taskCard, taskKey, type BotCard } from "./bot-engine-cards";
@@ -106,20 +107,20 @@ async function createFromParts(actor:RequestUser, parts:string[], sourceMessageI
   return ticket(task,actor,"工单已创建并分派。");
 }
 // Reuse the verified conversation as the source of bot scope (never trust a bot_id from a command).
-const REPORT_SQL = "SELECT m.id,m.content,m.sender_userid,m.bot_actor_user_id,c.bot_chat_type,p.name AS sender_name FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id LEFT JOIN users u ON u.id=m.bot_actor_user_id LEFT JOIN people p ON p.id=u.person_id WHERE c.channel='WECOM_BOT' AND c.bot_id=(SELECT bot_id FROM wecom_conversations WHERE id=? AND channel='WECOM_BOT') AND m.direction='INBOUND' AND m.message_type='BOT_REPORT' AND m.delivery_status<>'REDACTED' AND m.content IS NOT NULL AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id)";
+const reportSql = () => "SELECT m.id,m.content,m.sender_userid,m.bot_actor_user_id,c.bot_chat_type,p.name AS sender_name FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id LEFT JOIN users u ON u.id=m.bot_actor_user_id LEFT JOIN people p ON p.id=u.person_id WHERE c.channel='WECOM_BOT' AND " + currentThreadSql() + " AND c.bot_id=(SELECT bot_id FROM wecom_conversations WHERE id=? AND channel='WECOM_BOT') AND m.direction='INBOUND' AND m.message_type='BOT_REPORT' AND m.delivery_status<>'REDACTED' AND m.content IS NOT NULL AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.source_message_id=m.id)";
 function reportDetails(text: string, group: boolean) {
   const trimmed = text.trim();
   return (group ? trimmed.replace(/^@\S{1,128}\s+/,"") : trimmed).replace(/^报单[\s：:]*/,"").trim();
 }
 async function reportById(actor:RequestUser, source:Source, id:number) {
   requireAdmin(actor);
-  const report = await optional(REPORT_SQL+" AND m.id=?",source.conversationId,id);
+  const report = await optional(reportSql()+" AND m.id=?",source.conversationId,id);
   if (!report) throw new ApiError(404,"报单已分派、已清理或不属于此机器人，请刷新待派报单");
   return report;
 }
 async function reports(actor:RequestUser, source:Source, page:number): Promise<Answer> {
   requireAdmin(actor);
-  const data = await list(REPORT_SQL+" ORDER BY m.id LIMIT 5 OFFSET ?",source.conversationId,(page-1)*4);
+  const data = await list(reportSql()+" ORDER BY m.id LIMIT 5 OFFSET ?",source.conversationId,(page-1)*4);
   const rows = data.slice(0,4);
   const buttons = rows.map(r=>button("#"+r.id,`st:request:${r.id}`));
   if (page>1) buttons.push(button("上一页",`st:reports:${page-1}`));
@@ -130,7 +131,7 @@ async function reports(actor:RequestUser, source:Source, page:number): Promise<A
 }
 async function ownReports(actor:RequestUser, source:Source, page:number):Promise<Answer> {
   // Use the immutable internal actor ID as well as the current bot scope; Web/WeCom account rebindings never transfer a reporter's history.
-  const data=await list("SELECT m.id,m.content,c.bot_chat_type,t.status FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id LEFT JOIN tasks t ON t.source_message_id=m.id WHERE m.bot_actor_user_id=? AND m.message_type='BOT_REPORT' AND m.direction='INBOUND' AND m.delivery_status<>'REDACTED' AND c.channel='WECOM_BOT' AND c.bot_id=(SELECT bot_id FROM wecom_conversations WHERE id=? AND channel='WECOM_BOT') ORDER BY m.id DESC LIMIT 5 OFFSET ?",actor.id,source.conversationId,(page-1)*4);
+  const data=await list("SELECT m.id,m.content,c.bot_chat_type,t.status FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id LEFT JOIN tasks t ON t.source_message_id=m.id WHERE m.bot_actor_user_id=? AND m.message_type='BOT_REPORT' AND m.direction='INBOUND' AND m.delivery_status<>'REDACTED' AND c.channel='WECOM_BOT' AND " + currentThreadSql() + " AND c.bot_id=(SELECT bot_id FROM wecom_conversations WHERE id=? AND channel='WECOM_BOT') ORDER BY m.id DESC LIMIT 5 OFFSET ?",actor.id,source.conversationId,(page-1)*4);
   const buttons=[homeButton()];
   if (page>1) buttons.push(button("上一页",`st:ownreports:${page-1}`));
   if (data.length>4) buttons.push(button("下一页",`st:ownreports:${page+1}`));

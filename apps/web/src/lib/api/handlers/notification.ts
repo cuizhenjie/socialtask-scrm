@@ -1,5 +1,6 @@
+import { wecomCorpId } from "../wecom-client";
 import { execute, list, num, one, optional, str, type Row } from "../db";
-import { botEnabled, botConfigured, botId, APP_SERVABLE_SQL, BOT_SERVABLE_SQL } from "./bot-delivery";
+import { botEnabled, botConfigured, botId, appServableSql, botServableSql } from "./bot-delivery";
 import { ApiError } from "../errors";
 import { requireAdmin, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
@@ -38,7 +39,7 @@ export async function notificationsList(ctx: Ctx): Promise<Row[]> {
     "SELECT n.*,p.name AS recipient_name FROM notifications n LEFT JOIN people p ON p.id=n.person_id ORDER BY n.id DESC LIMIT 300",
   );
   // Provider binding snapshots are internal delivery metadata, not API response data.
-  return rows.map(({ wecom_target_userid: _snapshot, bot_lease: _lease, delivery_bot_id: _bot, ...notice }) => notice);
+  return rows.map(({ wecom_target_userid: _snapshot, wecom_target_corp_id: _corp, bot_lease: _lease, delivery_bot_id: _bot, ...notice }) => notice);
 }
 
 export async function notificationRetry(ctx: Ctx): Promise<Row> {
@@ -96,7 +97,7 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
       ? await optional(
           "UPDATE notifications SET state='SENDING',send_attempts=send_attempts+1," +
             "attempted_at=CURRENT_TIMESTAMP WHERE id=(SELECT n.id FROM notifications n WHERE n.state='PENDING' " +
-            "AND " + APP_SERVABLE_SQL + " AND NOT " + BOT_SERVABLE_SQL + " " +
+            "AND " + appServableSql() + " AND NOT " + botServableSql() + " " +
             "ORDER BY n.id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
           botId(),
         )
@@ -110,7 +111,7 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
     let userid: string | null = null;
     if (notice.person_id !== null && notice.person_id !== undefined) {
       const person = await optional(
-        "SELECT p.wecom_userid,p.status,n.deleted_task_id FROM notifications n JOIN people p ON p.id=n.person_id WHERE n.id=?",
+        "SELECT CASE WHEN " + appServableSql() + " THEN p.wecom_userid END AS wecom_userid,p.status,n.deleted_task_id FROM notifications n JOIN people p ON p.id=n.person_id WHERE n.id=?",
         notice.id,
       );
       if (person?.deleted_task_id != null) {
@@ -119,7 +120,7 @@ export async function dispatchNotifications(): Promise<Record<string, unknown>> 
         continue;
       }
       const current = str(person?.wecom_userid);
-      if (!broadcast || (person?.status === "ACTIVE" && current !== null && current === str(notice.wecom_target_userid))) {
+      if ((notice.wecom_target_corp_id == null || notice.wecom_target_corp_id === wecomCorpId()) && (!broadcast || (person?.status === "ACTIVE" && current !== null && current === str(notice.wecom_target_userid)))) {
         userid = current;
       }
     }

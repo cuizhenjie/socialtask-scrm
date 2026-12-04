@@ -5,18 +5,20 @@ import { createHash, randomUUID } from "node:crypto";
 export async function verifyBotWorkbench({pg, api, post, admin, workerToken, botId}) {
   const get = (path) => api(path, {token: admin});
   const peer = "qa_workbench_chat";
-  const app = await pg.query(
-    "INSERT INTO wecom_conversations(channel,peer_userid) VALUES('WECOM_APP',$1) RETURNING id", [peer],
-  );
   const person = await post("people",admin,{
     personNo:"QA-BOT-WORKBENCH", name:"工作台合成执行人", personType:"support", wecomUserId:peer,
   });
+  const corp = person.wecom_directory_corp;
+  assert.ok(corp);
+  const app = await pg.query(
+    "INSERT INTO wecom_conversations(channel,peer_userid,wecom_corp_id) VALUES('WECOM_APP',$1,$2) RETURNING id", [peer,corp],
+  );
   async function inbound(bot, kind, sender, body) {
     const provider = randomUUID();
     const eventKey = createHash("sha256").update(provider).digest("hex");
     return (await pg.query(
-      "SELECT * FROM socialtask_bot_receive($1,$2,$3,$4,$5,$6,'TEXT',$7)",
-      [bot,kind,peer,sender,eventKey,provider,body],
+      "SELECT * FROM socialtask_bot_receive_scoped($8,$1,$2,$3,$4,$5,$6,'TEXT',$7)",
+      [bot,kind,peer,sender,eventKey,provider,body,corp],
     )).rows[0];
   }
   const single = await inbound(botId,"single",peer,"单聊来信");

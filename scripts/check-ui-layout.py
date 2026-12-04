@@ -48,6 +48,7 @@ with sync_playwright() as p:
         cols = page.locator('.inbox-grid').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')
         check(cols == (3 if w > 1180 else 2), f'{w}px expected inbox column count')
         check(page.locator('.inbox-conversation').is_visible(), f'{w}px conversation visible')
+        check(page.get_by_role('button',name='从消息建单',exact=True).is_enabled(), f'{w}px selected conversation can create a ticket')
         check(page.locator('.inbox-context').is_visible(), f'{w}px member rail visible')
         check(page.locator('.related-ticket').count() == 1, f'{w}px related-ticket fixture renders')
         if w > 1180:
@@ -76,7 +77,7 @@ with sync_playwright() as p:
     check(page.locator('.inbox-back').is_visible(), '320px conversation back control')
     show('empty',1536,960)
     check(page.get_by_text('选择一个成员会话').is_visible(), 'no selection empty state')
-    check(page.get_by_role('button',name='创建工单',exact=True).is_disabled(), 'no selection cannot create ticket')
+    check(page.get_by_role('button',name='从消息建单',exact=True).count() == 0 and page.locator('button[aria-label^="从消息 #"]').count() == 0, 'no selection cannot create ticket')
     show('modal',1366,900)
     check(page.get_by_role('dialog').is_visible(), 'ticket modal visible')
     check(page.get_by_label('标题').count() == 1, 'field label is associated with input')
@@ -86,7 +87,23 @@ with sync_playwright() as p:
     screenshot('ticket-modal')
     for w,h in [(1536,960),(1024,900),(390,844),(320,760)]:
         show('dashboard',w,h)
-        check(page.locator('.kpi-card').count() == 4, f'dashboard {w}px actual metric count')
+        frame = page.get_by_role('region', name='客户工单看板')
+        summary = frame.locator('.ds-summary-band')
+        check(summary.locator('dt').all_text_contents() == ['客户档案','全部工单','未结工单 SLA 超时','审核已完成']
+              and summary.locator('dd').all_text_contents() == ['83','128','4','91'], f'dashboard {w}px scoped metrics')
+        check(summary.get_by_role('link', name='查看 4 张未结 SLA 超时工单').get_attribute('href')
+              == '/admin/tasks?sla=OPEN_BREACHED&scope=customers', f'dashboard {w}px overdue drill-down')
+        columns = frame.locator('section[data-status]')
+        check(columns.count() == 4, f'dashboard {w}px workflow status columns')
+        grid_columns = columns.first.evaluate("el=>getComputedStyle(el.parentElement).gridTemplateColumns.split(' ').length")
+        check(grid_columns == (4 if w > 1150 else 2 if w > 560 else 1), f'dashboard {w}px responsive board grid')
+        for status,label,count,task in [('PENDING','待处理',21,42),('REWORK','需返工',3,45),
+                                        ('SUBMITTED','待审核',10,43),('COMPLETED','已完成',91,44)]:
+            column = frame.get_by_role('region', name=label+'工单', exact=True)
+            heading = column.get_by_role('heading', level=3).get_by_role('link')
+            check(column.get_attribute('data-status') == status and heading.locator('span').inner_text() == str(count)
+                  and heading.get_attribute('href') == f'/admin/tasks?status={status}&scope=customers'
+                  and column.locator(f'a[href="/admin/tasks?task={task}"]').is_visible(), f'dashboard {w}px {status} count, card and drill-down')
         if w==1536: screenshot('dashboard-desktop')
     for w,h in [(1440,900),(390,844),(320,760)]:
         show('login',w,h)

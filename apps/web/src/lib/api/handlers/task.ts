@@ -16,9 +16,14 @@ import {
   str,
   type Row,
 } from "../db";
+import { listPage } from "../list-page";
+import { workUrlKey } from "../work-url";
+import { openSlaOverdueSql } from "../open-sla";
+import { wecomCorpId } from "../wecom-client";
 import { ApiError, DbConflictError } from "../errors";
 import { isAdmin, ownsTask, requireAdmin, sha256, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
+import { needsCustomerStop } from "./customer-delivery-stop";
 import { buildInitialSla, checkSlaPolicy, markSlaResolved, markSlaResponded, priorityLabel, requireSlaRunning } from "./sla";
 
 /**
@@ -133,10 +138,9 @@ function canonicalDouyin(input: unknown): string {
     const raw = String(input ?? "").trim();
     const url = new URL(raw);
     const host = url.hostname;
-    if (url.protocol !== "https:" || !host || !trustedHost(host)) throw new Error("bad host");
-    const path = url.pathname;
-    if (!path || path === "/") throw new Error("bad path");
-    return `https://${host.toLowerCase()}${path.replace(/\/+$/, "")}`;
+    if (url.protocol !== "https:" || url.username || url.password || !host || !trustedHost(host)) throw new Error("bad host");
+    if (url.pathname === "/" && !["modal_id","aweme_id","item_id"].some(key => url.searchParams.get(key))) throw new Error("bad path");
+    return workUrlKey("douyin", url);
   } catch {
     throw new ApiError(400, "作品链接格式无效：需 HTTPS 抖音作品地址");
   }
@@ -334,7 +338,7 @@ async function responseValues(templateRaw: unknown, requested: unknown): Promise
   return validateTemplate(template, "RESPONSE", provided, null);
 }
 
-function snapshotAssetIds(values: Record<string, unknown>): number[] {
+export function snapshotAssetIds(values: Record<string, unknown>): number[] {
   const ids = new Set<number>();
   for (const value of Object.values(values)) {
     if (typeof value === "number" && Number.isInteger(value) && value > 0) ids.add(value);
@@ -391,6 +395,13 @@ async function getTaskById(id: number, user: RequestUser): Promise<Record<string
   }
   if (task.customer_id !== null && task.customer_id !== undefined) {
     result.customer = await one("SELECT id,customer_no,nickname,status,do_not_contact FROM customers WHERE id=?", task.customer_id);
+    result.customer_delivery = await optional(
+      `SELECT b.id AS batch_id,b.customer_message,r.delivery_state,r.detail,r.sent_at,s.state AS group_state,
+              r.can_redispatch,s.stop_state,s.stop_error,s.poll_error,${needsCustomerStop} AS stop_needed,p.name AS sender_name
+       FROM customer_ticket_recipients r JOIN customer_ticket_sends s ON s.id=r.send_id
+         JOIN customer_ticket_batches b ON b.id=s.batch_id JOIN people p ON p.id=r.person_id WHERE r.task_id=?`,
+      id,
+    );
   }
   result.sla = await optional(
     "SELECT s.*,sp.name AS policy_name,COALESCE(s.calendar_snapshot->>'calendar_mode',sp.calendar_mode) AS calendar_mode FROM task_sla s JOIN sla_policies sp ON sp.id=s.policy_id WHERE s.task_id=?",
@@ -416,14 +427,15 @@ async function getTaskById(id: number, user: RequestUser): Promise<Record<string
 /* ------------------------------------------------------------------ */
 
 const TASK_LIST_SQL =
-  "SELECT t.*,p.person_no,p.name AS assignee_name,p.group_name,s.response_due_at,s.resolution_due_at,s.first_response_at,s.resolved_at, " +
+  "SELECT t.*,p.person_no,p.name AS assignee_name,p.group_name,c.nickname AS customer_name,r.delivery_state,d.stop_state,d.batch_id AS dispatch_batch_id,s.response_due_at,s.resolution_due_at,s.first_response_at,s.resolved_at, " +
   "CASE WHEN s.response_breached_at IS NOT NULL OR s.resolution_breached_at IS NOT NULL " +
   "OR (s.paused_at IS NULL AND t.status NOT IN ('CANCELLED','STOPPED') AND ((s.first_response_at IS NULL AND s.response_due_at < now()) OR (s.resolved_at IS NULL AND s.resolution_due_at < now()))) THEN 'BREACHED' " +
   "WHEN t.status IN ('COMPLETED','CANCELLED','STOPPED') THEN 'MET' " +
   "WHEN s.paused_at IS NOT NULL THEN 'CLOCK_PAUSED' " +
   "WHEN (s.first_response_at IS NULL AND s.response_due_at <= (now() + (s.response_warning_minutes * INTERVAL '1 minute'))) " +
   "OR (s.resolved_at IS NULL AND s.resolution_due_at <= (now() + (s.resolution_warning_minutes * INTERVAL '1 minute'))) THEN 'AT_RISK' ELSE 'ON_TRACK' END AS sla_state " +
-  "FROM tasks t JOIN people p ON p.id=t.assignee_id LEFT JOIN task_sla s ON s.task_id=t.id LEFT JOIN sla_policies sp ON sp.id=s.policy_id WHERE 1=1";
+  "FROM tasks t JOIN people p ON p.id=t.assignee_id LEFT JOIN task_sla s ON s.task_id=t.id LEFT JOIN sla_policies sp ON sp.id=s.policy_id " +
+  "LEFT JOIN customers c ON c.id=t.customer_id LEFT JOIN customer_ticket_recipients r ON r.task_id=t.id LEFT JOIN customer_ticket_sends d ON d.id=r.send_id WHERE 1=1";
 
 async function taskList(ctx: Ctx, withFilters: boolean): Promise<Row[]> {
   const actor = who(ctx);
@@ -439,8 +451,15 @@ async function taskList(ctx: Ctx, withFilters: boolean): Promise<Row[]> {
     const q = nonBlank(ctx.query.get("q"));
     if (q !== null) {
       const text = `%${q.trim()}%`;
-      sql += " AND (t.task_no LIKE ? OR t.title LIKE ? OR p.name LIKE ?)";
-      args.push(text, text, text);
+      sql += " AND (t.task_no LIKE ? OR t.title LIKE ? OR p.name LIKE ? OR c.nickname LIKE ? OR c.customer_no LIKE ?)";
+      args.push(text, text, text, text, text);
+    }
+    if (ctx.query.get("scope") === "customers") sql += " AND t.customer_id IS NOT NULL";
+    const batch = nonBlank(ctx.query.get("dispatchBatch"));
+    if (batch) {
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(batch)) throw new ApiError(400, "客户工单批次无效");
+      sql += " AND d.batch_id=?::uuid";
+      args.push(batch);
     }
     const status = nonBlank(ctx.query.get("status"));
     if (status !== null) {
@@ -468,15 +487,19 @@ async function taskList(ctx: Ctx, withFilters: boolean): Promise<Row[]> {
       args.push(priority);
     }
     const sla = nonBlank(ctx.query.get("sla"));
-    if (sla !== null) {
+    if (sla === "OPEN_BREACHED") {
+      sql += ` AND (${openSlaOverdueSql})`;
+    } else if (sla !== null) {
       if (!SLA_FILTERS.has(sla)) throw new ApiError(400, "SLA 筛选值不合法");
       slaFilter = sla;
     }
   }
-  if (slaFilter === null) {
-    return list(`${sql} ORDER BY t.id DESC LIMIT 500`, ...args);
-  }
-  return list(`SELECT * FROM (${sql} ) sla_view WHERE sla_view.sla_state=? ORDER BY sla_view.id DESC LIMIT 500`, ...args, slaFilter);
+  const paged = ctx.query.has("page") || ctx.query.has("pageSize");
+  const [size,offset] = listPage(ctx.query);
+  const columns = paged ? "v.*,COUNT(*) OVER() AS total_count" : "v.*";
+  const filtered = slaFilter === null ? "" : " WHERE v.sla_state=?";
+  if (slaFilter !== null) args.push(slaFilter);
+  return list(`SELECT ${columns} FROM (${sql}) v${filtered} ORDER BY v.id DESC LIMIT ? OFFSET ?`,...args,size,offset);
 }
 
 export async function listBatches(ctx: Ctx): Promise<Row[]> {
@@ -536,7 +559,7 @@ export async function listMyTasks(ctx: Ctx): Promise<Row[]> {
   return taskList(ctx, false);
 }
 
-async function prepareTicketSpec(body: Record<string, unknown>) {
+export async function prepareTicketSpec(body: Record<string, unknown>) {
   const priority = body.priority ?? "NORMAL";
   if (typeof priority !== "string" || !["NORMAL", "HIGH", "URGENT"].includes(priority)) {
     throw new ApiError(400, "优先级不合法");
@@ -574,6 +597,8 @@ async function createPreparedTicket(
   const planned = spec.due.getTime() - 30 * 60_000;
   const fields = {
     number: taskNumber("TKT"),
+    corp: wecomCorpId(),
+    botId: (process.env.WECOM_BOT_ID || "").trim(),
     title: spec.title,
     priority: spec.priority,
     started: stamp(started),
@@ -837,6 +862,12 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
   });
   const code = str(result.result) ?? "";
   if (code === "WORK_CONFLICT") throw new ApiError(409, "该作品链接已经被其他任务使用");
+  if (code === "WORK_IDENTITY_CONFLICT") throw new ApiError(409, "该平台作品 ID 对应多个历史档案，请管理员核对原始作品");
+  if (code === "WORK_NEEDS_NATIVE_LINK") throw new ApiError(400, "请打开该分享链接，复制含作品 ID 的原始作品地址后提交");
+  if (code === "WORK_OWNER_REVIEW") throw new ApiError(409, "这条作品已采集，归属申请已记录。请管理员在作品库核对后重新提交。");
+  if (code === "WORK_OWNER_CONFLICT") throw new ApiError(409, "该作品的来源作者与其他人员绑定，请核对回传链接");
+  if (code === "WORK_OWNER_REJECTED") throw new ApiError(409, "管理员已驳回该作品的归属申请，请核对回传链接");
+  if (code === "WORK_CLAIM_RESERVED") throw new ApiError(409, "该作品已有其他发布工单的有效归属确认，请管理员核对原工单与执行人");
   if (code === "VERSION") throw new ApiError(409, "任务已被其他人更新，请刷新后重试");
   if (code === "INVALID_STATE") throw new ApiError(409, "该任务不能再次提交");
   if (code === "FORBIDDEN") throw new ApiError(403, "任务只能由当前执行人员提交");

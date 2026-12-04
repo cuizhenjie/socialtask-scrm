@@ -6,6 +6,8 @@ import type { Ctx } from "../dispatch";
 import { botConfigured, botEnabled, botId, botCardTaskTypes } from "./bot-delivery";
 import { botMediaRetentionDays } from "./bot-media";
 import { dailyDigestConfig } from "./ops";
+import { wecomDirectoryConfigured, wecomContactConfigured } from "../wecom-client";
+import { currentThreadSql, wecomMemberSql } from "../wecom-member";
 import { outboundConfigured } from "./wecom";
 
 /**
@@ -168,7 +170,7 @@ export async function settingsView(ctx: Ctx) {
   const kfEnabled = flag("WECOM_KF_ENABLED", false);
   const kfAuthorized = flag("WECOM_KF_AUTHORIZED", false);
   const kfAccount = KF_ACCOUNT.test(process.env.WECOM_KF_ACCOUNT_ID ?? "");
-  const kfSecretOk = present(kfSecret) && (kfSecret ?? "") !== (secret ?? "");
+  const kfSecretOk = present(kfSecret);
   const kfRetentionValid = kfRetention >= 1 && kfRetention <= 90;
   const kfReady = kfEnabled && kfAuthorized && corp.trim() !== "" && kfAccount && kfSecretOk && kfRetentionValid;
 
@@ -243,8 +245,8 @@ export async function settingsView(ctx: Ctx) {
       members_without_bot_chat: botConfigured()
         ? num(
             (await optional(
-              "SELECT count(*)::int AS n FROM people p WHERE p.status='ACTIVE' AND coalesce(p.wecom_userid,'')<>''" +
-                " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid)",
+              "SELECT count(*)::int AS n FROM people p WHERE " + wecomMemberSql("p") +
+                " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid AND " + currentThreadSql() + ")",
               botId(),
             ))?.n,
           ) ?? 0
@@ -310,7 +312,7 @@ export async function settingsView(ctx: Ctx) {
             requirement("WECOM_KF_ENABLED", "启用微信客服", "required", kfEnabled, "web"),
             requirement("WECOM_KF_AUTHORIZED", "确认账号已授权", "required", kfAuthorized, "web"),
             requirement("WECOM_KF_ACCOUNT_ID", "客服账号 ID（wk 开头）", "required", kfAccount, "web"),
-            requirement("WECOM_KF_SECRET", "独立客服 Secret", "required", kfSecretOk, "web"),
+            requirement("WECOM_KF_SECRET", "获客服授权的应用 Secret", "required", kfSecretOk, "web"),
             requirement("WECOM_KF_RETENTION_DAYS", "消息保留天数（1–90）", "optional", kfRetentionValid, "web"),
             requirement("WECOM_AGENT_SECRET", "应用 Secret", "other", present(secret), "both"),
           ],
@@ -340,11 +342,15 @@ export async function settingsView(ctx: Ctx) {
       return { modes, missing, groups };
     })(),
     external_channels: [
+      {id:"WECOM_DIRECTORY",label:"企微组织通讯录",state:wecomDirectoryConfigured()?"CONFIGURED":flag("WECOM_ENABLED", false)?"INCOMPLETE":"DISABLED",
+        hint:"启用 WECOM_ENABLED，填写 WECOM_CORP_ID、WECOM_AGENT_SECRET，并在企业微信授权应用读取需要的部门与成员。"},
+      {id:"WECOM_CUSTOMER_CONTACT",label:"外部联系人与客户工单",state:wecomContactConfigured()?"CONFIGURED":flag("WECOM_ENABLED", false)?"INCOMPLETE":"DISABLED",
+        hint:"在企业微信授权客户联系应用。设置 WECOM_CONTACT_SECRET 或沿用已获相应权限的 WECOM_AGENT_SECRET。"},
       {
         id: "WECHAT_KF",
         label: "微信客服",
         state: kfReady ? "CONFIGURED" : kfEnabled ? "INCOMPLETE" : "DISABLED",
-        hint: "独立客服 Secret 与账号授权；已实现手动只读 sync_msg，不使用自建应用 Secret",
+        hint: "授权客服账号同步来信，并在企微允许的会话窗口内回复",
       },
       {
         id: "CHAT_ARCHIVE",

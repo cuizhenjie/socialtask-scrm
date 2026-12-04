@@ -32,7 +32,7 @@ const flag = (name) => {
 const dryRun = args.includes("--dry-run");
 
 async function loadEnv() {
-  const text = await readFile(resolve(REPO, "apps/web/.env.local"), "utf8");
+  const text = await readFile(resolve(flag("--env-file") || resolve(REPO, "apps/web/.env.local")), "utf8");
   const env = {};
   for (const line of text.split("\n")) {
     const m = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line.trim());
@@ -65,7 +65,8 @@ async function rpc(fn, sql) {
 }
 
 const query = async (sql) => rpc("api_query", sql);
-const exec = async (sql) => rpc("api_exec", sql);
+const corp = (env.WECOM_CORP_ID || "").trim();
+const literal = value => value == null ? "NULL" : "'" + String(value).replaceAll("'", "''") + "'";
 const q1 = async (sql) => (await query(sql))[0] || {};
 
 async function doctor() {
@@ -73,14 +74,14 @@ async function doctor() {
   console.log("管理员账号：");
   for (const a of admins) console.log("  #" + a.id + " " + a.username + " role=" + a.role + " active=" + a.active + " person_id=" + (a.person_id ?? "(空)"));
   const people = await query(
-    "SELECT p.id,p.person_no,p.name,p.person_type,p.status,p.wecom_userid,(SELECT count(*) FROM users u WHERE u.person_id=p.id) AS bound_users " +
-    "FROM people p ORDER BY p.id"
+    "SELECT p.id,p.person_no,p.name,p.person_type,p.status,p.wecom_userid,p.wecom_directory_corp,(SELECT count(*) FROM users u WHERE u.person_id=p.id) AS bound_users " +
+    "FROM people p WHERE p.wecom_directory_corp IS NULL OR p.wecom_directory_corp=" + literal(corp) + " ORDER BY p.id"
   );
   console.log("\n人员档案：");
   for (const p of people) {
     console.log(
       "  #" + p.id + "  " + String(p.person_no).padEnd(10) + String(p.person_type).padEnd(9) +
-      String(p.status).padEnd(8) + " 账号数=" + p.bound_users + "  wecom_userid=" + (p.wecom_userid || "(未绑定)")
+      String(p.status).padEnd(8) + " 企业=" + (p.wecom_directory_corp || "(未记录)") + " 账号数=" + p.bound_users + "  wecom_userid=" + (p.wecom_userid || "(未绑定)")
     );
   }
   const counts = await q1(
@@ -106,7 +107,7 @@ async function bind() {
     }
     password = line;
   }
-  if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(userid)) {
+  if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(userid) || userid.toLowerCase()==="@all") {
     console.error("企微 UserID 只允许字母、数字、下划线、点、@、减号（1–64 位）");
     process.exit(2);
   }
@@ -121,59 +122,46 @@ async function bind() {
       process.exit(2);
     }
   }
-  const admin = await q1("SELECT id,username,role,active,person_id FROM users WHERE role='admin' AND active=TRUE ORDER BY id LIMIT 1");
-  if (!admin.id) {
-    console.error("库里没有 active 的 admin 账号");
-    process.exit(1);
-  }
+  const username = flag("--username"), personNo = flag("--person-no");
+  const admins = await query("SELECT id,username,person_id FROM users WHERE role='admin' AND active=TRUE" +
+    (username ? " AND username="+literal(username) : "") + " ORDER BY id LIMIT 2");
+  if (admins.length !== 1) throw new Error("请用 --username 明确选择一个在用的管理员账号");
+  const admin = admins[0];
+  const base = "SELECT p.id,p.person_no,p.wecom_userid,p.wecom_directory_corp FROM people p ";
   let target;
-  if (admin.person_id) {
-    target = await q1("SELECT id,person_no,name,person_type,status,wecom_userid FROM people WHERE id=" + admin.person_id);
-    console.log("admin 已关联人员 #" + target.id + "，本次只更新该人员的企微 UserID" + (password !== undefined ? " 与密码" : ""));
+  if (admin.person_id != null) {
+    target = await q1(base + "WHERE p.id=" + Number(admin.person_id));
+    if (personNo && target.person_no !== personNo) throw new Error("管理员现有人员编号与 --person-no 不符");
   } else {
-    target = await q1(
-      "SELECT p.id,p.person_no,p.name,p.person_type,p.status,p.wecom_userid " +
-      "FROM people p WHERE p.status='ACTIVE' AND p.person_type='author' AND NOT EXISTS(SELECT 1 FROM users u WHERE u.person_id=p.id) ORDER BY p.id LIMIT 1"
-    );
-    if (!target.id) {
-      console.error("找不到「未绑定账号的 ACTIVE 作者」人员档案，请先在「人员与账号」页面新建一个 person_type=作者 的档案");
-      process.exit(1);
+    const filter = "p.status='ACTIVE' AND NOT EXISTS(SELECT FROM users u WHERE u.person_id=p.id)";
+    const verified = await query(base + "WHERE " + filter + " AND p.wecom_userid=" + literal(userid) +
+      " AND coalesce(p.wecom_directory_corp,'')=" + literal(corp) + (personNo ? " AND p.person_no=" + literal(personNo) : "") + " LIMIT 2");
+    if (verified.length > 1) throw new Error("当前企业存在重复绑定，请在组织通讯录核对");
+    target = verified[0];
+    if (!target) {
+      const legacy = corp && await q1(base + "WHERE p.wecom_directory_corp IS NULL AND p.wecom_userid=" + literal(userid) + " LIMIT 1");
+      if (legacy?.id) throw new Error("历史 UserID 缺少企业来源，请先在组织通讯录核验企业归属");
+      const free = await query(base + "WHERE " + filter + " AND p.wecom_userid IS NULL AND p.wecom_directory_corp IS NULL" +
+        (personNo ? " AND p.person_no=" + literal(personNo) : " AND p.person_type='author'") + " ORDER BY p.id LIMIT 2");
+      if (free.length !== 1) throw new Error("请用 --person-no 选择一份未绑定的人员档案，或在组织通讯录核验目标成员");
+      target = free[0];
     }
   }
-  const clash = await q1("SELECT id,person_no,name FROM people WHERE wecom_userid='" + userid + "' AND id<>" + target.id);
-  if (clash.id) {
-    console.error("该企微 UserID 已绑定给人员 #" + clash.id + "（" + clash.name + "），请先解绑或改用另一个 UserID");
-    process.exit(1);
-  }
-  const sqls = [];
-  if (!admin.person_id) sqls.push("UPDATE users SET person_id=" + target.id + " WHERE id=" + admin.id);
-  sqls.push("UPDATE people SET wecom_userid='" + userid + "' WHERE id=" + target.id);
-  if (password !== undefined) {
-    const hash = await bcrypt.hash(password, 12);
-    sqls.push("UPDATE users SET password_hash='" + hash + "' WHERE id=" + admin.id);
-  }
-  console.log("\n目标：admin 账号 '" + admin.username + "' (#" + admin.id + ") → 人员 #" + target.id + " " + target.person_no + " (" + target.name + ")");
-  console.log("企微 UserID：" + userid + (password !== undefined ? "；同时重置 admin 密码" : "；不改密码"));
-  console.log("\n将执行：");
-  for (const s of sqls) console.log("  " + s.replace(/password_hash='[^']+'/, "password_hash='<bcrypt hash>'"));
-  if (dryRun) {
-    console.log("\n--dry-run：未执行任何写入。");
-    return;
-  }
-  for (const s of sqls) await exec(s);
-  const after = await q1(
-    "SELECT u.username,u.role,u.active,u.person_id,p.person_no,p.name,p.person_type,p.wecom_userid " +
-    "FROM users u LEFT JOIN people p ON p.id=u.person_id WHERE u.id=" + admin.id
-  );
-  console.log("\n执行结果：", JSON.stringify(after));
-  const resolvable = await query("SELECT u.id FROM people p LEFT JOIN users u ON u.person_id=p.id WHERE p.wecom_userid='" + userid + "'");
-  console.log("resolveWecomUser 命中行数（必须为 1）：" + resolvable.length);
-  if (resolvable.length !== 1) console.error("警告：命中行数不为 1，机器人仍会拒绝该身份");
+  const hash = password === undefined || dryRun ? null : await bcrypt.hash(password,12);
+  const receipt = await q1("SELECT public.socialtask_bind_bot_admin(" + [Number(admin.id), Number(target.id), literal(corp), literal(userid),
+    literal(hash), dryRun ? "TRUE" : "FALSE"].join(",") + ") AS state");
+  const errors = {SCOPE:"档案已属于其他企业或通讯录成员标识不符", LEGACY:"请先在组织通讯录核验旧档案的企业归属",
+    INACTIVE:"人员已停用或已移出企微可见范围", CONFLICT:"人员、UserID 或登录账号已被绑定", ADMIN:"管理员已停用",
+    DIRECTORY:"当前企业已完成通讯录同步，请选择已同步的在用成员"};
+  if (!["OK","READY"].includes(receipt.state)) throw new Error(errors[receipt.state] || "企业绑定未完成");
+  console.log((dryRun ? "核验通过（仅预览）" : "已绑定") + "，企业 " + (corp || "独立机器人") + "，管理员 " +
+    admin.username + "，人员 " + target.person_no + "，UserID " + userid);
+
 }
 
 if (cmd === "doctor") await doctor();
 else if (cmd === "bind") await bind();
 else {
-  console.error("用法：node scripts/setup-bot-admin.mjs doctor | bind --userid <UserID> [--password <密码>] [--dry-run]");
+  console.error("用法：node scripts/setup-bot-admin.mjs doctor | bind --userid <UserID> [--username <管理员>] [--person-no <人员编号>] [--password <密码>] [--dry-run]");
   process.exit(2);
 }

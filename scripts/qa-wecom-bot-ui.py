@@ -60,8 +60,10 @@ with sync_playwright() as pw:
     page.set_viewport_size({"width":390,"height":844})
     expect(page.get_by_role("button",name="返回会话列表")).to_be_visible()
     page.wait_for_function("document.documentElement.scrollWidth <= innerWidth + 1", timeout=5000)
-    send = page.get_by_role("button",name="发送至群聊").bounding_box()
-    assert send and send["y"]+send["height"] <= 845, "群聊发送按钮须留在首屏，包括通知提示可见时"
+    send_button = page.get_by_role("button",name="发送至群聊")
+    expect(send_button).to_be_in_viewport(ratio=1, timeout=5000)
+    send = send_button.bounding_box()
+    assert send and send["y"]+send["height"] <= 845, f"群聊发送按钮须留在首屏，包括通知提示可见时 {send}"
     page.screenshot(path=str(out/"机器人群聊移动端.png"),animations="disabled")
     page.get_by_role("button",name="返回会话列表").click()
     expect(page.locator(".inbox-list")).to_be_visible()

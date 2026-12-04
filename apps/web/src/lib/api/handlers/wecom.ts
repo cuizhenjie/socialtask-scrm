@@ -1,3 +1,5 @@
+import { currentThreadSql,wecomMemberSql } from "../wecom-member";
+import { wecomCorpId } from "../wecom-client";
 import { createDecipheriv, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   badIf,
@@ -560,6 +562,7 @@ export class WecomRejected extends Error {
 }
 
 let cachedToken: string | null = null;
+let tokenScope = "";
 let tokenExpiry = 0;
 
 function invalidateToken(used: string): void {
@@ -571,7 +574,8 @@ function invalidateToken(used: string): void {
 
 async function accessToken(): Promise<string> {
   const cfg = config();
-  if (cachedToken !== null && Date.now() < tokenExpiry) return cachedToken;
+  const scope = sha256(JSON.stringify([cfg.corpId,cfg.secret]));
+  if (cachedToken !== null && tokenScope === scope && Date.now() < tokenExpiry) return cachedToken;
   const response = await fetch(
     `https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid=${encode(cfg.corpId)}&corpsecret=${encode(cfg.secret)}`,
     { method: "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000) },
@@ -582,6 +586,7 @@ async function accessToken(): Promise<string> {
   const token = node.access_token;
   if (typeof token !== "string" || token.trim() === "") throw new Error("企业微信凭证响应无效");
   cachedToken = token;
+  tokenScope = scope;
   tokenExpiry = Date.now() + Math.max(0, integer(node.expires_in, 7200) - 180) * 1000;
   return token;
 }
@@ -746,20 +751,6 @@ async function receive(xml: Record<string, string>): Promise<void> {
   if (key === undefined || key.trim() === "") {
     key = sha256([user, xml.CreateTime ?? "", xml.Event ?? "", xml.EventKey ?? "", xml.Content ?? ""].join("|"));
   }
-  const hash = sha256(`WECOM_APP:${key}`);
-  const matches = await list("SELECT id FROM people WHERE wecom_userid=? AND status='ACTIVE' LIMIT 2", user);
-  const personId = matches.length === 1 ? Number(matches[0].id) : 0;
-  await execute(
-    "INSERT INTO wecom_conversations(channel,peer_userid,person_id,last_message_at) VALUES('WECOM_APP',?,?,CURRENT_TIMESTAMP) ON CONFLICT (channel,peer_userid) WHERE channel <> 'WECOM_BOT' DO UPDATE SET person_id=EXCLUDED.person_id",
-    user,
-    personId === 0 ? null : personId,
-  );
-  const thread = await one(
-    "SELECT id FROM wecom_conversations WHERE channel='WECOM_APP' AND peer_userid=? FOR UPDATE",
-    user,
-  );
-  const threadId = Number(thread.id);
-  if ((await optional("SELECT id FROM wecom_messages WHERE msg_key=?", hash)) !== null) return;
   let content: string;
   if (type === "text") content = xml.Content ?? "";
   else if (["image", "voice", "video"].includes(type)) content = `[${type} 媒体消息：原件须在有效期内授权下载]`;
@@ -776,23 +767,11 @@ async function receive(xml: Record<string, string>): Promise<void> {
       when = new Date(timestamp * 1000);
     }
   }
-  await execute(
-    "INSERT INTO wecom_messages(conversation_id,msg_key,direction,message_type,content,provider_msgid,message_at) VALUES(?,?,'INBOUND',?,?,?,?)",
-    threadId,
-    hash,
-    type.toUpperCase(),
-    content,
-    xml.MsgId ?? null,
-    stamp(when),
-  );
-  if (["image", "voice", "video"].includes(type) && validMediaId(xml.MediaId)) {
-    await execute("UPDATE wecom_messages SET provider_media_id=? WHERE msg_key=?", xml.MediaId, hash);
-  }
-  await execute(
-    "UPDATE wecom_conversations SET unread_count=unread_count+1,last_message_at=GREATEST(last_message_at,?) WHERE id=?",
-    stamp(when),
-    threadId,
-  );
+  const corp = wecomCorpId();
+  const media = ["image", "voice", "video"].includes(type) && validMediaId(xml.MediaId) ? xml.MediaId : null;
+  await one("SELECT public.socialtask_receive_app_message(?,?,?,?,?,?,?,?,?::timestamptz) AS received",
+    corp, user, sha256(`WECOM_APP:${corp}:${key}`), sha256(`WECOM_APP:${key}`),
+    type.toUpperCase(), content, xml.MsgId ?? null, media, stamp(when));
 }
 
 export async function wecomConfig(ctx: Ctx): Promise<Record<string, unknown>> {
@@ -819,8 +798,8 @@ export async function wecomBotReach(ctx: Ctx): Promise<Record<string, unknown>> 
   requireAdmin(caller(ctx));
   if (!botConfigured()) throw new ApiError(409, "智能机器人未完成配置");
   const rows = await list(
-    "SELECT p.person_no, p.name, p.wecom_userid FROM people p WHERE p.status='ACTIVE' AND coalesce(p.wecom_userid,'')<>''" +
-      " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid)" +
+    "SELECT p.person_no, p.name, p.wecom_userid FROM people p WHERE " + wecomMemberSql("p") +
+      " AND NOT EXISTS(SELECT 1 FROM wecom_conversations c WHERE c.channel='WECOM_BOT' AND c.bot_id=? AND c.bot_chat_type='single' AND c.person_id=p.id AND c.peer_userid=p.wecom_userid AND " + currentThreadSql() + ")" +
       " ORDER BY p.person_no LIMIT 500",
     botId(),
   );
@@ -902,7 +881,7 @@ export async function wecomThreads(ctx: Ctx): Promise<Row[]> {
   const q = ctx.query.get("q")?.trim();
   const channel = ctx.query.get("channel");
   badIf(channel !== null && !["WECOM_APP", "WECOM_BOT"].includes(channel), "无效消息渠道");
-  const filters: string[] = [];
+  const filters: string[] = [currentThreadSql("c")];
   const args: unknown[] = [botId()];
   if (channel) {
     filters.push("c.channel=?");
@@ -924,7 +903,7 @@ export async function wecomThreads(ctx: Ctx): Promise<Row[]> {
 export async function wecomMessages(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   const threadId = longParam(ctx.params.id);
-  const thread = await one("SELECT channel FROM wecom_conversations WHERE id=?", threadId);
+  const thread = await one("SELECT c.channel FROM wecom_conversations c WHERE c.id=? AND " + currentThreadSql(), threadId);
   const messages = await list(
     "SELECT id,conversation_id,sender_userid,bot_task_id,(SELECT t.id FROM tasks t WHERE t.bot_report_id=m.id AND t.bot_report_id IS NOT NULL) AS source_ticket_id,direction,message_type,content,provider_msgid,message_at,CASE WHEN ? AND delivery_status='SENDING' AND created_at < (CURRENT_TIMESTAMP - INTERVAL '5 minutes') THEN 'UNKNOWN' ELSE delivery_status END AS delivery_status,media_filename,media_bytes,(provider_media_id IS NOT NULL AND message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days')) AS media_available FROM wecom_messages m WHERE conversation_id=? ORDER BY id DESC LIMIT 200",
     thread.channel === "WECOM_APP", threadId,
@@ -943,8 +922,8 @@ export async function wecomMessages(ctx: Ctx): Promise<Row[]> {
 export async function wecomMarkRead(ctx: Ctx): Promise<Row> {
   requireAdmin(caller(ctx));
   const threadId = longParam(ctx.params.id);
-  await execute("UPDATE wecom_conversations SET unread_count=0 WHERE id=?", threadId);
-  return one("SELECT * FROM wecom_conversations WHERE id=?", threadId);
+  await execute("UPDATE wecom_conversations SET unread_count=0 WHERE id=? AND " + currentThreadSql("wecom_conversations"), threadId);
+  return one("SELECT c.* FROM wecom_conversations c WHERE c.id=? AND " + currentThreadSql(), threadId);
 }
 
 async function send(
@@ -960,7 +939,7 @@ async function send(
   const key = sha256(`OUT_REQ:${actor.id}:${threadId}:${request.toLowerCase()}`);
   const fingerprint = sha256(`${type}:${digest}:${content}`);
 
-  const thread = await one("SELECT * FROM wecom_conversations WHERE id=? FOR UPDATE", threadId);
+  const thread = await one("SELECT c.* FROM wecom_conversations c WHERE c.id=? AND " + currentThreadSql() + " FOR UPDATE", threadId);
   if (thread.channel === "WECOM_BOT") {
     if (upload && upload.bytes.length > 4 * 1024 * 1024) throw new ApiError(400, "机器人附件上限为 4 MiB");
     return enqueueBotMessage(actor, threadId, request, content, upload);
@@ -980,7 +959,7 @@ async function send(
     ensure(thread.person_id !== null && thread.person_id !== undefined, "未绑定成员禁止直接回复");
     const uid = str(thread.peer_userid);
     const matches = await list(
-      "SELECT id,wecom_userid FROM people WHERE wecom_userid=? AND status='ACTIVE' LIMIT 2",
+      "SELECT p.id,p.wecom_userid FROM people p WHERE p.wecom_userid=? AND " + wecomMemberSql("p") + " LIMIT 2",
       uid,
     );
     ensure(
@@ -1063,9 +1042,10 @@ export async function wecomDownloadMedia(ctx: Ctx): Promise<Response> {
   const actor = requireAdmin(caller(ctx));
   const messageId = longParam(ctx.params.id);
   const thread = await optional(
-    "SELECT c.channel FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=?",
+    "SELECT c.channel FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=? AND " + currentThreadSql(),
     messageId,
   );
+  if (!thread) throw new ApiError(404, "媒体不存在");
   if (thread?.channel === "WECOM_BOT") {
     const rawSlot = ctx.query.get("slot");
     if (rawSlot === null || !/^[0-2]$/.test(rawSlot)) {
@@ -1077,7 +1057,7 @@ export async function wecomDownloadMedia(ctx: Ctx): Promise<Response> {
   }
   if (!mediaConfigured()) throw new ApiError(409, "媒体下载未启用");
   const row = await optional(
-    "SELECT m.provider_media_id FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=? AND c.channel='WECOM_APP' AND m.direction='INBOUND' AND m.delivery_status='RECEIVED' AND m.message_type IN ('IMAGE','VOICE','VIDEO') AND m.message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days')",
+    "SELECT m.provider_media_id FROM wecom_messages m JOIN wecom_conversations c ON c.id=m.conversation_id WHERE m.id=? AND c.channel='WECOM_APP' AND m.direction='INBOUND' AND m.delivery_status='RECEIVED' AND m.message_type IN ('IMAGE','VOICE','VIDEO') AND m.message_at > (CURRENT_TIMESTAMP - INTERVAL '3 days') AND " + currentThreadSql(),
     messageId,
   );
   const mediaId = row === null ? null : str(row.provider_media_id);
@@ -1103,7 +1083,7 @@ export async function wecomDownloadMedia(ctx: Ctx): Promise<Response> {
 export async function wecomConversationTickets(ctx: Ctx): Promise<Row[]> {
   requireAdmin(caller(ctx));
   const conversationId = longParam(ctx.params.conversationId);
-  await one("SELECT id FROM wecom_conversations WHERE id=? AND channel IN ('WECOM_APP','WECOM_BOT')", conversationId);
+  await one("SELECT c.id FROM wecom_conversations c WHERE c.id=? AND c.channel IN ('WECOM_APP','WECOM_BOT') AND " + currentThreadSql(), conversationId);
   return list(
     "SELECT t.id,t.task_no,t.title,t.status,t.priority,t.due_at,t.source_message_id,p.name AS assignee_name FROM wecom_messages m JOIN tasks t ON t.source_message_id=m.id JOIN people p ON p.id=t.assignee_id WHERE m.conversation_id=? AND m.direction='INBOUND' ORDER BY t.id DESC LIMIT 50",
     conversationId,
@@ -1113,7 +1093,7 @@ export async function wecomConversationTickets(ctx: Ctx): Promise<Row[]> {
 export async function wecomCreateTicket(ctx: Ctx): Promise<Record<string, unknown>> {
   requireAdmin(caller(ctx));
   const conversationId = longParam(ctx.params.conversationId);
-  await one("SELECT id FROM wecom_conversations WHERE id=? AND channel IN ('WECOM_APP','WECOM_BOT')", conversationId);
+  await one("SELECT c.id FROM wecom_conversations c WHERE c.id=? AND c.channel IN ('WECOM_APP','WECOM_BOT') AND " + currentThreadSql(), conversationId);
   const rawSource = ctx.body.sourceMessageId;
   const sourceId = rawSource === null || rawSource === undefined || rawSource === "" ? Number.NaN : Number(rawSource);
   badIf(!Number.isInteger(sourceId) || sourceId <= 0, "必须选择当前会话的入站来源消息");
@@ -1168,6 +1148,7 @@ export type WecomSession = {
 };
 
 let oauthToken: string | null = null;
+let oauthScope = "";
 let oauthExpiry = 0;
 
 function invalidateOauthToken(used: string): void {
@@ -1221,7 +1202,8 @@ function authorizationUrl(corpId: string, agentId: number, callback: string, sta
 }
 
 async function oauthAccessToken(cfg: WecomConfig): Promise<string> {
-  if (oauthToken !== null && Date.now() < oauthExpiry) return oauthToken;
+  const scope = sha256(JSON.stringify([cfg.corpId,cfg.secret]));
+  if (oauthToken !== null && oauthScope === scope && Date.now() < oauthExpiry) return oauthToken;
   const response = await fetch(
     `https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid=${encode(cfg.corpId)}&corpsecret=${encode(cfg.secret)}`,
     { method: "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000) },
@@ -1232,6 +1214,7 @@ async function oauthAccessToken(cfg: WecomConfig): Promise<string> {
   const token = node.access_token;
   if (typeof token !== "string" || token.trim() === "") throw new Error("OAuth token rejected");
   oauthToken = token;
+  oauthScope = scope;
   // 与出站 accessToken 缓存一致：expires_in 缺失时按企业微信默认 7200 秒计算，避免缓存立即过期导致每次 OAuth 都重新取 token。
   oauthExpiry = Date.now() + Math.max(0, integer(node.expires_in, 7200) - 180) * 1000;
   return token;

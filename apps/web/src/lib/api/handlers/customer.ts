@@ -1,9 +1,12 @@
+import { listPage } from "../list-page";
+import { wecomCorpId } from "../wecom-client";
 import { randomUUID } from "node:crypto";
 import { bool, execute, insert, list, num, one, optional, required, str, type Row } from "../db";
 import { ApiError } from "../errors";
-import { isAdmin, requireAdmin, sha256, type RequestUser } from "../context";
+import { isAdmin, requireAdmin, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
 import { dispatchContactRound, notifyTask } from "./task";
+import { stopCustomerGroups } from "./customer-delivery-stop";
 
 function caller(ctx: Ctx): RequestUser {
   if (!ctx.user) throw new ApiError(401, "请先登录");
@@ -112,13 +115,23 @@ export async function customerList(ctx: Ctx): Promise<Row[]> {
   const status = ctx.query.get("status");
   const segmentId = optionalLong(ctx.query.get("segmentId"));
   const tagId = optionalLong(ctx.query.get("tagId"));
-  let sql =
-    "SELECT c.*,g.name AS segment_name, (SELECT COUNT(*) FROM customer_sources s WHERE s.customer_id=c.id) AS source_count, (SELECT string_agg(t.name, ',' ORDER BY t.name) FROM customer_tag_links l JOIN customer_tags t ON t.id=l.tag_id WHERE l.customer_id=c.id) AS tag_names, (SELECT string_agg(l.tag_id::text, ',' ORDER BY l.tag_id) FROM customer_tag_links l WHERE l.customer_id=c.id) AS tag_ids FROM customers c LEFT JOIN customer_segments g ON g.id=c.segment_id WHERE 1=1";
-  const args: unknown[] = [];
+  let sql = "SELECT c.*,count(*) OVER() AS total_count,g.name AS segment_name,e.external_userid,e.name AS wecom_name,e.active AS wecom_active, "
+    + "(SELECT COUNT(*) FROM customer_sources s WHERE s.customer_id=c.id) AS source_count,"
+    + "(SELECT string_agg(t.name, ',' ORDER BY t.name) FROM customer_tag_links l JOIN customer_tags t ON t.id=l.tag_id WHERE l.customer_id=c.id) AS tag_names,"
+    + "(SELECT string_agg(l.tag_id::text, ',' ORDER BY l.tag_id) FROM customer_tag_links l WHERE l.customer_id=c.id) AS tag_ids,"
+    + "(SELECT string_agg(coalesce(p.name,f.userid),'、' ORDER BY f.userid) FROM wecom_customer_followers f LEFT JOIN people p ON p.wecom_userid=f.userid AND p.wecom_directory_corp=e.corp_id WHERE f.customer_id=e.customer_id AND f.active) AS follower_names "
+    + "FROM customers c LEFT JOIN customer_segments g ON g.id=c.segment_id LEFT JOIN wecom_external_contacts e ON e.customer_id=c.id AND e.corp_id=? WHERE 1=1";
+  const args: unknown[] = [wecomCorpId()];
+  const source = ctx.query.get("source");
+  if (source === "wecom") sql += " AND e.active=TRUE";
+  if (source === "archived") sql += " AND e.active=FALSE";
+  if (source === "local") sql += " AND e.customer_id IS NULL";
   if (q !== null && q.trim() !== "") {
-    sql += " AND (c.customer_no LIKE ? OR c.nickname LIKE ?)";
+    sql += " AND (c.customer_no ILIKE ? OR c.nickname ILIKE ? OR e.external_userid ILIKE ? OR e.name ILIKE ?"
+      + " OR EXISTS(SELECT 1 FROM customer_channel_profiles cp WHERE cp.customer_id=c.id AND (cp.external_uid ILIKE ? OR cp.nickname ILIKE ?))"
+      + " OR EXISTS(SELECT 1 FROM customer_channel_profile_history h WHERE h.customer_id=c.id AND (h.external_uid ILIKE ? OR h.nickname ILIKE ?)))";
     const pattern = `%${q.trim()}%`;
-    args.push(pattern, pattern);
+    args.push(pattern,pattern,pattern,pattern,pattern,pattern,pattern,pattern);
   }
   if (status !== null && status.trim() !== "") {
     sql += " AND c.status=?";
@@ -132,8 +145,8 @@ export async function customerList(ctx: Ctx): Promise<Row[]> {
     sql += " AND EXISTS(SELECT 1 FROM customer_tag_links l WHERE l.customer_id=c.id AND l.tag_id=?)";
     args.push(tagId);
   }
-  sql += " ORDER BY c.id DESC LIMIT 500";
-  return list(sql, ...args);
+  sql += " ORDER BY c.id DESC LIMIT ? OFFSET ?";
+  return list(sql, ...args, ...listPage(ctx.query));
 }
 
 export async function customerSegments(ctx: Ctx): Promise<Row[]> {
@@ -171,34 +184,69 @@ export async function addTag(ctx: Ctx): Promise<Row> {
   return one("SELECT * FROM customer_tags WHERE id=?", tagId);
 }
 
+function positiveIds(raw: unknown, max: number, name: string): number[] {
+  const ids = Array.isArray(raw) ? raw.map(value => typeof value === "string" && /^[0-9]+$/.test(value.trim()) ? Number(value) : value) : null;
+  if (!ids || ids.length > max || ids.some(value => typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) || new Set(ids).size !== ids.length) {
+    throw new ApiError(400, `${name}最多支持 ${max} 个不同的有效编号`);
+  }
+  return ids;
+}
+
+async function classify(ctx: Ctx, customerIds: number[], replaceTags: boolean) {
+  const actor = requireAdmin(caller(ctx));
+  const segment = optionalLong(ctx.body.segmentId);
+  const tags = positiveIds(ctx.body.tagIds, 30, "客户标签");
+  if (!customerIds.length || (segment == null && (replaceTags || !tags.length))) throw new ApiError(400, "请选择客户和要设置的分组或标签");
+  const row = await one("SELECT public.socialtask_classify_customers(?::jsonb,?,?::jsonb,?,?) AS outcome",
+    JSON.stringify(customerIds), segment, JSON.stringify(tags), replaceTags, actor.id);
+  if (row.outcome === "CUSTOMER") throw new ApiError(409, "所选客户中有档案已合并或已不存在");
+  if (row.outcome !== "OK") throw new ApiError(400, "分组或标签无效，单客最多可有 30 个标签");
+}
+
 export async function classifyCustomer(ctx: Ctx): Promise<Row> {
+  const customerId = pathId(ctx.params.id);
+  await classify(ctx, [customerId], true);
+  return customerDetail(ctx, customerId);
+}
+
+export async function classifySelectedCustomers(ctx: Ctx) {
+  requireAdmin(caller(ctx));
+  const customerIds = positiveIds(ctx.body.customerIds, 500, "所选客户");
+  await classify(ctx, customerIds, false);
+  return { count: customerIds.length };
+}
+
+function profileText(value: unknown, max: number) {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || value.trim().length > max) throw new ApiError(400, "画像字段格式或长度无效");
+  return value.trim() || null;
+}
+
+function channelUid(value: unknown) {
+  return profileText(typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : value,160);
+}
+
+function profileLink(value: unknown, douyin = false) {
+  const input = profileText(value, 2048);
+  if (!input) return null;
+  if (douyin) return canonicalProfileDouyin(input);
+  try {
+    const url = new URL(input);
+    if (url.protocol !== "https:" || url.username || url.password) throw new Error();
+    return url.href;
+  } catch { throw new ApiError(400, "请输入有效的 HTTPS 链接"); }
+}
+
+export async function updateChannelProfile(ctx: Ctx) {
   const user = requireAdmin(caller(ctx));
   const customerId = pathId(ctx.params.id);
-  await one("SELECT id FROM customers WHERE id=? FOR UPDATE", customerId);
-  const segmentId = optionalLong(ctx.body.segmentId);
-  if (segmentId === null) throw new ApiError(400, "客户分组不能为空");
-  const segment = await one("SELECT id,active FROM customer_segments WHERE id=?", segmentId);
-  if (!bool(segment.active)) throw new ApiError(400, "客户分组已经停用");
-  const rawTags = ctx.body.tagIds;
-  let tagIds: number[] = [];
-  if (rawTags === null || rawTags === undefined) {
-    throw new ApiError(400, "最多设置 30 个不同客户标签");
-  }
-  if (!Array.isArray(rawTags)) throw new ApiError(400, "最多设置 30 个不同客户标签");
-  tagIds = rawTags.map((item) => Number(item));
-  if (tagIds.length > 30 || new Set(tagIds).size !== tagIds.length) {
-    throw new ApiError(400, "最多设置 30 个不同客户标签");
-  }
-  for (const tagId of tagIds) {
-    if (!Number.isInteger(tagId) || tagId <= 0) throw new ApiError(400, "标签编号错误");
-    await one("SELECT id FROM customer_tags WHERE id=?", tagId);
-  }
-  await execute("UPDATE customers SET segment_id=? WHERE id=?", segmentId, customerId);
-  await execute("DELETE FROM customer_tag_links WHERE customer_id=?", customerId);
-  for (const tagId of tagIds) {
-    await execute("INSERT INTO customer_tag_links(customer_id,tag_id) VALUES(?,?)", customerId, tagId);
-  }
-  await audit(user.id, "customer", customerId, "CLASSIFY", { segment_id: segmentId, tag_ids: tagIds });
+  const platform = ctx.params.platform;
+  if (!/^[a-z][a-z0-9_-]{0,31}$/.test(platform)) throw new ApiError(400, "渠道标识格式无效");
+  const {externalUid,nickname,avatarUrl,profileUrl} = ctx.body;
+  const result = await one("SELECT public.socialtask_save_customer_profile(?,?,?,?,?,?,?) AS outcome", customerId, platform,
+    channelUid(externalUid), profileText(nickname,160), profileLink(avatarUrl), profileLink(profileUrl, platform === "douyin"), user.id);
+  if (result.outcome === "NOT_FOUND") throw new ApiError(404, "客户不存在");
+  if (result.outcome !== "OK") throw new ApiError(409, "客户已合并，或该渠道身份已属于其他客户");
   return customerDetail(ctx, customerId);
 }
 
@@ -207,99 +255,16 @@ export async function createCustomer(ctx: Ctx): Promise<Row> {
   const body = ctx.body;
   const nickname = required(body.nickname, "客户昵称", 160);
   const contactAllowed = flag(body.contactAllowed);
-  const consentBasis = optionalText(body.consentBasis);
+  const consentBasis = profileText(body.consentBasis,500);
   if (contactAllowed) requirePermission(true, false, consentBasis);
-  // 身份是否核验由服务端判定：命中既有身份=已核验；仅录入 UID/主页=待核验；都没提供=未核验。
-  let sourceWorkId = optionalLong(body.sourceWorkId);
-  const sourceCommentId = optionalLong(body.sourceCommentId);
-  if (sourceCommentId !== null) {
-    const comment = await one("SELECT work_id FROM comments WHERE id=?", sourceCommentId);
-    const commentWorkId = num(comment.work_id);
-    if (sourceWorkId !== null && sourceWorkId !== commentWorkId) {
-      throw new ApiError(409, "原始评论不属于指定作品");
-    }
-    sourceWorkId = commentWorkId;
-  }
-  const identities = new Map<string, string>();
-  const externalUid = optionalText(body.externalUid);
-  if (externalUid !== null && externalUid.trim() !== "") {
-    identities.set("UID", sha256(externalUid.trim()));
-  }
-  const profileUrl = optionalText(body.profileUrl);
-  if (profileUrl !== null && profileUrl.trim() !== "") {
-    identities.set("PROFILE", sha256(canonicalProfileDouyin(profileUrl)));
-  }
-  const matches = new Set<number>();
-  for (const [kind, hash] of identities) {
-    const matched = await optional(
-      "SELECT customer_id FROM customer_identities WHERE platform='douyin' AND identity_kind=? AND identity_hash=?",
-      kind,
-      hash,
-    );
-    if (matched) matches.add(num(matched.customer_id));
-  }
-  if (matches.size > 1) {
-    throw new ApiError(409, "身份信息指向不同客户，需要管理员核验合并，系统不会自动覆盖档案");
-  }
-  const identityStatus = matches.size > 0 ? "VERIFIED" : identities.size > 0 ? "PENDING" : "UNVERIFIED";
-  let customerId: number;
-  if (matches.size === 0) {
-    customerId = await insert(
-      "INSERT INTO customers(customer_no,nickname,status,contact_allowed,consent_basis,identity_status) VALUES(?,?,?,?,?,?)",
-      businessNumber("C"),
-      nickname,
-      "NEW",
-      contactAllowed,
-      consentBasis,
-      identityStatus,
-    );
-    await audit(user.id, "customer", customerId, "CREATE", {
-      identity_status: identityStatus,
-      source_work_id: sourceWorkId,
-      source_comment_id: sourceCommentId,
-    });
-  } else {
-    customerId = [...matches][0];
-    if (identityStatus === "VERIFIED") {
-      await execute(
-        "UPDATE customers SET identity_status='VERIFIED' WHERE id=? AND identity_status<>'VERIFIED'",
-        customerId,
-      );
-    }
-  }
-  for (const [kind, hash] of identities) {
-    const found = await optional(
-      "SELECT customer_id FROM customer_identities WHERE platform='douyin' AND identity_kind=? AND identity_hash=?",
-      kind,
-      hash,
-    );
-    if (!found) {
-      await execute(
-        "INSERT INTO customer_identities(customer_id,platform,identity_kind,identity_hash,verified,verification_source,verified_at,verified_by) VALUES(?,?,?,?,?,?,?,?)",
-        customerId,
-        "douyin",
-        kind,
-        hash,
-        matches.size > 0,
-        matches.size > 0 ? "MATCHED_EXISTING" : "PENDING_REVIEW",
-        matches.size > 0 ? new Date().toISOString() : null,
-        matches.size > 0 ? user.id : null,
-      );
-    } else if (num(found.customer_id) !== customerId) {
-      throw new ApiError(409, "身份标识冲突，需要人工核验");
-    }
-  }
-  if (sourceWorkId !== null) {
-    await one("SELECT id FROM works WHERE id=?", sourceWorkId);
-    const source = `W${sourceWorkId}-C${sourceCommentId === null ? 0 : sourceCommentId}`;
-    await execute(
-      "INSERT INTO customer_sources(customer_id,work_id,comment_id,source_key) VALUES(?,?,?,?) ON CONFLICT (customer_id,source_key) DO NOTHING",
-      customerId,
-      sourceWorkId,
-      sourceCommentId,
-      source,
-    );
-  }
+  const result = await one("SELECT public.socialtask_record_customer(?,?,?,?,?,?,?,?,?) AS id",
+    businessNumber("C"),nickname,contactAllowed,consentBasis,channelUid(body.externalUid),profileLink(body.profileUrl,true),
+    optionalLong(body.sourceWorkId),optionalLong(body.sourceCommentId),user.id);
+  const customerId = Number(result.id);
+  if (customerId === -1) throw new ApiError(404, "来源作品或评论不存在");
+  if (customerId === -2) throw new ApiError(409, "原始评论不属于指定作品");
+  if (customerId === -3) throw new ApiError(409, "身份信息指向不同客户，请人工核验");
+  if (customerId === -4) throw new ApiError(409, "客户档案刚刚合并，请刷新后再试");
   return customerDetail(ctx, customerId);
 }
 
@@ -403,7 +368,7 @@ export async function customerDetail(ctx: Ctx, customerId: number): Promise<Row>
     );
     if (!assigned) throw new ApiError(403, "无权访问未分派客户");
   }
-  const result: Row = { ...customer };
+  const result: Row = { ...customer, can_manage_kf: user.role === "admin" };
   if (isAdmin(user)) {
     const segment = await optional("SELECT name FROM customer_segments WHERE id=?", customer.segment_id);
     result.segment_name = segment === null ? "未分组" : str(segment.name) ?? "未分组";
@@ -413,6 +378,11 @@ export async function customerDetail(ctx: Ctx, customerId: number): Promise<Row>
     );
     result.tags = tags;
     result.tag_ids = tags.map((tag) => num(tag.id));
+    result.channel_profiles = await list("SELECT platform,external_uid,nickname,avatar_url,profile_url FROM customer_channel_profiles WHERE customer_id=? ORDER BY platform", customerId);
+    result.channel_profile_history = await list("SELECT source_customer_id,platform,external_uid,nickname,avatar_url,profile_url,recorded_at FROM customer_channel_profile_history WHERE customer_id=? ORDER BY recorded_at DESC,id DESC",customerId);
+    result.wecom_contact = await optional("SELECT external_userid,name,avatar_url,company,active FROM wecom_external_contacts WHERE customer_id=? AND corp_id=?", customerId, wecomCorpId());
+    result.wecom_followers = result.wecom_contact ? await list(
+      "SELECT f.userid,f.remark,f.active,p.id AS person_id,p.name FROM wecom_customer_followers f LEFT JOIN people p ON p.wecom_userid=f.userid AND p.wecom_directory_corp=? WHERE f.customer_id=? ORDER BY f.active DESC,f.userid", wecomCorpId(),customerId) : [];
     result.identities = await list(
       "SELECT id,platform,identity_kind,verified,verification_source,verified_at,created_at FROM customer_identities WHERE customer_id=? ORDER BY id",
       customerId,
@@ -459,13 +429,15 @@ export async function updatePermission(ctx: Ctx): Promise<Row> {
   const user = requireAdmin(caller(ctx));
   const customerId = pathId(ctx.params.id);
   const contactAllowed = flag(ctx.body.contactAllowed);
-  const consentBasis = optionalText(ctx.body.consentBasis);
+  const consentBasis = profileText(ctx.body.consentBasis,500);
   const customer = await one("SELECT * FROM customers WHERE id=? FOR UPDATE", customerId);
   if (bool(customer.do_not_contact) && contactAllowed) {
     throw new ApiError(409, "已经拒绝联系的客户禁止直接重新开启外联");
   }
   if (contactAllowed) requirePermission(true, false, consentBasis);
-  await execute("UPDATE customers SET contact_allowed=?,consent_basis=? WHERE id=?", contactAllowed, consentBasis, customerId);
+  const changed = await execute("UPDATE customers SET contact_allowed=?,consent_basis=? WHERE id=? AND status<>'MERGED' AND (NOT do_not_contact OR NOT ?)", contactAllowed, consentBasis, customerId,contactAllowed);
+  if (!changed) throw new ApiError(409, "客户状态刚刚改变，请刷新档案后重试");
+  if (!contactAllowed) await stopCustomerGroups(customerId);
   await audit(user.id, "customer", customerId, "CONTACT_PERMISSION", { allowed: contactAllowed, consent_basis: consentBasis }, {
     contact_allowed: bool(customer.contact_allowed),
     consent_basis: str(customer.consent_basis),
@@ -479,6 +451,7 @@ export async function customerDoNotContact(ctx: Ctx): Promise<Row> {
   const reason = required(ctx.body.reason, "停止联系原因", 500);
   const before = await one("SELECT status,contact_allowed,do_not_contact FROM customers WHERE id=? FOR UPDATE", customerId);
   await execute("UPDATE customers SET do_not_contact=TRUE,contact_allowed=FALSE,status='REFUSED' WHERE id=?", customerId);
+  await stopCustomerGroups(customerId);
   const stopped = await list(
     "UPDATE tasks SET status='STOPPED',next_remind_at=NULL,version=version+1 " +
       "WHERE customer_id=? AND status IN ('PENDING','REWORK') AND type IN ('CONTACT_AUTHOR','CONTACT_ASSISTANT','FOLLOWUP') RETURNING id,assignee_id",

@@ -1,13 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { ensure, execute, instant, list, one, optional, stamp, str, type Row } from "../db";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
+import { execute, list, object, one, optional, type Row } from "../db";
+import { listPage } from "../list-page";
 import { ApiError } from "../errors";
 import { sha256, type RequestUser } from "../context";
 import type { Ctx } from "../dispatch";
 
-/**
- * 微信客服（只读第一阶段）：独立客服 Secret 手动分页同步与本地查询。
- * 对应 Spring 的 KfController / KfService / KfSyncClient / KfPage。
- */
+/** 授权微信客服账号的会话同步、限时人工回复与平台回执。 */
 
 const SPRING_TRUE = ["true", "on", "yes", "1"];
 const SPRING_FALSE = ["false", "off", "no", "0"];
@@ -21,7 +19,6 @@ type KfConfig = {
   corpId: string;
   account: string;
   secret: string;
-  appSecret: string;
   retentionDays: number;
 };
 
@@ -52,7 +49,6 @@ function config(): KfConfig {
     corpId: envText("WECOM_CORP_ID"),
     account: envText("WECOM_KF_ACCOUNT_ID"),
     secret: envText("WECOM_KF_SECRET"),
-    appSecret: envText("WECOM_AGENT_SECRET"),
     retentionDays: envInt("WECOM_KF_RETENTION_DAYS", 30),
   };
 }
@@ -65,7 +61,6 @@ export function kfConfigured(): boolean {
     cfg.corpId.trim() !== "" &&
     KF_ACCOUNT.test(cfg.account) &&
     cfg.secret.trim() !== "" &&
-    cfg.secret !== cfg.appSecret &&
     cfg.retentionDays >= 1 &&
     cfg.retentionDays <= 90
   );
@@ -112,15 +107,29 @@ function integer(value: unknown, fallback: number): number {
   return isInt(value) ? value : fallback;
 }
 
-async function record(actor: number, entity: string, entityId: number, action: string, after: unknown): Promise<void> {
-  await execute(
-    "INSERT INTO audit_logs(actor_user_id,entity,entity_id,action,after_json) VALUES(?,?,?,?,CAST(? AS jsonb))",
-    actor,
-    entity,
-    String(entityId),
-    action,
-    after === null || after === undefined ? null : JSON.stringify(after),
-  );
+// Addresses exist only on recent inbound messages and never leave the server.
+function addressKey(useConfigKey: boolean): Buffer {
+  const material=useConfigKey ? process.env.SOCIALTASK_CONFIG_KEY : config().secret;
+  if (!material) throw new Error("客服回复地址密钥不可用");
+  return createHash("sha256").update("socialtask/kf/reply/v1").update(material).digest();
+}
+
+function sealAddress(account: string, peer: string, address: string): string {
+  const iv = randomBytes(12);
+  const stable=Boolean(process.env.SOCIALTASK_CONFIG_KEY);
+  const cipher = createCipheriv("aes-256-gcm", addressKey(stable), iv);
+  cipher.setAAD(Buffer.from(account + peer));
+  const body = Buffer.concat([cipher.update(address, "utf8"), cipher.final()]);
+  return (stable?"v2.":"") + Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64");
+}
+
+function openAddress(account: string, peer: string, sealed: string): string {
+  const stable=sealed.startsWith("v2.");
+  const data = Buffer.from(stable?sealed.slice(3):sealed, "base64");
+  const cipher = createDecipheriv("aes-256-gcm", addressKey(stable), data.subarray(0, 12));
+  cipher.setAAD(Buffer.from(account + peer));
+  cipher.setAuthTag(data.subarray(12, 28));
+  return Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]).toString("utf8");
 }
 
 /* ---------------------------------------------------------------- 分页解析 */
@@ -133,6 +142,9 @@ type KfMessage = {
   content: string;
   time: Date;
   recallTarget: string | null;
+  replyAddress: string | null;
+  failedTarget: string | null;
+  failType: number | null;
 };
 
 type KfPage = { cursor: string; hasMore: boolean; messages: KfMessage[] };
@@ -181,10 +193,17 @@ function parsePage(root: Record<string, unknown>, account: string, accountKey: s
 
     let content: string;
     let recall: string | null = null;
+    let failedTarget: string | null = null;
+    let failType: number | null = null;
     if (event) {
       const kind = field(identity, "event_type", 64, true);
       if (!/^[a-z0-9_]+$/.test(kind)) throw new Error("微信客服事件无效");
       content = `[客服事件] ${kind}`;
+      if (kind === "msg_send_fail") {
+        if (!peer) throw new Error("发送失败事件缺少会话");
+        failedTarget = sha256(`KF_MSG:${accountKey}:${field(identity, "fail_msgid", 512, true)}`);
+        failType = integer(identity.fail_type, 0);
+      }
       if (kind === "user_recall_msg" || kind === "servicer_recall_msg") {
         if (peer === null) throw new Error("撤回事件缺少会话");
         recall = sha256(`KF_MSG:${accountKey}:${field(identity, "recall_msgid", 512, true)}`);
@@ -205,7 +224,9 @@ function parsePage(root: Record<string, unknown>, account: string, accountKey: s
       type,
       content,
       time: new Date(timestamp * 1000),
-      recallTarget: recall,
+      recallTarget: recall, failedTarget, failType,
+      replyAddress: origin === 3 && peer && timestamp * 1000 > Date.now() - 48 * 3600_000
+        ? sealAddress(accountKey, peer, external) : null,
     });
   }
   return { cursor, hasMore, messages };
@@ -300,7 +321,7 @@ export async function kfState(ctx: Ctx): Promise<Record<string, unknown>> {
     authorized: cfg.authorized,
     configured: kfConfigured(),
     retention_days: cfg.retentionDays,
-    mode: "MANUAL_READ_ONLY",
+    mode: "CUSTOMER_SERVICE",
     has_more: false,
   };
   if (kfConfigured()) {
@@ -318,73 +339,23 @@ export async function kfSync(ctx: Ctx, confirm: boolean): Promise<Record<string,
   if (!confirm) throw new ApiError(400, "须明确确认本次仅同步授权客服账号的会话数据");
   const cfg = config();
   const account = kfAccountKey();
-  const actor = user.id;
-
-  await execute("INSERT INTO kf_sync_state(account_key) VALUES(?) ON CONFLICT (account_key) DO NOTHING", account);
-  const row = await one("SELECT * FROM kf_sync_state WHERE account_key=? FOR UPDATE", account);
-  const now = new Date();
-  const leaseUntil = row.lease_until === null || row.lease_until === undefined ? null : instant(row.lease_until);
-  if (leaseUntil !== null && leaseUntil.getTime() > now.getTime()) {
-    throw new ApiError(409, "已有同步任务执行中");
-  }
-  const lastAttempt = row.last_attempt_at === null || row.last_attempt_at === undefined ? null : instant(row.last_attempt_at);
-  if (lastAttempt !== null && lastAttempt.getTime() + 60_000 > now.getTime()) {
-    throw new ApiError(429, "同步限频：每 60 秒最多一次");
-  }
   const lease = randomUUID();
-  await execute(
-    "UPDATE kf_sync_state SET lease_id=?,lease_until=(now() + INTERVAL '60 seconds'),last_attempt_at=now() WHERE account_key=?",
-    lease,
-    account,
+  await execute("INSERT INTO kf_sync_state(account_key) VALUES(?) ON CONFLICT DO NOTHING", account);
+  const claim = await optional(
+    "UPDATE kf_sync_state SET lease_id=?,lease_until=now()+interval '2 minutes',last_attempt_at=now() " +
+    "WHERE account_key=? AND (lease_until IS NULL OR lease_until<=now()) " +
+    "AND (last_attempt_at IS NULL OR last_attempt_at<=now()-interval '60 seconds') RETURNING cursor_value",
+    lease, account,
   );
-  const cursor = row.cursor_value === null || row.cursor_value === undefined ? "" : String(row.cursor_value);
-
+  if (!claim) throw new ApiError(429, "正在同步或刚完成拉取，请在一分钟后继续");
   try {
-    const page = await fetchKfPage(cursor);
-    const current = await one("SELECT lease_id FROM kf_sync_state WHERE account_key=? FOR UPDATE", account);
-    ensure(lease === str(current.lease_id), "同步租约已失效，游标未推进");
-    let processed = 0;
-    for (const message of page.messages) {
-      if (message.time.getTime() < Date.now() - cfg.retentionDays * 86_400_000) continue;
-      const alreadyRecalled =
-        message.peer !== null &&
-        (await optional(
-          "SELECT id FROM kf_messages WHERE account_key=? AND peer_key=? AND recall_target_key=? LIMIT 1",
-          account,
-          message.peer,
-          message.key,
-        )) !== null;
-      await execute(
-        "INSERT INTO kf_messages(account_key,peer_key,message_key,origin,message_type,content,message_at,recalled,recall_target_key) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-        account,
-        message.peer,
-        message.key,
-        message.origin,
-        message.type.toUpperCase(),
-        alreadyRecalled ? null : message.content,
-        stamp(message.time),
-        alreadyRecalled,
-        message.recallTarget,
-      );
-      if (message.recallTarget !== null) {
-        await execute(
-          "UPDATE kf_messages SET content=NULL,recalled=TRUE WHERE account_key=? AND peer_key=? AND message_key=?",
-          account,
-          message.peer,
-          message.recallTarget,
-        );
-      }
-      processed++;
-    }
-    await execute(
-      "UPDATE kf_sync_state SET cursor_value=?,has_more=?,last_sync_at=now(),last_error=NULL,lease_id=NULL,lease_until=NULL WHERE account_key=? AND lease_id=?",
-      page.cursor,
-      page.hasMore,
-      account,
-      lease,
-    );
-    await record(actor, "kf_sync", 0, "SYNC_PAGE", { processed, has_more: page.hasMore });
-    return { processed, has_more: page.hasMore, mode: "MANUAL_READ_ONLY" };
+    const page = await fetchKfPage(String(claim.cursor_value ?? ""));
+    const earliest = Date.now() - cfg.retentionDays * 86400_000;
+    const messages = page.messages.filter(m => m.time.getTime() >= earliest);
+    const result = await one("SELECT public.socialtask_apply_kf_page(?,?,?, ?,?::jsonb,?) AS processed",
+      account, lease, page.cursor, page.hasMore, JSON.stringify(messages), user.id);
+    if (Number(result.processed) < 0) throw new ApiError(409, "同步任务已被接续，请刷新会话");
+    return {processed: Number(result.processed), has_more: page.hasMore, mode: "CUSTOMER_SERVICE"};
   } catch (error) {
     await execute(
       "UPDATE kf_sync_state SET last_error='同步失败，游标未推进',lease_id=NULL,lease_until=NULL WHERE account_key=? AND lease_id=?",
@@ -398,10 +369,16 @@ export async function kfSync(ctx: Ctx, confirm: boolean): Promise<Record<string,
 
 export async function kfConversations(ctx: Ctx): Promise<Row[]> {
   ready(ctx);
+  const id = ctx.query.get("customerId");
+  if (id !== null && !/^[1-9][0-9]{0,15}$/.test(id)) throw new ApiError(400, "客户编号无效");
   return list(
-    "SELECT peer_key,MAX(message_at) AS last_message_at,COUNT(*) AS message_count FROM kf_messages WHERE account_key=? AND peer_key IS NOT NULL AND message_at>=(now() - (? * INTERVAL '1 day')) GROUP BY peer_key ORDER BY last_message_at DESC LIMIT 300",
-    kfAccountKey(),
-    config().retentionDays,
+    "SELECT m.peer_key,l.customer_id,c.nickname AS customer_name,MAX(m.message_at) AS last_message_at,COUNT(*) AS message_count," +
+    "MAX(m.message_at) FILTER (WHERE m.origin=3 AND NOT m.recalled AND m.reply_address IS NOT NULL) AS last_customer_message_at " +
+    "FROM kf_messages m LEFT JOIN kf_customer_links l ON l.account_key=m.account_key AND l.peer_key=m.peer_key " +
+    "LEFT JOIN customers c ON c.id=l.customer_id WHERE m.account_key=? AND m.peer_key IS NOT NULL " +
+    "AND m.message_at>=now()-?*interval '1 day' " + (id === null ? "" : "AND l.customer_id=? ") +
+    "GROUP BY m.peer_key,l.customer_id,c.nickname ORDER BY last_message_at DESC,m.peer_key LIMIT ? OFFSET ?",
+    kfAccountKey(),config().retentionDays,...(id === null ? [] : [Number(id)]),...listPage(ctx.query),
   );
 }
 
@@ -409,10 +386,97 @@ export async function kfMessages(ctx: Ctx): Promise<Row[]> {
   ready(ctx);
   const peer = ctx.params.peer;
   if (peer === undefined || !PEER.test(peer)) throw new ApiError(400, "会话标识无效");
+  const before=ctx.query.get("beforeId");
+  const size=Number(ctx.query.get("limit")??200);
+  if ((before!==null && !/^[1-9][0-9]{0,15}$/.test(before)) || !Number.isSafeInteger(size) || size<1 || size>200) {
+    throw new ApiError(400,"消息页码无效");
+  }
+  const account=kfAccountKey();
   return list(
-    "SELECT id,origin,message_type,content,message_at,recalled FROM kf_messages WHERE account_key=? AND peer_key=? AND message_at>=(now() - (? * INTERVAL '1 day')) ORDER BY message_at DESC,id DESC LIMIT 200",
-    kfAccountKey(),
-    peer,
-    config().retentionDays,
+    "SELECT id,origin,message_type,content,message_at,recalled,CASE WHEN reply_state='SENDING' AND message_at<now()-interval '2 minutes' " +
+    "THEN 'UNKNOWN' ELSE reply_state END AS reply_state,reply_error FROM kf_messages WHERE account_key=? AND peer_key=? " +
+    "AND message_at>=now()-?*interval '1 day' " +
+    (before?"AND (message_at,id)<(SELECT message_at,id FROM kf_messages WHERE account_key=? AND peer_key=? AND id=?) ":"") +
+    "ORDER BY message_at DESC,id DESC LIMIT ?",account,peer,config().retentionDays,...(before?[account,peer,Number(before)]:[]),size,
   );
+}
+
+export async function kfReply(ctx: Ctx): Promise<Row> {
+  const actor = ready(ctx);
+  const peer = ctx.params.peer;
+  const cfg = config();
+  const account = kfAccountKey();
+  const requestId = ctx.body.requestId;
+  const content = typeof ctx.body.content === "string" ? ctx.body.content.trim() : "";
+  if (!PEER.test(peer) || typeof requestId !== "string" ||
+      !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(requestId)) {
+    throw new ApiError(400, "请指定有效的会话和回复请求编号");
+  }
+  if (!content || content.includes("\0") || Buffer.byteLength(content, "utf8") > 2048) {
+    throw new ApiError(400, "回复正文须在 1 至 2048 个 UTF-8 字节之间");
+  }
+  const providerId = sha256([account, peer, actor.id, requestId.toLowerCase()].join("/")).slice(0, 32);
+  const key = sha256("KF_MSG:" + account + ":" + providerId);
+  const claim = object((await one("SELECT public.socialtask_claim_kf_reply(?,?,?,?,?) AS claim",
+    account, peer, key, content, actor.id)).claim);
+  if (claim.code === "NO_WINDOW") throw new ApiError(409, "请先同步该客户在最近 48 小时内发来的消息");
+  if (claim.code === "LIMIT") throw new ApiError(409, "本轮回复已达上限，请等客户再次发来消息");
+  if (claim.code === "CONFLICT") throw new ApiError(409, "此请求编号已用于其他回复");
+  if (claim.code === "CLAIMED") {
+    let state = "FAILED";
+    let code: number | null = null;
+    try {
+      const address = openAddress(account, peer, String(claim.address));
+      const token = await accessToken();
+      // After a transport failure WeCom may have accepted the message. Keep the original claim.
+      state = "UNKNOWN";
+      const response = await fetch("https://qyapi.weixin.qq.com/cgi-bin/kf/send_msg?access_token=" + encode(token), {
+        method: "POST", headers: {"Content-Type": "application/json"}, cache: "no-store", redirect: "error",
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({touser: address, open_kfid: cfg.account, msgid: providerId, msgtype: "text", text: {content}}),
+      });
+      if (response.ok) {
+        const reply: unknown = JSON.parse(await boundedText(response, 65536));
+        if (isRecord(reply) && isInt(reply.errcode)) {
+          code = reply.errcode;
+          if (code === 40014 || code === 42001) invalidate(token);
+          if (code !== 0) state = "FAILED";
+          else if (reply.msgid === providerId) state = "ACCEPTED";
+        }
+      }
+    } catch {
+      // The state at the failure boundary distinguishes an unsubmitted request from an uncertain send.
+    }
+    await execute("UPDATE kf_messages SET reply_state=?,reply_error=? WHERE id=? AND reply_state='SENDING'", state, code, claim.id);
+  } else if (claim.code !== "REPLAY") throw new ApiError(502, "微信客服回复记录异常");
+  return one("SELECT id,CASE WHEN reply_state='SENDING' AND message_at<now()-interval '2 minutes' " +
+    "THEN 'UNKNOWN' ELSE reply_state END AS reply_state,reply_error FROM kf_messages WHERE id=?", claim.id);
+}
+
+/** Explicit operator confirmation links two identity spaces. A renamed contact cannot change the target. */
+export async function linkKfCustomer(ctx: Ctx): Promise<Row> {
+  const actor = ready(ctx);
+  const peer = ctx.params.peer;
+  const target = ctx.body.customerId;
+  if (!PEER.test(peer) || (target !== null && (!Number.isSafeInteger(target) || Number(target)<1))) throw new ApiError(400,"请选定客户档案");
+  const expected = ctx.body.previousCustomerId;
+  if (expected !== null && (!Number.isSafeInteger(expected) || Number(expected)<1)) throw new ApiError(400,"原关联无效");
+  const account = kfAccountKey();
+  if (target === null) {
+    const removed=await execute("DELETE FROM kf_customer_links WHERE account_key=? AND peer_key=? AND customer_id=?",account,peer,expected);
+    if (!removed) throw new ApiError(409,"关联已变化，请刷新后重试");
+    return {customer_id:null};
+  }
+  const row = await optional(
+    `INSERT INTO kf_customer_links(account_key,peer_key,customer_id,actor_id)
+     SELECT ?,?,c.id,? FROM customers c WHERE c.id=? AND c.status<>'MERGED'
+       AND EXISTS(SELECT 1 FROM kf_messages WHERE account_key=? AND peer_key=? AND message_at>=now()-?*interval '1 day')
+       AND EXISTS(SELECT 1 WHERE ?::bigint IS NULL OR
+         EXISTS(SELECT 1 FROM kf_customer_links WHERE account_key=? AND peer_key=? AND customer_id=?))
+     ON CONFLICT (account_key,peer_key) DO UPDATE SET customer_id=excluded.customer_id,actor_id=excluded.actor_id
+       WHERE kf_customer_links.customer_id=excluded.customer_id OR kf_customer_links.customer_id=?
+     RETURNING customer_id`,account,peer,actor.id,target,account,peer,config().retentionDays,expected,account,peer,expected,expected,
+  );
+  if (!row) throw new ApiError(409,"客户或会话关联已更新，请刷新后重试");
+  return row;
 }

@@ -95,7 +95,7 @@ def main():
                         crm.get_by_placeholder("请输入密码").fill(os.environ[f"QA_{role}_PASSWORD"])
                         crm.get_by_role("button", name="登录系统").click()
                         expect(crm).to_have_url(base + destination, timeout=12000)
-                        name = "协同运营工作台" if destination == "/admin" else "我的任务"
+                        name = "客户与工单看板" if destination == "/admin" else "我的任务"
                         expect(crm.get_by_role("heading", name=name)).to_be_visible()
                         crm.screenshot(path=str(out / f"{role.lower()}-default.png"), animations="disabled")
                         if role == "ADMIN":

@@ -33,7 +33,7 @@
    node scripts/setup-bot-admin.mjs bind --userid <企微UserID> --password '<新密码>'
    ```
 
-   密码至少 16 个字符、不超过 72 字节，只允许字母数字与 `!@#$%^&*._-`。脚本默认把 admin 账号挂到一个「未绑定账号的 ACTIVE 作者」档案上，避免占用可派客服（support/assistant）名额。执行后会打印 `resolveWecomUser` 的命中行数，必须为 1。
+   密码至少 16 个字符、不超过 72 字节，只允许字母数字与 `!@#$%^&*._-`。脚本从 Web 环境读取 CorpID，优先使用该企业内已确认 UserID 的人员。存在多个管理员或多个空白人员档案时，用 `--username` 和 `--person-no` 选择。历史 UserID 缺少企业来源时，先在「组织通讯录」核验企业归属。预览和正式绑定使用相同的数据库校验。
 
    执行人等其他成员在管理台「人员与账号」里填写「企业微信 UserID」即可（`PATCH /api/v1/people/{id}`，字段 `wecomUserId`）；一个 UserID 不能同时绑两个人。
 
