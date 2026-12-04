@@ -32,7 +32,16 @@ export function startInProcessScheduler(): void {
         console.error("[scheduler] partial failure", result.failed);
       }
     } catch (error) {
-      console.error("[scheduler] tick failed", error instanceof Error ? error.message : error);
+      // 区分「网络不可达」和「网关返回错误」：生产上只看到一句「数据网关不可用」无法定位。
+      const cause = (error as { cause?: { code?: string; message?: string } } | undefined)?.cause;
+      console.error(
+        "[scheduler] tick failed",
+        JSON.stringify({
+          message: error instanceof Error ? error.message : String(error),
+          ...(cause?.code ? { code: cause.code } : {}),
+          ...(cause?.message ? { cause: cause.message } : {}),
+        }),
+      );
     } finally {
       running = false;
     }
