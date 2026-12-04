@@ -37,17 +37,21 @@
 
    执行人等其他成员在管理台「人员与账号」里填写「企业微信 UserID」即可（`PATCH /api/v1/people/{id}`，字段 `wecomUserId`）；一个 UserID 不能同时绑两个人。
 
-3. **启动长连接 worker**。worker 不在 Web 进程里，需要单独常驻：
+3. **启动长连接 worker**。worker 不在 Web 进程里，需要单独常驻。先把机器人长连接凭证填进 `workers/wecom-bot/.env`（该文件已被 git 忽略，模板见同目录 `.env.example`），然后：
 
    ```bash
-   cd workers/wecom-bot
-   set -a; . ../../apps/web/.env.local; set +a   # 复用 WECOM_BOT_ID 与 WECOM_BOT_BRIDGE_SECRET
-   export WECOM_BOT_ENABLED=true WECOM_BOT_SECRET='<机器人长连接 Secret>' WECOM_BOT_API_BASE_URL=http://127.0.0.1:3000
-   node index.mjs --check-config    # 只校验配置，不连企微
-   node index.mjs                   # 常驻运行
+   bash scripts/start-bot-worker.sh
    ```
 
-   `WECOM_BOT_SECRET` 是机器人的长连接凭证，只放 worker，不要放进 Web 环境。日志出现 `authenticated` 才算连上。
+   脚本从 `apps/web/.env.local` 读取 `WECOM_BOT_ID` 与 `WECOM_BOT_BRIDGE_SECRET`（两端必须一致），从 `workers/wecom-bot/.env` 读取 `WECOM_BOT_SECRET`；密钥不经命令行参数，不会出现在进程列表或 shell 历史里。脚本先做一次配置校验再常驻，日志出现 `authenticated` 才算连上。
+
+   `WECOM_BOT_SECRET` 是机器人的长连接凭证，只放 worker，不要放进 Web 环境；设置页的「Web 服务检测到 WECOM_BOT_SECRET」告警就是指这个。
+
+   本地 Web 服务用 `bash scripts/start-web-local.sh` 启动：它跑的是 standalone 产物，与 Coze 部署是同一形态。停止时先按端口找到进程（Next 会把进程名改成 `next-server`，用 `pkill -f standalone/server.js` 匹配不到）：
+
+   ```bash
+   kill "$(lsof -nP -iTCP:3000 -sTCP:LISTEN -t | head -1)"
+   ```
 
 4. **让每个成员与机器人单聊一次**。这一步会建立 `wecom_conversations`（单聊），是主动推送的前提；没单聊过的成员，其通知会被判为「机器人未建立已绑定成员的单聊」而停发。设置页的「尚未与机器人单聊的成员」计数会随之下降。
 

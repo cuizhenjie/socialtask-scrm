@@ -94,7 +94,18 @@ async function doctor() {
 
 async function bind() {
   const userid = (flag("--userid") || "").trim();
-  const password = flag("--password");
+  // 密码可以走 --password-file：从文件里读第一行非注释内容，避免出现在进程列表和 shell 历史里。
+  const passwordFile = flag("--password-file");
+  let password = flag("--password");
+  if (passwordFile) {
+    const text = await readFile(passwordFile, "utf8");
+    const line = text.split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("#"));
+    if (!line) {
+      console.error("密码文件里没有找到密码行");
+      process.exit(2);
+    }
+    password = line;
+  }
   if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(userid)) {
     console.error("企微 UserID 只允许字母、数字、下划线、点、@、减号（1–64 位）");
     process.exit(2);
