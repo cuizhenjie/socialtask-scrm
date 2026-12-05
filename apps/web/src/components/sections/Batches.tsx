@@ -51,7 +51,7 @@ export default function Batches(){
  </Field>
  <div className="form-grid"><Field label="截止时间"><input type="datetime-local" value={deadline} onChange={e=>setDeadline(e.target.value)} required/></Field><Field label="提醒间隔（分钟）"><input type="number" min={5} max={1440} value={interval} onChange={e=>setInterval(Number(e.target.value))}/></Field></div>
  <Field label="最大自动催办次数"><input type="number" min={1} max={10} value={max} onChange={e=>setMax(Number(e.target.value))}/></Field>
- <Feedback error={action.error}/><div className="form-actions"><button className="btn" type="button" onClick={()=>setShow(false)}>取消</button><SubmitButton busy={action.busy}><Send size={15}/> 创建 {selected.length} 条任务</SubmitButton></div>
+ <Feedback error={action.error}/><div className="form-actions"><button className="btn" type="button" onClick={()=>setShow(false)}>取消</button><SubmitButton busy={action.busy} disabled={selected.length===0}><Send size={15}/> 创建 {selected.length} 条任务</SubmitButton></div>
  </form></Modal>}
  </>;
 }

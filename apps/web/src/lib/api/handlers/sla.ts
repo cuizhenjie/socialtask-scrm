@@ -717,6 +717,9 @@ export async function listPolicies(ctx: Ctx): Promise<Row[]> {
 export async function createPolicy(ctx: Ctx): Promise<Row> {
   const actor = requireAdmin(who(ctx));
   const values = validatePolicy(ctx.body);
+  // 相同类型与优先级只允许一条策略：先查再指明是哪一条，避免只给出笼统的约束冲突提示。
+  const clash = await optional("SELECT name FROM sla_policies WHERE task_type=? AND priority=?", values.task_type, values.priority);
+  if (clash) throw new ApiError(409, `「${String(clash.name)}」已覆盖相同的工单类型与优先级，请编辑该策略`);
   const id = await insert(
     "INSERT INTO sla_policies(name,task_type,priority,response_minutes,resolution_minutes,calendar_mode,timezone,business_start,business_end,working_days,enabled,response_warning_minutes,resolution_warning_minutes,closed_dates,open_dates,escalation_minutes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     values.name,
@@ -745,6 +748,8 @@ export async function updatePolicy(ctx: Ctx): Promise<Row> {
   const id = parseId(ctx.params.id);
   await one("SELECT id FROM sla_policies WHERE id=? FOR UPDATE", id);
   const values = validatePolicy(ctx.body);
+  const clash = await optional("SELECT name FROM sla_policies WHERE task_type=? AND priority=? AND id<>?", values.task_type, values.priority, id);
+  if (clash) throw new ApiError(409, `「${String(clash.name)}」已覆盖相同的工单类型与优先级，请编辑该策略`);
   await execute(
     "UPDATE sla_policies SET name=?,task_type=?,priority=?,response_minutes=?,resolution_minutes=?,calendar_mode=?,timezone=?,business_start=?,business_end=?,working_days=?,enabled=?,response_warning_minutes=?,resolution_warning_minutes=?,closed_dates=?,open_dates=?,escalation_minutes=? WHERE id=?",
     values.name,

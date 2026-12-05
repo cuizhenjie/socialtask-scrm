@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Eye, Plus } from "lucide-react";
 import { PageFrame } from "@/components/DesignSystem";
 import { TicketFormDesigner } from "@/components/TicketFormDesigner";
-import { TicketFields, TicketResultNotes, type TicketTemplate } from "@/components/TicketFields";
+import { TicketFields, TicketResultNotes, fieldLabelWarnings, resultNotesLabel, type TicketTemplate } from "@/components/TicketFields";
 import { Feedback, Field, Modal, PageHeading, SubmitButton } from "@/components/Ui";
 import { api, ApiError, jsonPost } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
@@ -27,7 +27,7 @@ function TemplatePreview({ template, onClose }: { template: TicketTemplate; onCl
         return (
           <fieldset key={phase}>
             <legend>{phase === "DISPATCH" ? "下发字段" : "回传字段"}</legend>
-            {phase === "RESPONSE" && <TicketResultNotes value={notes} onChange={setNotes} />}
+            {phase === "RESPONSE" && <TicketResultNotes value={notes} onChange={setNotes} label={resultNotesLabel(fields)} />}
             {fields.length ? (
               <TicketFields fields={fields} values={values} onChange={setValues}
                 packages={[{ id: 1, title: "示例素材包" }]} preview />
@@ -125,6 +125,8 @@ export default function TicketTemplates() {
     }
   }
 
+  const labelWarnings = fieldLabelWarnings(draft.fields);
+
   return (
     <PageFrame kind="settings" label="工单模板">
       <PageHeading eyebrow="TICKETS / TEMPLATES" title="工单模板"
@@ -166,6 +168,14 @@ export default function TicketTemplates() {
         <TicketFormDesigner fields={draft.fields} selectedKey={selectedKey} onSelect={setSelectedKey}
           onChange={(fields) => editDraft({ ...draft, fields })} fieldNameRef={fieldNameRef}
           invalidKey={issue?.fieldKey ?? null} disabled={action.busy} />
+        {labelWarnings.length > 0 && (
+          <div className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <b>字段命名提醒（不影响发布）</b>
+            <ul className="mt-1 list-disc pl-5">
+              {labelWarnings.map((message, index) => <li key={index}>{message}</li>)}
+            </ul>
+          </div>
+        )}
         <Feedback error={issue?.message || action.error} message={action.message} />
         <div className="form-actions flex-wrap">
           {conflict && <button type="button" className="btn" disabled={action.busy}

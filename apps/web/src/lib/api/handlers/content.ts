@@ -73,6 +73,8 @@ export async function reviewContent(ctx: Ctx): Promise<Row> {
   if (decision !== "APPROVE" && decision !== "REJECT") throw new ApiError(400, "审核结论错误");
   const status = decision === "APPROVE" ? "APPROVED" : "REJECTED";
   await execute("UPDATE content_packages SET review_status=?,reviewed_by=? WHERE id=?", status, user.id, contentId);
-  await audit(user.id, "content", contentId, "REVIEW", { status });
+  // 驳回原因随审计记录留存（可选字段，兼容只传结论的调用方）。
+  const reason = typeof ctx.body.reason === "string" ? ctx.body.reason.trim() : "";
+  await audit(user.id, "content", contentId, "REVIEW", reason ? { status, reason } : { status });
   return one("SELECT * FROM content_packages WHERE id=?", contentId);
 }

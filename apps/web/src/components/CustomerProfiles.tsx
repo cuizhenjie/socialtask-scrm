@@ -6,7 +6,19 @@ import { useAction } from "@/lib/hooks";
 import { Feedback, Field, Modal, SubmitButton, Table } from "./Ui";
 
 const channels: Record<string, string> = { douyin: "抖音", xiaohongshu: "小红书", kuaishou: "快手", bilibili: "哔哩哔哩", weibo: "微博", wechat_channels: "微信视频号" };
+// 企微画像由通讯录同步写入，不开放手动添加，这里只补中文名称。
+const syncedChannels: Record<string, string> = { wecom: "企业微信" };
+const platformLabel = (platform: unknown) => channels[String(platform)] || syncedChannels[String(platform)] || String(platform);
 const empty = { platform: "douyin", externalUid: "", nickname: "", avatarUrl: "", profileUrl: "" };
+
+/** 人工核验身份前先确认并留痕：核验依据随请求写入审计日志；用户取消或未填依据时不执行。 */
+export function askIdentityVerification(customer: RecordRow): string | null {
+  if (!confirm(`确认已人工核对「${String(customer.nickname)}」的身份凭证？核验后该客户标记为已核验。`)) return null;
+  const basis = prompt("请输入核验依据（必填，写入审计记录），例如：客户私信回复的订单号后四位，或已与其主页 UID 比对一致");
+  if (basis === null) return null;
+  if (!basis.trim()) { alert("核验依据不能为空，未执行核验"); return null; }
+  return basis.trim();
+}
 export function CustomerProfiles({ customer, onChange }: {customer: RecordRow; onChange: (customer: RecordRow) => void}) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -45,7 +57,7 @@ export function CustomerProfiles({ customer, onChange }: {customer: RecordRow; o
       ])}/></>}
     <h3 className="section-label">公域渠道画像</h3>
     {profiles.length ? <Table head={["渠道","头像 / 昵称","渠道 ID","主页","操作"]} rows={profiles.map(row => [
-      channels[String(row.platform)] || String(row.platform),
+      platformLabel(row.platform),
       <span key="nick" className="inline-actions">{row.avatar_url ? <img src={String(row.avatar_url)} alt="" width={30} height={30} loading="lazy" referrerPolicy="no-referrer" style={{borderRadius:"50%",objectFit:"cover"}}/> : null}{String(row.nickname || "—")}</span>,
       String(row.external_uid || "—"),
       row.profile_url ? <a key="profile" className="link-blue" target="_blank" rel="noopener noreferrer" href={String(row.profile_url)}>查看主页 <ExternalLink size={12}/></a> : "—",
@@ -55,7 +67,7 @@ export function CustomerProfiles({ customer, onChange }: {customer: RecordRow; o
     {history.length>0&&<details><summary>已合并的渠道资料（{history.length}）</summary>
       <Table head={["来源档案","渠道","昵称 / 渠道 ID","主页","头像"]} rows={history.map(row=>[
         <a key="source" className="link-blue" href={`/admin/customers/${row.source_customer_id}`}>#{String(row.source_customer_id)}</a>,
-        channels[String(row.platform)]||String(row.platform), String(row.nickname||"—")+" / "+String(row.external_uid||"—"),
+        platformLabel(row.platform), String(row.nickname||"—")+" / "+String(row.external_uid||"—"),
         row.profile_url?<a key="url" href={String(row.profile_url)} target="_blank" rel="noopener noreferrer">主页</a>:"—",
         row.avatar_url?<a key="avatar" href={String(row.avatar_url)} target="_blank" rel="noopener noreferrer">头像</a>:"—",
       ])}/></details>}

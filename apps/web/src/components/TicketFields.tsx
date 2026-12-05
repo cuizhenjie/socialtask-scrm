@@ -17,8 +17,25 @@ function mediaSrc(value:unknown){
  return typeof value==="number"?`/api/proxy/attachments/${value}`:String(value);
 }
 
-export function TicketResultNotes({value,onChange}:{value:string;onChange:(value:string)=>void}){
- return <Field label="处理结果（必填）"><textarea required minLength={3} value={value}
+const labelKey=(text:string)=>text.replace(/\s+/g,"").replace(/[（(]必填[）)]/g,"");
+/** 内置处理结果说明在表单上的名称：模板回传阶段另有名为「处理结果」的字段时改用不重名的名称。 */
+export function resultNotesLabel(fields:TicketField[]|undefined){return fields?.some(f=>f.phase==="RESPONSE"&&labelKey(f.label)==="处理结果")?"整体处理说明（必填）":"处理结果（必填）";}
+/** 不阻止发布的命名提醒：名称相同或与内置说明同名的字段，执行人填写时容易混淆。 */
+export function fieldLabelWarnings(fields:TicketField[]){
+ const warnings:string[]=[];const seen=new Map<string,string>();
+ for(const f of fields){
+  const key=labelKey(f.label);if(!key)continue;
+  const name=`${f.phase}:${key}`;const taken=seen.get(name);
+  if(taken!==undefined)warnings.push(`「${f.label}」与同阶段的「${taken}」名称相同，执行人填写时容易混淆，建议区分名称。`);
+  else if(f.phase==="RESPONSE"&&key==="处理结果")warnings.push(`回传字段「处理结果」与内置的处理结果说明同名，执行人表单上内置项会显示为「整体处理说明」。`);
+  seen.set(name,f.label);
+ }
+ return warnings;
+}
+
+/** 回传阶段内置的整体处理说明。模板里另有名为「处理结果」的回传字段时由调用方传入不重名的 label。 */
+export function TicketResultNotes({value,onChange,label="处理结果（必填）"}:{value:string;onChange:(value:string)=>void;label?:string}){
+ return <Field label={label}><textarea required minLength={3} value={value}
   onChange={event=>onChange(event.target.value)} placeholder="填写处理过程与解决结果"/></Field>;
 }
 

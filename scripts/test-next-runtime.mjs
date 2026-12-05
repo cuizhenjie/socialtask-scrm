@@ -65,6 +65,8 @@ try {
   await execSql("migrations/20261204_wecom_notice_timeline.sql");
   await execSql("migrations/20261204_wecom_notice_timeline.sql");
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
+  await execSql("migrations/20261205_ticket_media_ownership.sql");
+  await execSql("migrations/20261205_ticket_media_ownership.sql"); // CREATE OR REPLACE, safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   assert.equal((await pg.query("SELECT has_function_privilege('service_role','public.socialtask_bootstrap_admin(text,text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   for (const role of ["anon","authenticated","service_role"])
@@ -239,12 +241,13 @@ try {
   assert.deepEqual(await api(`attachments/${file.id}`, { token: admin, output: "bytes" }), png);
   const material = await post("content-packages", admin, { title: "验证素材", body: "隔离样例内容", assetIds: [file.id] });
   await post(`content-packages/${material.id}/review`, admin, { decision: "APPROVE" });
-  await post("ticket-templates", admin, { key: "fixture", expectedVersion: 0, title: "测试模板",
+  const templateInput = { key: "fixture", expectedVersion: 0, title: "测试模板",
     fields: [
       { key: "material", label: "素材", kind: "MATERIAL_PACKAGE", phase: "DISPATCH", required: true },
       { key: "response", label: "回传", kind: "TEXT", phase: "RESPONSE", required: true, maxLength: 80 },
     ],
-  });
+  };
+  await post("ticket-templates", admin, templateInput);
   statusReport++;
 
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -420,6 +423,34 @@ try {
   await post(`tasks/${mediaTicket.id}/submissions`, workerToken, { payload: { notes: "媒体回传", fieldValues: { proof: proof.id } } });
   assert.deepEqual(await api(`attachments/${proof.id}`, { token: workerToken, output: "bytes" }), png);
   await post(`tasks/${mediaTicket.id}/review`, admin, { decision: "APPROVE" });
+  // 越权回传：他人上传的附件编号不得借提交动作挂到工单上；绕过接口直调事务函数同样被拒。
+  const foreign = await upload("TICKET_MEDIA", admin);
+  await api(`attachments/${foreign.id}`, { token: workerToken, expected: 403 });
+  const forgedTicket = await post(ticketPath, admin, { ...input, templateKey: "media", templateVersion: 1, fieldValues: { photo: photo.id } });
+  const forgedSubmit = { payload: { notes: "越权回传", fieldValues: { proof: foreign.id } } };
+  const forged = await post(`tasks/${forgedTicket.id}/submissions`, workerToken, forgedSubmit, 403);
+  assert.match(forged.error, /不属于当前执行人/);
+  const forgedActor = (await pg.query("SELECT t.version,u.id AS uid FROM tasks t JOIN users u ON u.person_id=t.assignee_id WHERE t.id=$1", [forgedTicket.id])).rows[0];
+  const forgedSql = await pg.query("SELECT public.socialtask_ticket_change($1,$2,$3,'SUBMIT',$4::jsonb,false) AS ok", [forgedTicket.id, forgedActor.version, forgedActor.uid, JSON.stringify({ ...forgedSubmit, assets: [foreign.id] })]);
+  assert.equal(forgedSql.rows[0].ok, false, "the transaction function must reject a foreign attachment even when called directly");
+  assert.equal((await pg.query("SELECT count(*)::int AS n FROM ticket_material_assets WHERE attachment_id=$1", [foreign.id])).rows[0].n, 0);
+  assert.equal((await api(`tasks/${forgedTicket.id}`, { token: workerToken })).status, "PENDING");
+  await api(`attachments/${foreign.id}`, { token: workerToken, expected: 403 });
+  // 本人上传的附件照常回传；提交、退回、再次提交、通过均写入流转记录，执行人能看到退回原因。
+  const ownProof = await upload("TICKET_MEDIA", workerToken);
+  await post(`tasks/${forgedTicket.id}/submissions`, workerToken, { payload: { notes: "正常回传", fieldValues: { proof: ownProof.id } } });
+  await post(`tasks/${forgedTicket.id}/review`, admin, { decision: "REJECT", reason: "请补充说明" });
+  const rejected = await api(`tasks/${forgedTicket.id}`, { token: workerToken });
+  assert.equal(rejected.status, "REWORK");
+  assert.deepEqual([rejected.last_review.action, rejected.last_review.reason], ["REJECT", "请补充说明"]);
+  assert.deepEqual(rejected.transitions.map(t => [t.action, t.from_status, t.to_status, t.reason]), [["SUBMIT", "PENDING", "SUBMITTED", ""], ["REJECT", "SUBMITTED", "REWORK", "请补充说明"]]);
+  const reviewer = (await pg.query("SELECT id,person_id FROM users WHERE username='fixture-admin'")).rows[0];
+  assert.equal(rejected.transitions[0].actor_person_id, worker.id);
+  assert.deepEqual([rejected.transitions[1].actor_user_id, rejected.transitions[1].actor_person_id], [reviewer.id, reviewer.person_id]);
+  await post(`tasks/${forgedTicket.id}/submissions`, workerToken, { payload: { notes: "已补充", fieldValues: { proof: ownProof.id } } });
+  assert.equal((await post(`tasks/${forgedTicket.id}/review`, admin, { decision: "APPROVE" })).status, "COMPLETED");
+  assert.deepEqual((await pg.query("SELECT action||':'||from_status||'>'||to_status AS step FROM task_transition WHERE task_id=$1 ORDER BY id", [forgedTicket.id])).rows.map(r => r.step),
+    ["SUBMIT:PENDING>SUBMITTED", "REJECT:SUBMITTED>REWORK", "SUBMIT:REWORK>SUBMITTED", "APPROVE:SUBMITTED>COMPLETED"]);
   const mediaObjects = objects.size;
   statusReport++;
 

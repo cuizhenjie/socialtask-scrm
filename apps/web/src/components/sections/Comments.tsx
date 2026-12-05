@@ -90,7 +90,8 @@ export default function Comments({ workId = "", customerId = "", commentId = "" 
         {commentId && "评论 #" + commentId + "　"}<a href="/admin/comments" className="link-blue">查看全部评论</a></p>}
       <div className="table-toolbar"><div className="filters">
         <input type="search" className="filter-input" aria-label="搜索评论" placeholder="原文、昵称、作品或评论 ID" value={q} onChange={e => setQ(e.target.value)}/>
-        <input type="search" className="filter-input" aria-label="按分类筛选评论" placeholder="按分类筛选" value={category} onChange={e => setCategory(e.target.value)}/>
+        {/* 分类筛选是精确匹配，和上方「包含」检索互补（检索框已覆盖分类的模糊查找），所以占位符写明要输入完整分类名。 */}
+        <input type="search" className="filter-input" aria-label="按分类筛选评论" placeholder="按完整分类名筛选" value={category} onChange={e => setCategory(e.target.value)}/>
       </div><button className="btn" onClick={archive.reload} disabled={archive.loading}><RefreshCcw size={14}/>刷新</button></div>
       <Feedback error={archive.error}/>
       {archive.loading ? <p role="status" className="muted">加载评论中…</p> : !archive.error && <>

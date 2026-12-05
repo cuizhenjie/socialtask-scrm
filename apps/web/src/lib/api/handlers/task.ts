@@ -248,19 +248,40 @@ function urlField(value: unknown, label: string): string {
   throw new ApiError(400, `${label}须为 HTTPS 链接`);
 }
 
-/** 媒体字段：接受已上传附件 ID（数字）或历史 HTTPS 外链。 */
-async function mediaField(value: unknown, label: string, kind: "IMAGE" | "VIDEO" | "AUDIO"): Promise<number | string> {
+/**
+ * 媒体字段：接受已上传附件 ID（数字）或历史 HTTPS 外链。
+ * 传入 actor（回传阶段）时还要求附件出自本人：提交会把附件挂到工单上，而「本工单执行人」即可下载挂在工单上的附件，
+ * 所以不能放行他人的附件 ID，否则等于借提交动作取得下载权。
+ */
+async function mediaField(value: unknown, label: string, kind: "IMAGE" | "VIDEO" | "AUDIO", actor?: RequestUser): Promise<number | string> {
   if (typeof value === "number") {
     if (!Number.isInteger(value) || value <= 0) throw new ApiError(400, `${label}附件编号不合法`);
-    const row = await one("SELECT id,purpose,mime,purged_at FROM attachments WHERE id=?", value);
-    if (row.purged_at != null) throw new ApiError(410, `${label}附件已清理，请重新上传`);
+    const row = await one("SELECT id,owner_user_id,purpose,mime,purged_at,retention_until FROM attachments WHERE id=?", value);
+    const expires = instant(row.retention_until);
+    if (row.purged_at != null || (expires !== null && expires.getTime() <= Date.now())) throw new ApiError(410, `${label}附件已清理，请重新上传`);
     const purpose = str(row.purpose);
     if (purpose !== "TICKET_MEDIA" && purpose !== "CONTENT") throw new ApiError(400, `${label}须使用工单媒体附件`);
     const prefix = kind === "IMAGE" ? "image/" : kind === "VIDEO" ? "video/" : "audio/";
     if (!String(row.mime ?? "").startsWith(prefix)) throw new ApiError(400, `${label}文件类型与字段不匹配`);
+    if (actor !== undefined && !isAdmin(actor) && num(row.owner_user_id) !== actor.id && !(await sharedWithAssignee(actor, value))) {
+      throw new ApiError(403, `${label}附件不属于当前执行人，请重新上传`);
+    }
     return value;
   }
   return urlField(value, label);
+}
+
+/** 非管理人员的既有可下载范围（与附件下载接口一致）：附件已挂在本人负责的在办工单上，或属于派发给本人的内容包素材。 */
+async function sharedWithAssignee(actor: RequestUser, attachmentId: number): Promise<boolean> {
+  if (actor.personId === null) return false;
+  return await optional(
+    "SELECT t.id FROM tasks t LEFT JOIN ticket_material_assets m ON m.task_id=t.id AND m.attachment_id=? " +
+    "LEFT JOIN publish_batches b ON b.id=t.batch_id LEFT JOIN content_packages p ON p.id=b.content_id " +
+    "WHERE t.assignee_id=? AND t.status NOT IN ('CANCELLED','STOPPED') AND (m.attachment_id IS NOT NULL OR p.asset_ids_json @> CAST(? AS jsonb)) LIMIT 1",
+    attachmentId,
+    actor.personId,
+    JSON.stringify(attachmentId),
+  ) !== null;
 }
 
 async function lookupMaterial(id: number): Promise<TemplateMaterial | null> {
@@ -288,6 +309,7 @@ async function validateTemplate(
   phase: TemplatePhase,
   input: Record<string, unknown>,
   materials: ((id: number) => Promise<TemplateMaterial | null>) | null,
+  actor?: RequestUser,
 ): Promise<Record<string, unknown>> {
   const expected = template.fields.filter((field) => field.phase === phase);
   for (const key of Object.keys(input)) {
@@ -305,7 +327,7 @@ async function validateTemplate(
     } else if (field.kind === "HTTPS_URL") {
       result[field.key] = urlField(value, field.label);
     } else if (field.kind === "IMAGE" || field.kind === "VIDEO" || field.kind === "AUDIO") {
-      result[field.key] = await mediaField(value, field.label, field.kind);
+      result[field.key] = await mediaField(value, field.label, field.kind, actor);
     } else if (field.kind === "CHECKBOX") {
       if (typeof value !== "boolean") throw new ApiError(400, `${field.label}须为布尔值`);
       result[field.key] = value;
@@ -332,10 +354,10 @@ async function dispatchTemplate(key: unknown, version: unknown, values: unknown)
   return { template, values: validated };
 }
 
-async function responseValues(templateRaw: unknown, requested: unknown): Promise<Record<string, unknown>> {
+async function responseValues(templateRaw: unknown, requested: unknown, actor: RequestUser): Promise<Record<string, unknown>> {
   const template = buildTemplateFromStored(templateRaw);
   const provided = requested === null || requested === undefined ? {} : asRecord(requested);
-  return validateTemplate(template, "RESPONSE", provided, null);
+  return validateTemplate(template, "RESPONSE", provided, null, actor);
 }
 
 export function snapshotAssetIds(values: Record<string, unknown>): number[] {
@@ -415,6 +437,17 @@ async function getTaskById(id: number, user: RequestUser): Promise<Record<string
     "SELECT id,from_status,to_status,action,actor_user_id,actor_person_id,assignee_version,reason,created_at FROM task_transition WHERE task_id=? ORDER BY id",
     id,
   );
+  // 最近一次审核结论：优先取流转记录；补写流转之前退回的旧工单回退到审计日志，保证返工原因仍可见。
+  // 审核人可能是只有账号、没有人员档案的管理员，此时显示账号名。
+  result.last_review =
+    (await optional(
+      "SELECT x.action,x.reason,x.created_at,coalesce(p.name,u.username) AS actor_name FROM task_transition x LEFT JOIN users u ON u.id=x.actor_user_id LEFT JOIN people p ON p.id=u.person_id WHERE x.task_id=? AND x.action IN ('APPROVE','REJECT') ORDER BY x.id DESC LIMIT 1",
+      id,
+    )) ??
+    (await optional(
+      "SELECT l.action,l.after_json->>'reason' AS reason,l.created_at,coalesce(p.name,u.username) AS actor_name FROM audit_logs l LEFT JOIN users u ON u.id=l.actor_user_id LEFT JOIN people p ON p.id=u.person_id WHERE l.entity='task' AND l.entity_id=? AND l.action IN ('APPROVE','REJECT') ORDER BY l.id DESC LIMIT 1",
+      String(id),
+    ));
   result.reminders = await list(
     "SELECT id,assignee_id,assignee_version,reminder_no,channel,created_at FROM reminder_history WHERE task_id=? ORDER BY id DESC LIMIT 20",
     id,
@@ -833,7 +866,7 @@ export async function submitTask(ctx: Ctx): Promise<Record<string, unknown>> {
       if (requested !== null && requested !== undefined && (typeof requested !== "object" || Array.isArray(requested))) {
         throw new ApiError(400, "回传字段须为对象");
       }
-      payload.fieldValues = await responseValues(record.template, requested);
+      payload.fieldValues = await responseValues(record.template, requested, actor);
       assetIds=snapshotAssetIds(payload.fieldValues as Record<string,unknown>);
     } else {
       if (Object.prototype.hasOwnProperty.call(payload, "fieldValues")) throw new ApiError(400, "工单未配置自定义回传字段");

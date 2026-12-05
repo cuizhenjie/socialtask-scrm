@@ -259,7 +259,8 @@ async function accessToken(): Promise<string> {
   const token = node.access_token;
   if (typeof token !== "string" || token.trim() === "") throw new Error("微信客服凭证无效");
   cachedToken = token;
-  tokenExpiry = Date.now() + Math.max(0, integer(node.expires_in, 0) - 180) * 1000;
+  // expires_in 缺失时按企业微信默认 7200 秒计算，与出站 accessToken 缓存一致，避免缓存立即过期、每次调用都重新取 token。
+  tokenExpiry = Date.now() + Math.max(0, integer(node.expires_in, 7200) - 180) * 1000;
   return token;
 }
 

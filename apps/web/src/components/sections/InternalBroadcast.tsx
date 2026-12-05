@@ -43,6 +43,7 @@ export function InternalBroadcast({bot,onClose,onQueued}:{bot:boolean;onClose:()
         <Field label="人员分组"><select value={group} disabled={!loaded||busy||!!preview} onChange={e=>setGroup(e.target.value)}><option value="">不按分组限制</option>{groups.map(g=><option key={String(g.id)} value={String(g.id)}>{String(g.name)}</option>)}</select></Field>
         <Field label="人员标签"><select value={tag} disabled={!loaded||busy||!!preview} onChange={e=>setTag(e.target.value)}><option value="">不按标签限制</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select></Field>
       </div>
+      {!group&&!tag&&<div className="info-note">请至少选择一个人员分组或人员标签。两项都不限制会发给全部在用成员，因此不能直接发送。</div>}
       <Field label="内部消息"><textarea required rows={4} value={body} maxLength={800} disabled={busy||!!preview} onChange={e=>setBody(e.target.value)}/></Field>
       <small className="muted">{byteCount}/2048 B</small>
       {preview&&<><p><b>接收预览：{preview.recipients.length} 人</b></p>

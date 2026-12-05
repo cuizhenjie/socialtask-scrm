@@ -201,6 +201,7 @@ export async function listTags(ctx: Ctx) {
 export async function createGroup(ctx: Ctx) {
   const user = requireAdmin(ctx.user!);
   const name = required(ctx.body.name, "分组名称", 100);
+  if (await optional("SELECT id FROM people_groups WHERE name=?", name)) throw new ApiError(409, "分组名称已存在，请更换名称");
   const description = blank(textValue(ctx.body.description)) ? "" : (textValue(ctx.body.description) as string).trim();
   const id = await insert("INSERT INTO people_groups(name,description) VALUES(?,?)", name, description);
   await record(user.id, "people_group", id, "CREATE", { name });
@@ -210,6 +211,7 @@ export async function createGroup(ctx: Ctx) {
 export async function createTag(ctx: Ctx) {
   const user = requireAdmin(ctx.user!);
   const name = required(ctx.body.name, "标签名称", 60);
+  if (await optional("SELECT id FROM tags WHERE name=?", name)) throw new ApiError(409, "标签名称已存在，请更换名称");
   const id = await insert("INSERT INTO tags(name) VALUES(?)", name);
   await record(user.id, "tag", id, "CREATE", { name });
   return one("SELECT * FROM tags WHERE id=?", id);

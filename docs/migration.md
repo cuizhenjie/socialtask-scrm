@@ -4,7 +4,8 @@
 
 ## 1. 数据库与 Storage
 
-- **空工作区**：在同一个方舟 Supabase 工作区的 SQL Editor 依次运行 `supabase/bootstrap.sql`、`supabase/migrations/20261127_next_runtime.sql`、`supabase/migrations/20261128_attachment_uploads.sql`、`supabase/migrations/20261130_atomic_publish_batch.sql`、`supabase/migrations/20261130_wecom_broadcast.sql`、`supabase/migrations/20261201_wecom_bot.sql`、`supabase/migrations/20261202_wecom_bot_worker_status.sql`、`supabase/migrations/20261203_p0_identity_transactions.sql`、`supabase/migrations/20261204_delete_task.sql`、`supabase/migrations/20261204_wecom_directory.sql`、`supabase/migrations/20261204_content_governance.sql`、`supabase/migrations/20261204_wecom_customer_tickets.sql`、`supabase/migrations/20261204_kf_replies.sql`、`supabase/migrations/20261204_wecom_app_settings.sql`、`supabase/migrations/20261204_wecom_inbox_cards.sql`、`supabase/migrations/20261204_wecom_notice_timeline.sql`、`supabase/storage.sql`。
+- **空工作区**：在同一个方舟 Supabase 工作区的 SQL Editor 依次运行 `supabase/bootstrap.sql`、`supabase/migrations/20261127_next_runtime.sql`、`supabase/migrations/20261128_attachment_uploads.sql`、`supabase/migrations/20261130_atomic_publish_batch.sql`、`supabase/migrations/20261130_wecom_broadcast.sql`、`supabase/migrations/20261201_wecom_bot.sql`、`supabase/migrations/20261202_wecom_bot_worker_status.sql`、`supabase/migrations/20261203_p0_identity_transactions.sql`、`supabase/migrations/20261204_delete_task.sql`、`supabase/migrations/20261204_wecom_directory.sql`、`supabase/migrations/20261204_content_governance.sql`、`supabase/migrations/20261204_wecom_customer_tickets.sql`、`supabase/migrations/20261204_kf_replies.sql`、`supabase/migrations/20261204_wecom_app_settings.sql`、`supabase/migrations/20261204_wecom_inbox_cards.sql`、`supabase/migrations/20261204_wecom_notice_timeline.sql`、`supabase/migrations/20261205_ticket_media_ownership.sql`、`supabase/storage.sql`。
+- 已升级到消息工作台版本的工作区，上线前运行 `supabase/migrations/20261205_ticket_media_ownership.sql`。该脚本替换服务工单事务函数：执行人回传时逐个校验附件归属（他人的附件编号直接拒绝提交），并补写流转记录。脚本可重复执行；不改变函数签名，就绪检查不受影响。此前已被越权挂到工单上的附件链接不会自动清除，需按下文「附件归属排查」核对。
 - 已升级到工单删除版本的工作区，按上列顺序执行接下来的四个增量脚本，再升级 Web 和调度器。客户工单依赖通讯录与评论来源表。
 - 已完成前序迁移的工作区，上线工单删除功能前运行 `supabase/migrations/20261204_delete_task.sql`。应用就绪检查会验证新的数据库函数。
 - 企业微信在线配置与消息工作台的升级顺序见下节「旧企微成员和会话」。
@@ -25,7 +26,22 @@
 
 新增和 CSV 导入的手工 UserID 使用当时配置的 CorpID。首次企微登录无法认领旧账号，原密码登录继续可用；历史企微登录会话缺少企业来源时，成员需重新进行企微登录。历史应用、机器人会话须有可核验的企业或已归属该企业的人员。企业和人员均未记录的旧会话保留在数据库。独立运行且从未配置 CorpID 的机器人继续使用本地手工绑定及相同机器人编号的历史会话。
 
-## 2. 旧附件（如有）
+## 2. 附件归属排查
+
+`20261205_ticket_media_ownership.sql` 之前，执行人回传时可填入他人的附件编号，提交后该附件即挂到工单上，执行人可凭此下载。应用脚本后，已部署环境按下述查询列出可疑链接并人工核对（转派后前任执行人上传的附件也会列出，属正常情况）。确认属越权挂载的，核对「审计日志」中该任务的 `SUBMIT` 记录与附件下载记录后，再解除对应的 `ticket_material_assets` 链接。
+
+```sql
+SELECT m.task_id, m.attachment_id, a.owner_user_id, a.filename, a.created_at AS uploaded_at
+FROM ticket_material_assets m
+JOIN attachments a ON a.id = m.attachment_id
+JOIN tasks t ON t.id = m.task_id
+LEFT JOIN users u ON u.id = a.owner_user_id
+LEFT JOIN people p ON p.id = u.person_id
+WHERE coalesce(u.role, '') NOT IN ('admin', 'manager') AND p.id IS DISTINCT FROM t.assignee_id
+ORDER BY m.task_id, m.attachment_id;
+```
+
+## 3. 旧附件（如有）
 
 切换前暂停旧系统写入和定时清理，独立备份数据库与旧附件原文件；仅备份元数据不能恢复图片。**不要先删旧上传卷。** 从旧库导出下列查询结果为 JSON 数组；旧文件按 `storage_key` 位于挂载卷的上传目录（或由旧 Next.js 宿主导出其临时目录，若仍可取）。迁移保留原 ID、存储键、任务关联与权限：
 
@@ -41,7 +57,7 @@ node scripts/migrate-attachments.mjs manifest.json /path/to/read-only-uploads --
 
 默认命令不访问网络。实际迁移不覆盖不同文件，以 SHA-256 回读验证。任何缺件先处理，不把历史文件丢失伪装成迁移成功。备份文件、清单和回读证据仅限授权维护者访问。
 
-## 3. 切换
+## 4. 切换
 
 把 Web 和调度配置一次性指向 Next.js，企微回调 URL 路径不变。旧 Compose 容器不会随新配置自动消失，先按原版本停止旧服务及调度器，再启动新服务；保留旧容器数据卷和升级前备份，不运行 `down -v`。检查 `GET /api/v1/ready`，验证账号密码登录、已有素材下载（核对 SHA-256）、新建工单和回传审核；确认调度器运行后再开真实企微。回退使用已验证的备份、旧附件和切换前版本，先确定切换后新增写入的处理方式。
 

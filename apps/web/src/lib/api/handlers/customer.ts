@@ -280,6 +280,10 @@ export async function verifyCustomer(ctx: Ctx): Promise<Row> {
   if (target === "CONFLICT" && (reason === null || reason.trim().length < 4)) {
     throw new ApiError(400, "标记冲突时必须说明原因");
   }
+  // 核验依据会写入审计记录：页面是必填，接口同样要求，避免绕过页面留下没有依据的「已核验」。
+  if (target === "VERIFIED" && (reason === null || !reason.trim())) {
+    throw new ApiError(400, "核验身份时必须填写核验依据");
+  }
   if (target === "VERIFIED") {
     const identity = await optional("SELECT id FROM customer_identities WHERE customer_id=? LIMIT 1", customerId);
     if (!identity) throw new ApiError(400, "客户尚未录入 UID 或主页，无法核验身份");
@@ -310,6 +314,17 @@ export async function mergeCustomer(ctx: Ctx): Promise<Row> {
   const sourceId = pathId(ctx.params.id);
   const targetId = requiredLong(ctx.body.targetCustomerId);
   const reason = required(ctx.body.reason, "合并原因", 500);
+  // 合并到自己时直接说明；否则带企微联系人的客户会先命中下面的冲突提示，让人误以为是企微身份的问题。
+  if (targetId === sourceId) throw new ApiError(400, "合并目标不能是同一个客户");
+  // 企微外部联系人每个客户只有一条当前记录（customer_id 唯一）：双方都已有企微身份时合并必然冲突，先说明原因。
+  const bothWecom = await optional(
+    "SELECT 1 FROM wecom_external_contacts s JOIN wecom_external_contacts t ON t.customer_id=? WHERE s.customer_id=? LIMIT 1",
+    targetId,
+    sourceId,
+  );
+  if (bothWecom) {
+    throw new ApiError(409, "两个客户都已有企微外部联系人，同一客户只能保留一条企微联系人记录，暂不能直接合并");
+  }
   const result = await one(
     "SELECT public.socialtask_customer_merge(?,?,?,?) AS result",
     sourceId,

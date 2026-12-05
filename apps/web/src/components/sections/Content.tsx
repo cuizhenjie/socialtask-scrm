@@ -1,6 +1,6 @@
 "use client";
 import {useState,type FormEvent} from "react";
-import {Plus,PackageCheck,UploadCloud,RefreshCcw} from "lucide-react";
+import {Plus,PackageCheck,UploadCloud,RefreshCcw,Ban} from "lucide-react";
 import {jsonPost,type RecordRow} from "@/lib/api";
 import {uploadAttachment} from "@/lib/upload-attachment";
 import {useRows,useAction} from "@/lib/hooks";
@@ -31,6 +31,8 @@ export default function Content(){
  }
  async function save(e:FormEvent){e.preventDefault();if(uploading||failed.length)return;const result=await action.run(()=>jsonPost("content-packages",{title,body,hashtags,assetIds}),"内容包已创建");if(result){setShow(false);setTitle("");setBody("");setAssetIds([]);setFailed([]);reload();}}
  async function approve(row:RecordRow){if(!confirm(`确认已核验《${row.title}》的素材真实性、文案和平台合规性？`))return;const done=await action.run(()=>jsonPost(`content-packages/${row.id}/review`,{decision:"APPROVE"}),"审核通过");if(done)reload();}
+ // 素材只能从草稿审核一次，驳回后无法再处理：先确认，并要求填写驳回原因，原因随审计记录留存。
+ async function reject(row:RecordRow){if(!confirm(`确认驳回《${row.title}》？驳回后该内容包不能再审核或下发。`))return;const reason=prompt("请输入驳回原因（必填，写入审计记录）");if(reason===null)return;if(!reason.trim()){alert("驳回原因不能为空，未执行驳回");return;}const done=await action.run(()=>jsonPost(`content-packages/${row.id}/review`,{decision:"REJECT",reason:reason.trim()}),"内容包已驳回");if(done)reload();}
  const query=search.trim().toLocaleLowerCase();
  const visible=rows.filter(row=>(!listFilter||String(row.review_status??"")===listFilter)&&(!query||[row.id,row.title,row.hashtags].some(value=>String(value??"").toLocaleLowerCase().includes(query))));
  return <><PageHeading eyebrow="CONTENT OPERATIONS" title="内容素材管理" description="发布前审核图片、标题、正文和话题标签。审核通过后才可批量下发。" actions={<button className="btn btn-primary" onClick={()=>{action.reset();setShow(true)}}><Plus size={15}/> 创建内容包</button>}/>
@@ -46,7 +48,7 @@ export default function Content(){
    {loading?<p className="muted" role="status">加载内容中…</p>:!error&&<>
     <p className="muted small" role="status">显示 {visible.length} / {rows.length} 条已载入记录</p>
     {visible.length===0?<Empty message={query||listFilter?"没有符合当前筛选的记录。":"暂无内容包。先创建草稿，再完成发布审核。"}/>:<Table head={["编号","内容标题","话题标签","素材","审核状态","创建时间","操作"]} rows={visible.map(row=>[
- <span className="code" key="id">#{String(row.id)}</span>,<b key="title">{String(row.title)}</b>,String(row.hashtags||"—"),assetSummary(row.asset_ids_json),<Status value={row.review_status} key="state"/>,<DateCell value={row.created_at} key="time"/>,<div key="actions" className="row-actions">{row.review_status==="DRAFT"?<button className="btn btn-sm btn-primary" onClick={()=>approve(row)}><PackageCheck size={13}/> 审核通过</button>:<span className="muted small">已处理</span>}</div>
+ <span className="code" key="id">#{String(row.id)}</span>,<b key="title">{String(row.title)}</b>,String(row.hashtags||"—"),assetSummary(row.asset_ids_json),<Status value={row.review_status} key="state"/>,<DateCell value={row.created_at} key="time"/>,<div key="actions" className="row-actions">{row.review_status==="DRAFT"?<><button className="btn btn-sm btn-primary" onClick={()=>approve(row)}><PackageCheck size={13}/> 审核通过</button><button className="btn btn-sm" onClick={()=>reject(row)}><Ban size={13}/> 驳回</button></>:<span className="muted small">已处理</span>}</div>
  ])}/>}
    </>}
   </div>
