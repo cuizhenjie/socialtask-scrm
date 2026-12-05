@@ -37,9 +37,24 @@ export async function startWecomTransport({corp}) {
       const chunks=[];
       for await(const chunk of req) chunks.push(chunk);
       if (url.pathname === "/cgi-bin/media/upload") {
-        const form = await new Response(Buffer.concat(chunks),{headers:{"Content-Type":req.headers["content-type"]}}).formData();
+        // Parsed by hand on purpose: undici 6 (Node 22, the production runtime) rejects any part that
+        // carries WeCom's documented filelength parameter, so Response.formData() cannot read this body.
+        const body=Buffer.concat(chunks);
+        const boundary=/boundary="?([^";]+)"?/i.exec(req.headers["content-type"]??"")?.[1];
+        assert.ok(boundary,"multipart boundary");
+        const head=body.indexOf("\r\n\r\n");
+        assert.ok(head>0,"part headers");
+        const headers=body.subarray(0,head).toString("utf8").split("\r\n");
+        assert.equal(headers[0],`--${boundary}`);
+        const declared=/filename="[^"]+"; filelength=(\d+)/.exec(headers.find(line=>line.startsWith("Content-Disposition:"))??"");
+        assert.ok(declared,"media part carries filename and filelength");
+        assert.ok(headers.some(line=>/^Content-Type: [\w.+-]+\/[\w.+-]+$/.test(line)),"media part Content-Type");
+        const tail=Buffer.from(`\r\n--${boundary}--\r\n`);
+        assert.ok(body.length>tail.length&&body.subarray(body.length-tail.length).equals(tail),"closing boundary");
+        const media=body.subarray(head+4,body.length-tail.length);
+        assert.equal(media.length,Number(declared[1]),"filelength equals the uploaded bytes");
         const mediaId = "fixture-media-" + (uploads.size + 1);
-        uploads.set(mediaId,Buffer.from(await form.get("media").arrayBuffer()));
+        uploads.set(mediaId,Buffer.from(media));
         return respond(200,{errcode:0,media_id:mediaId});
       }
       assert.equal(url.pathname,"/cgi-bin/message/send");
