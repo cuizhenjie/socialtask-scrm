@@ -61,6 +61,26 @@ Quiet Tech Enterprise 取代 `docs/DESIGN.md` 现行令牌；`apps/web/src/app/r
 | 圆角 | 7–12px | 8px（ROUND_EIGHT） | 变量替换 |
 | 字体 | 系统栈 | Plus Jakarta Sans（标题）+ Inter（正文）| **保留系统栈中文回退**，英文标题字体做渐进增强，不引入远程字体依赖 |
 
+### 3.1 令牌落地记录（2026-12-08）
+
+令牌改动只落在 `apps/web/src/app/redesign.css`：原 `:root` 改为 `html:root`，用更高特异性压过后加载的 `workspace-system.css` 同名 `:root`，使 DS 值真正落到界面上；类名与其它文件均未改动。
+
+| 角色 | 落地值 | 说明 |
+|---|---|---|
+| 令牌入口 | `html:root` | 同一处同时维护 `--primary` 等应用级别名与 `--st-*`（被 `workspace-system.css` 直接消费）两组变量，避免两套令牌并存 |
+| 导航底色 | `--st-sidebar:#2d3135` | 深色导航轨（DS inverse-surface 系），并同步导航文字、悬停、选中态的对比色与左侧指示条 |
+| 主色 | `--primary:#003db0`（文字/链接）、`--st-accent:#2055d6`（填充/指示器） | DS primary 与 primary-container 分工：链接与正文强调用 primary，按钮、选中态与焦点环用 primary-container |
+| 工作区 | `--bg/--st-canvas:#f3f6fb`、面板 `#fff`、发丝边框 `#e2e8f0` | DS Base Canvas 与 hairline 边框层级 |
+| 成功 | `--green:#004d62`，tint `#b9eaff` | DS tertiary 家族（tertiary-fixed / on-tertiary-fixed-variant） |
+| 预警 | `--orange:#92400e`，tint `#fef3c7` | DS 未定义暖色，按同一语义族取 amber |
+| 危险 | `--red:#b91c1c`，tint `#fef2f2` | DS Failed chip 规范（与 DS error `#ba1a1a` 同色系） |
+| 进行中 / 中性 | tint `#eff6ff` / `#f1f5f9` | DS Active / Pending chip 规范 |
+| 圆角 | `--radius:8px` | DS ROUND_EIGHT |
+| 字体 | 标题 `Plus Jakarta Sans`，正文 `Inter` | 均保留 `-apple-system … PingFang SC / Microsoft YaHei / Noto Sans CJK SC` 中文回退，不加载远程字体 |
+| 品牌标 | `.brand-mark` 背景 `#003db0`、圆角 8px | DS 主色 |
+
+状态 chip 统一为「低饱和 tint 背景 + 对比文字色」，并保留 `.pill:before` 圆点与文字标签，满足 DS 的「explicit status icon (or dot) + textual status label」双编码要求，状态不单靠颜色区分。
+
 ## 4. 落地阶段（P0 → P2）
 
 **P0 — 地基（1 次提交）**
@@ -71,12 +91,16 @@ Quiet Tech Enterprise 取代 `docs/DESIGN.md` 现行令牌；`apps/web/src/app/r
 **P1 — 高价值页面（每屏独立提交）**
 按复杂度序：`05-kf-inbox`（三栏断点 1180/620 规则已在 DS 风格指南中定义）→ `07-tasks`（状态页签 + 双弹窗组件化）→ `03-customer-detail`（内联编辑态）→ `12-comments`（核对抽屉）。每屏：Stitch HTML 仅作布局参照，组件仍从 `components/ui` 共享件出，不整页复制 HTML。
 
+- **✅ `05-kf-inbox`（2026-12-08）**：改为「客户会话列表 / 会话内容 / 上下文」三栏，复用 `.inbox-grid.inbox-redesign` 的 DS 断点（>1180 三栏；768–1180 双栏且上下文区降级为列表下方的三列卡片区；<620 分离视图并复用 `.inbox-back` / `.is-thread-open` 返回键）。48 小时回复窗口与单轮 5 条配额、只读增量同步、回复状态 chip、建单引用（`/admin/tasks?customerId=`）、渠道未配置态、分页与 `listVersion`/`messageVersion` 防串会话、`replyKey` 幂等全部保留。
+- **✅ `12-comments`（2026-12-08）**：核对抽屉落地，抽屉组件抽到 `components/Ui.tsx` 的 `Drawer`（与 `Modal` 共用焦点陷阱）供后续屏复用；抽屉内展开评论原文、来源作品、候选客户与所选客户详情，确认客户后进入评论回复工单。
+- ⬜ `07-tasks`、`03-customer-detail`：待落地。
+
 **P2 — 其余 16 屏铺开 + 移动端**
 低复杂度页（06/13/14/15/16）批量刷；`20/21` 移动端按 44px 触达 + 安全区规则落地；`08/09/10/11/17/18/19` 表格/卡片页复用 P1 已产出的 Table/Status/Drawer 组件。
 
 **验收门（每阶段）**
 - 真实 React + 隔离运行时浏览器验收（同 NEXT_DELIVERY P0「全量真实浏览器回归」条款，**不得把静态截图当业务通过**）。
-- UI 离线布局 63 项检查保持通过；`make test` 绿。
+- UI 离线布局 123 项检查保持通过；`make test` 绿。
 - 不为美学改 API；不为未实现能力画假控件（DS 稿中「发送失败原因」等均为已有真实状态的呈现）。
 
 ## 5. 风险与边界
