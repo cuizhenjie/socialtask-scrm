@@ -180,6 +180,9 @@ async function runScopedTick(): Promise<Record<string, unknown>> {
   if (!acquired) return { skipped: true, reason: "ALREADY_RUNNING" };
   const result: Record<string, unknown> = {};
   const failed: string[] = [];
+  // 失败原因与任务名一一对应：只记任务名会让 schema 漂移这类问题只能看到「哪个任务失败」，
+  // 看不到 PostgreSQL 的错误码（如 42703 undefined_column），排查必须回放单任务。
+  const failures: Record<string, string> = {};
   try {
     for (const [name, job] of Object.entries({
       reminders: remindDue, followups: createFollowups, sla: runSlaTick, digest: enqueueDailyDigest,
@@ -189,11 +192,17 @@ async function runScopedTick(): Promise<Record<string, unknown>> {
         const output = await job();
         result[name] = output;
         if (name === "attachments" && Number((output as Record<string, unknown>).failed) > 0) failed.push(name);
-      } catch {
+      } catch (error) {
         failed.push(name);
+        const cause = (error as { cause?: { code?: string; message?: string } } | undefined)?.cause;
+        failures[name] = JSON.stringify({
+          message: error instanceof Error ? error.message : String(error),
+          ...(cause?.code ? { code: cause.code } : {}),
+          ...(cause?.message ? { cause: cause.message } : {}),
+        });
       }
     }
-    return { ...result, failed };
+    return { ...result, failed, ...(Object.keys(failures).length ? { failures } : {}) };
   } finally {
     await execute("DELETE FROM socialtask_job_leases WHERE job='ops' AND token=CAST(? AS uuid)", token)
       .catch(() => undefined); // bounded lease recovers if the gateway is unavailable

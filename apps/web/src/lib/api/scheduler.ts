@@ -29,7 +29,8 @@ export function startInProcessScheduler(): void {
       const { runOpsTick } = await import("./handlers/ops");
       const result = await runOpsTick();
       if (Array.isArray(result.failed) && result.failed.length) {
-        console.error("[scheduler] partial failure", result.failed);
+        // 一并打印每个失败任务的原因，避免只看到任务名还要回放单任务定位。
+        console.error("[scheduler] partial failure", result.failed, result.failures ?? {});
       }
     } catch (error) {
       // 区分「网络不可达」和「网关返回错误」：生产上只看到一句「数据网关不可用」无法定位。
