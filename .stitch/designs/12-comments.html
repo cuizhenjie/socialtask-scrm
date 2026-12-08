@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>评论库 - 内部数据治理 | 企微SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#b9eaff",
+            "surface-container-low": "#f1f4f9",
+            "on-surface": "#181c20",
+            "primary-fixed": "#dce1ff",
+            "surface-tint": "#1d53d4",
+            "tertiary-container": "#006983",
+            "on-secondary-fixed-variant": "#3a4761",
+            "on-surface-variant": "#434654",
+            "primary": "#003db0",
+            "surface-container-highest": "#dfe3e8",
+            "outline-variant": "#c3c5d7",
+            "on-error-container": "#93000a",
+            "outline": "#747686",
+            "inverse-surface": "#2d3135",
+            "surface-variant": "#dfe3e8",
+            "secondary": "#515f7a",
+            "on-primary-fixed": "#00164d",
+            "error": "#ba1a1a",
+            "on-error": "#ffffff",
+            "surface-dim": "#d7dadf",
+            "on-background": "#181c20",
+            "surface-container": "#ebeef3",
+            "on-primary-fixed-variant": "#003cad",
+            "inverse-on-surface": "#eef1f6",
+            "secondary-container": "#cfddfd",
+            "tertiary": "#004f64",
+            "on-tertiary-container": "#a5e5ff",
+            "on-secondary-container": "#54617c",
+            "on-tertiary": "#ffffff",
+            "surface": "#f7f9fe",
+            "on-primary-container": "#d2daff",
+            "error-container": "#ffdad6",
+            "inverse-primary": "#b5c4ff",
+            "tertiary-fixed-dim": "#81d1f0",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#001f29",
+            "on-tertiary-fixed-variant": "#004d62",
+            "background": "#f7f9fe",
+            "secondary-fixed-dim": "#b9c7e6",
+            "secondary-fixed": "#d7e2ff",
+            "surface-container-high": "#e5e8ed",
+            "surface-bright": "#f7f9fe",
+            "primary-container": "#2055d6",
+            "on-secondary": "#ffffff",
+            "on-primary": "#ffffff",
+            "on-secondary-fixed": "#0d1b33",
+            "primary-fixed-dim": "#b5c4ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "gutter-desktop": "1.5rem",
+            "margin": "1rem",
+            "space-xs": "0.25rem",
+            "margin-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "label-sm": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .icon-sm {
+      font-size: 16px;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c3c5d7;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #747686;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex h-screen overflow-hidden">
+<!-- Left Dark Sidebar (SideNavBar) -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen px-space-md py-space-lg z-30">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm pb-space-xl mb-space-md border-b border-outline/30">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shrink-0">
+<span class="material-symbols-outlined">hub</span>
+</div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">企业内部工作区</div>
+</div>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="主导航" class="space-y-space-xs">
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="text-label-md font-label-md">客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">assignment</span>
+<span class="text-label-md font-label-md">工单管理</span>
+</a>
+<a aria-current="page" class="flex items-center gap-space-md py-2.5 rounded-r-lg text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-inverse-on-surface/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">database</span>
+<span class="text-label-md font-label-md">内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-label-md font-label-md">系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Workspace Status -->
+<div class="pt-space-md border-t border-outline/30 px-space-sm">
+<div class="flex items-center gap-space-sm text-outline-variant text-body-sm font-body-sm">
+<span class="w-2 h-2 rounded-full bg-tertiary-fixed-dim"></span>
+<span>数据同步正常 · 企微API v4.2</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 flex justify-between items-center w-full px-margin-desktop h-14 shrink-0 shadow-[0_1px_2px_rgba(24,28,32,0.04)] z-20">
+<!-- Breadcrumb -->
+<div class="flex items-center gap-space-sm">
+<span class="text-body-md font-body-md text-on-surface-variant">内部数据治理</span>
+<span class="text-outline-variant">/</span>
+<span class="text-label-md font-label-md text-on-surface font-semibold">评论库</span>
+</div>
+<!-- Right Workspace Indicator & Logout -->
+<div class="flex items-center gap-space-lg">
+<div class="flex items-center gap-space-sm px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/60">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="text-label-sm font-label-sm text-on-surface">企业内部工作区</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">· 运营专员 林悦</span>
+</div>
+<button class="p-1.5 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Canvas + Slide-over Drawer Container -->
+<div class="flex-1 flex min-h-0 overflow-hidden relative">
+<!-- Main Scrollable Canvas -->
+<main class="flex-1 overflow-y-auto px-margin-desktop py-space-xl">
+<!-- Page Heading -->
+<div class="flex items-start justify-between gap-space-lg mb-space-xl">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">评论库</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-space-xs">核对评论对应客户后可直接发起回复工单</p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="inline-flex items-center gap-space-xs h-9 px-space-lg rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">
+<span class="material-symbols-outlined icon-sm">upload_file</span>
+<span>导入评论</span>
+</button>
+</div>
+</div>
+<!-- Multi-filter Bar -->
+<section aria-label="评论筛选" class="bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md mb-space-lg">
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-space-sm">
+<!-- Input: 输入编号、昵称或 ID -->
+<div class="relative">
+<span class="material-symbols-outlined icon-sm text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">person_search</span>
+<input class="w-full h-8 pl-8 pr-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none" placeholder="输入编号、昵称或 ID" type="text"/>
+</div>
+<!-- Work input: 标题或来源 ID -->
+<div class="relative">
+<span class="material-symbols-outlined icon-sm text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">article</span>
+<input class="w-full h-8 pl-8 pr-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none" placeholder="标题或来源 ID" type="text"/>
+</div>
+<!-- Content search: 原文、昵称、作品或评论 ID -->
+<div class="relative">
+<span class="material-symbols-outlined icon-sm text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-8 pl-8 pr-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none" placeholder="原文、昵称、作品或评论 ID" type="text"/>
+</div>
+<!-- Category filter dropdown -->
+<div>
+<select class="w-full h-8 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none">
+<option value="">按完整分类名筛选</option>
+<option value="售前咨询">售前咨询</option>
+<option value="售后投诉">售后投诉</option>
+<option value="价格问询">价格问询</option>
+<option value="渠道合作">渠道合作</option>
+<option value="产品建议">产品建议</option>
+</select>
+</div>
+<!-- Customer-match dropdown -->
+<div>
+<select class="w-full h-8 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none">
+<option value="all">全部状态</option>
+<option value="matched">已匹配</option>
+<option value="unmatched">未匹配</option>
+</select>
+</div>
+<!-- Date range selector -->
+<div class="relative">
+<span class="material-symbols-outlined icon-sm text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">calendar_today</span>
+<select class="w-full h-8 pl-8 pr-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none">
+<option value="7d">近 7 天 (2025-05-06 ~ 05-12)</option>
+<option value="today">今天</option>
+<option value="30d">近 30 天</option>
+<option value="custom">自定义日期范围</option>
+</select>
+</div>
+</div>
+</section>
+<!-- List Header Summary -->
+<div class="flex items-center justify-between mb-space-sm px-1">
+<span class="text-body-sm font-body-sm text-on-surface-variant">共 <strong class="text-on-surface font-semibold">10</strong> 条待处理评论</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">按评论时间倒序排列</span>
+</div>
+<!-- Comment Triage List (10 realistic Chinese comment rows) -->
+<div class="space-y-space-sm pb-space-xl" id="comment-list">
+<!-- Row 1: Matched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150 border-l-2 border-l-primary-container" data-author="萌萌爱喝乌龙" data-channel="小红书" data-content="请问企业版年付的话支持开具增值税专用发票吗？我们下周要走财务审批。" data-customer="林晓萌" data-id="CMT-20250512-001" data-matched="true">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<!-- Top Meta Row -->
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">萌萌爱喝乌龙</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-error-container/60 text-on-error-container text-label-sm font-label-sm">小红书</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已匹配客户 林晓萌
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">售前咨询</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-12 14:32</span>
+</div>
+<!-- Comment Text -->
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">请问企业版年付的话支持开具增值税专用发票吗？我们下周要走财务审批。</p>
+<!-- Quoted Context + Source Work -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：2025春季企微SCRM升级指南：多渠道线索自动归因与客户画像沉淀
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：春季SCRM升级指南</span>
+</a>
+</div>
+</div>
+<!-- Row Actions -->
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 2: Unmatched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="陈志远_SaaS观察" data-channel="抖音" data-content="你们这套系统能不能对接金蝶云星空？目前我们财务和客户数据是割裂的。" data-customer="" data-id="CMT-20250512-002" data-matched="false">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">陈志远_SaaS观察</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-label-sm font-label-sm">抖音</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      未匹配
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">产品建议</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-12 13:48</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">你们这套系统能不能对接金蝶云星空？目前我们财务和客户数据是割裂的。</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      回复 @官方小助手：API开放平台已支持主流ERP与CRM双向同步
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：3分钟看懂企业数据打通</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-surface-container-high text-outline text-label-md font-label-md cursor-not-allowed" disabled="" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 3: Matched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="杭州云起科技-张" data-channel="微信视频号" data-content="昨天下午升级完工单模块后，导出Excel报表一直提示超时，麻烦技术看下。" data-customer="张伟杰" data-id="CMT-20250512-003" data-matched="true">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">杭州云起科技-张</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant text-label-sm font-label-sm">微信视频号</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已匹配客户 张伟杰
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-error-container/50 text-on-error-container text-label-sm font-label-sm">售后投诉</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-12 11:20</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">昨天下午升级完工单模块后，导出Excel报表一直提示超时，麻烦技术看下。</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：工单自动化流转v3.4版本更新说明与性能提升
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：工单自动化v3.4发布</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 4: Unmatched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="华南渠道老李" data-channel="微博" data-content="我们有200多家本地生活服务商资源，想了解一下贵司的代理返佣政策。" data-customer="" data-id="CMT-20250512-004" data-matched="false">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">华南渠道老李</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant text-label-sm font-label-sm">微博</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      未匹配
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">渠道合作</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-12 10:05</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">我们有200多家本地生活服务商资源，想了解一下贵司的代理返佣政策。</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：2025全国城市合伙人招募计划正式启动
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：城市合伙人招募</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-surface-container-high text-outline text-label-md font-label-md cursor-not-allowed" disabled="" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 5: Matched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="苏小姐的日常" data-channel="小红书" data-content="50人以下团队版现在是什么价格？有没有包含AI自动回复额度？" data-customer="苏婉清" data-id="CMT-20250511-005" data-matched="true">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">苏小姐的日常</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-error-container/60 text-on-error-container text-label-sm font-label-sm">小红书</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已匹配客户 苏婉清
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">价格问询</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-11 19:44</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">50人以下团队版现在是什么价格？有没有包含AI自动回复额度？</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：中小微企业如何低成本搭建企微私域SOP
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：低成本企微私域SOP</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 6: Unmatched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="数字运营阿Ken" data-channel="抖音" data-content="视频里演示的评论自动转工单功能，需要单独购买AI插件包吗？" data-customer="" data-id="CMT-20250511-006" data-matched="false">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">数字运营阿Ken</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-label-sm font-label-sm">抖音</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      未匹配
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">售前咨询</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-11 16:18</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">视频里演示的评论自动转工单功能，需要单独购买AI插件包吗？</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：告别人工漏单：全渠道评论智能聚合与秒级派单
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：全渠道评论智能聚合</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-surface-container-high text-outline text-label-md font-label-md cursor-not-allowed" disabled="" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 7: Matched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="深圳智汇医疗PM" data-channel="微信视频号" data-content="希望权限管理里能增加按部门隔离评论库的功能，目前各区域都能看到彼此线索。" data-customer="周明哲" data-id="CMT-20250511-007" data-matched="true">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">深圳智汇医疗PM</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant text-label-sm font-label-sm">微信视频号</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已匹配客户 周明哲
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">产品建议</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-11 11:02</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">希望权限管理里能增加按部门隔离评论库的功能，目前各区域都能看到彼此线索。</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：医疗健康行业多院区企微SCRM合规治理实践
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：医疗行业合规治理实践</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 8: Unmatched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="北方电商供应链" data-channel="微博" data-content="你们的私有化部署方案支持国产化信创环境吗？比如麒麟系统。" data-customer="" data-id="CMT-20250510-008" data-matched="false">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">北方电商供应链</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant text-label-sm font-label-sm">微博</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      未匹配
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">售前咨询</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-10 17:50</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">你们的私有化部署方案支持国产化信创环境吗？比如麒麟系统。</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：大型国央企私有化SCRM安全架构白皮书
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：私有化安全架构白皮书</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-surface-container-high text-outline text-label-md font-label-md cursor-not-allowed" disabled="" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 9: Matched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="米粒品牌策划" data-channel="小红书" data-content="上次续费赠送的1000条AI外呼额度好像还没到账，帮忙核实一下。" data-customer="赵思琪" data-id="CMT-20250510-009" data-matched="true">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">米粒品牌策划</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-error-container/60 text-on-error-container text-label-sm font-label-sm">小红书</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已匹配客户 赵思琪
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-error-container/50 text-on-error-container text-label-sm font-label-sm">售后投诉</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-10 15:12</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">上次续费赠送的1000条AI外呼额度好像还没到账，帮忙核实一下。</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：老客户年中续费回馈活动规则说明
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：年中续费回馈活动</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+<!-- Row 10: Unmatched -->
+<article class="comment-row bg-surface-container-lowest border border-outline-variant/70 rounded-lg p-space-md hover:bg-surface-container-low/60 transition-colors duration-150" data-author="星辰教育李老师" data-channel="抖音" data-content="教育行业有专属优惠报价吗？我们大概有120个坐席。" data-customer="" data-id="CMT-20250510-010" data-matched="false">
+<div class="flex items-start justify-between gap-space-lg">
+<div class="min-w-0 flex-1 space-y-space-xs">
+<div class="flex flex-wrap items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">星辰教育李老师</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface text-label-sm font-label-sm">抖音</span>
+<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      未匹配
+                    </span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">价格问询</span>
+<span class="text-code-md font-code-md text-outline ml-auto">2025-05-10 09:30</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface leading-relaxed">教育行业有专属优惠报价吗？我们大概有120个坐席。</p>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-1">
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded border-l-2 border-outline-variant truncate max-w-2xl">
+                      引用原帖：教培行业招生线索精细化运营实战案例
+                    </div>
+<a class="inline-flex items-center gap-1 text-body-sm font-body-sm text-primary hover:underline shrink-0" href="#">
+<span class="material-symbols-outlined icon-sm">link</span>
+<span>来源作品：教培行业实战案例</span>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 pt-1">
+<button class="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150" onclick="openMatchDrawer(this)" type="button">核对客户</button>
+<button class="reply-btn h-8 px-3 rounded-lg bg-surface-container-high text-outline text-label-md font-label-md cursor-not-allowed" disabled="" type="button">发起回复工单</button>
+</div>
+</div>
+</article>
+</div>
+</main>
+<!-- Match Drawer (Slide-over on the right, open by default for inspection) -->
+<aside class="w-96 shrink-0 bg-surface-container-lowest border-l border-outline-variant/80 flex flex-col h-full shadow-[-8px_0_24px_rgba(24,28,32,0.06)] z-10" id="match-drawer">
+<!-- Drawer Header -->
+<div class="flex items-center justify-between px-space-lg h-14 border-b border-outline-variant/60 shrink-0">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary-container">person_check</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">核对客户</h2>
+</div>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" onclick="closeMatchDrawer()" title="关闭抽屉" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<!-- Drawer Body -->
+<div class="flex-1 overflow-y-auto p-space-lg space-y-space-lg">
+<!-- Selected Comment Summary -->
+<div class="bg-surface-container-low border border-outline-variant/60 rounded-lg p-space-md space-y-space-xs">
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface font-semibold" id="drawer-author">萌萌爱喝乌龙</span>
+<span class="px-1.5 py-0.5 rounded bg-error-container/60 text-on-error-container text-label-sm font-label-sm" id="drawer-channel">小红书</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-relaxed" id="drawer-content">请问企业版年付的话支持开具增值税专用发票吗？我们下周要走财务审批。</p>
+<div class="text-code-md font-code-md text-outline pt-1" id="drawer-id">ID: CMT-20250512-001</div>
+</div>
+<!-- Candidate Customers Section -->
+<div>
+<div class="flex items-center justify-between mb-space-sm">
+<span class="text-label-md font-label-md text-on-surface font-semibold">系统推荐候选客户</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">共 2 位匹配</span>
+</div>
+<div class="space-y-space-sm">
+<!-- Candidate Card 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant/80 rounded-lg p-space-md space-y-space-sm hover:border-primary-container/60 transition-colors duration-150">
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant text-label-sm font-label-sm">
+                      96% 匹配度 · 企微昵称与历史互动一致
+                    </span>
+</div>
+<div class="flex items-start justify-between gap-space-sm">
+<div>
+<div class="text-label-md font-label-md text-on-surface font-semibold">林晓萌</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">上海悦享新零售有限公司 · 采购经理</div>
+<div class="text-code-md font-code-md text-outline mt-1">WeCom ID: wxid_lxm8821</div>
+</div>
+</div>
+<div class="pt-1">
+<button class="w-full h-8 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" onclick="confirmMatch('林晓萌')" type="button">
+                      确认关联
+                    </button>
+</div>
+</div>
+<!-- Candidate Card 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant/80 rounded-lg p-space-md space-y-space-sm hover:border-primary-container/60 transition-colors duration-150">
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+                      74% 匹配度 · 手机号后四位与地域吻合
+                    </span>
+</div>
+<div class="flex items-start justify-between gap-space-sm">
+<div>
+<div class="text-label-md font-label-md text-on-surface font-semibold">林萌</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">杭州微光品牌管理 · 运营总监</div>
+<div class="text-code-md font-code-md text-outline mt-1">WeCom ID: wxid_lm3049</div>
+</div>
+</div>
+<div class="pt-1">
+<button class="w-full h-8 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" onclick="confirmMatch('林萌')" type="button">
+                      确认关联
+                    </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</div>
+</div>
+<script>
+    let activeRow = document.querySelector('.comment-row');
+
+    function openMatchDrawer(btn) {
+      const row = btn.closest('.comment-row');
+      if (!row) return;
+
+      document.querySelectorAll('.comment-row').forEach(r => {
+        r.classList.remove('border-l-2', 'border-l-primary-container');
+      });
+      row.classList.add('border-l-2', 'border-l-primary-container');
+      activeRow = row;
+
+      document.getElementById('drawer-author').textContent = row.dataset.author;
+      document.getElementById('drawer-channel').textContent = row.dataset.channel;
+      document.getElementById('drawer-content').textContent = row.dataset.content;
+      document.getElementById('drawer-id').textContent = 'ID: ' + row.dataset.id;
+
+      const drawer = document.getElementById('match-drawer');
+      drawer.classList.remove('hidden');
+    }
+
+    function closeMatchDrawer() {
+      document.getElementById('match-drawer').classList.add('hidden');
+    }
+
+    function confirmMatch(customerName) {
+      if (!activeRow) return;
+      activeRow.dataset.matched = 'true';
+      activeRow.dataset.customer = customerName;
+
+      const badge = activeRow.querySelector('.match-badge');
+      badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant text-label-sm font-label-sm match-badge';
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>已匹配客户 ${customerName}`;
+
+      const replyBtn = activeRow.querySelector('.reply-btn');
+      replyBtn.disabled = false;
+      replyBtn.className = 'reply-btn h-8 px-3 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150';
+    }
+  </script>
+</body></html>

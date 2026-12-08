@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>工单模板 - 企微SCRM</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#003db0",
+            "tertiary-fixed": "#b9eaff",
+            "on-primary-fixed": "#00164d",
+            "surface-dim": "#d7dadf",
+            "on-tertiary": "#ffffff",
+            "surface-container-low": "#f1f4f9",
+            "surface-container": "#ebeef3",
+            "outline-variant": "#c3c5d7",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#b5c4ff",
+            "tertiary-container": "#006983",
+            "surface": "#f7f9fe",
+            "surface-container-highest": "#dfe3e8",
+            "on-surface": "#181c20",
+            "on-tertiary-fixed": "#001f29",
+            "on-primary-container": "#d2daff",
+            "primary-container": "#2055d6",
+            "error-container": "#ffdad6",
+            "primary-fixed": "#dce1ff",
+            "surface-tint": "#1d53d4",
+            "inverse-primary": "#b5c4ff",
+            "on-background": "#181c20",
+            "tertiary": "#004f64",
+            "secondary": "#515f7a",
+            "on-secondary-fixed": "#0d1b33",
+            "on-surface-variant": "#434654",
+            "on-primary-fixed-variant": "#003cad",
+            "background": "#f7f9fe",
+            "on-tertiary-fixed-variant": "#004d62",
+            "inverse-surface": "#2d3135",
+            "inverse-on-surface": "#eef1f6",
+            "surface-container-high": "#e5e8ed",
+            "surface-container-lowest": "#ffffff",
+            "surface-variant": "#dfe3e8",
+            "secondary-fixed-dim": "#b9c7e6",
+            "on-secondary-fixed-variant": "#3a4761",
+            "secondary-fixed": "#d7e2ff",
+            "secondary-container": "#cfddfd",
+            "on-primary": "#ffffff",
+            "on-tertiary-container": "#a5e5ff",
+            "tertiary-fixed-dim": "#81d1f0",
+            "on-secondary-container": "#54617c",
+            "on-error": "#ffffff",
+            "surface-bright": "#f7f9fe",
+            "outline": "#747686",
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "gutter-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "margin": "1rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "margin-desktop": "1.5rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Inter"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-lg": ["Inter"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    /* Custom subtle scrollbar for high-density enterprise workspace */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c3c5d7;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #747686;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex h-screen overflow-hidden">
+<!-- Left SideNavBar -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen px-space-md py-space-lg">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm pb-space-lg mb-space-md border-b border-outline/30">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shrink-0">
+<span class="material-symbols-outlined" style="font-size: 20px;">hub</span>
+</div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">企业内部工作区</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="space-y-space-xs">
+<a class="flex items-center gap-space-md py-2.5 pr-space-sm rounded text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>客户运营</span>
+</a>
+<a aria-current="page" class="flex items-center gap-space-md py-2.5 pr-space-sm rounded text-label-md font-label-md text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">assignment</span>
+<span>工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-sm rounded text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">database</span>
+<span>内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-sm rounded text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Info -->
+<div class="pt-space-md border-t border-outline/30 px-space-sm flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-on-secondary font-label-sm text-label-sm shrink-0">
+          林
+        </div>
+<div class="min-w-0 flex-1">
+<div class="text-label-md font-label-md text-inverse-on-surface truncate">林晓峰</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">高级运营督导</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Column -->
+<div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14 shrink-0">
+<div class="flex items-center gap-space-md">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-inverse-on-surface">企业内部工作区</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="p-2 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Canvas -->
+<main class="flex-1 flex flex-col min-h-0 px-margin-desktop py-space-lg overflow-hidden">
+<!-- Breadcrumb & Page Header -->
+<div class="flex items-end justify-between gap-space-lg mb-space-lg shrink-0">
+<div>
+<nav aria-label="面包屑" class="flex items-center gap-1.5 text-body-sm font-body-sm text-on-surface-variant mb-1">
+<a class="hover:text-primary transition-colors" href="#">工单管理</a>
+<span class="text-outline">/</span>
+<span class="text-on-surface font-medium">工单模板</span>
+</nav>
+<h1 class="text-headline-lg font-headline-lg text-on-surface">工单模板</h1>
+<p class="text-body-md font-body-md text-on-surface-variant mt-0.5">统一管理版本化工单话术与合规附件复用，确保客户沟通标准化与全链路可追溯。</p>
+</div>
+<button class="inline-flex items-center gap-space-xs h-9 px-space-lg rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150 shrink-0" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">add</span>
+<span>新建模板</span>
+</button>
+</div>
+<!-- Split Workspace: 8-Card Grid (Left) + Inset Half-Screen Editor Panel (Right) -->
+<div class="flex-1 flex gap-gutter-desktop min-h-0">
+<!-- Left: 8 Template Cards Grid -->
+<section aria-label="工单模板列表" class="flex-1 overflow-y-auto pr-1 pb-space-lg">
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-space-lg">
+<!-- Card 1 (Active / Selected) -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border-2 border-primary-container rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-1">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">客诉安抚-标准话术</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v3</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">客诉处理</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已发布
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-05-14 14:20</span>
+<span>已使用 342 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-primary hover:underline" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+<!-- Card 2 -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border border-outline-variant hover:border-primary-fixed-dim hover:bg-surface-container-low/40 rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-2">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">资料收集-证件补传</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v2</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">资料收集</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已发布
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-05-12 09:45</span>
+<span>已使用 218 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-primary hover:underline" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+<!-- Card 3 -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border border-outline-variant hover:border-primary-fixed-dim hover:bg-surface-container-low/40 rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-3">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">续费提醒-标准报价单</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v4</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">续费跟进</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已发布
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-05-10 16:30</span>
+<span>已使用 519 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-primary hover:underline" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+<!-- Card 4 -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border border-outline-variant hover:border-primary-fixed-dim hover:bg-surface-container-low/40 rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-4">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">交付启动-企微建群指引</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v2</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">交付实施</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已发布
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-05-08 11:15</span>
+<span>已使用 184 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-primary hover:underline" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+<!-- Card 5 (Draft) -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border border-outline-variant hover:border-primary-fixed-dim hover:bg-surface-container-low/40 rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-5">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">合规巡检-敏感词整改通知</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v1</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">合规巡检</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      草稿
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-05-14 10:05</span>
+<span>已使用 0 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-outline cursor-not-allowed" disabled="" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+<!-- Card 6 -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border border-outline-variant hover:border-primary-fixed-dim hover:bg-surface-container-low/40 rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-6">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">开票流程-专票信息核对</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v2</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">资料收集</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已发布
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-05-03 15:50</span>
+<span>已使用 406 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-primary hover:underline" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+<!-- Card 7 -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border border-outline-variant hover:border-primary-fixed-dim hover:bg-surface-container-low/40 rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-7">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">离职继承-客户资产交接告知</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v3</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">合规巡检</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      已发布
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-04-29 17:10</span>
+<span>已使用 127 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-primary hover:underline" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+<!-- Card 8 (Draft) -->
+<article class="template-card cursor-pointer bg-surface-container-lowest border border-outline-variant hover:border-primary-fixed-dim hover:bg-surface-container-low/40 rounded-xl p-space-lg flex flex-col justify-between transition-colors duration-150" data-template-id="tpl-8">
+<div>
+<div class="flex items-start justify-between gap-space-sm mb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface leading-snug">活动邀约-线下沙龙确认函</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v1</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm mb-space-md">
+<span class="inline-flex items-center px-2 h-6 rounded bg-surface-container-low text-secondary text-label-sm font-label-sm">续费跟进</span>
+<span class="inline-flex items-center gap-1 px-2 h-6 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      草稿
+                    </span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant py-space-sm border-t border-surface-container">
+<span>更新：2025-05-13 18:00</span>
+<span>已使用 12 次</span>
+</div>
+</div>
+<div class="flex items-center gap-space-md pt-space-sm border-t border-outline-variant/50 text-label-md font-label-md">
+<button class="text-outline cursor-not-allowed" disabled="" type="button">使用</button>
+<button class="text-on-surface-variant hover:text-on-surface" type="button">编辑</button>
+<button class="text-on-surface-variant hover:text-on-surface ml-auto" type="button">历史版本</button>
+</div>
+</article>
+</div>
+</section>
+<!-- Right: Inset Half-Screen Editor Panel -->
+<aside aria-label="模板编辑器面板" class="w-[540px] xl:w-[600px] shrink-0 bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col min-h-0 mb-space-lg overflow-hidden">
+<!-- Panel Header -->
+<div class="px-space-lg py-space-md border-b border-outline-variant flex items-center justify-between gap-space-sm shrink-0 bg-surface-container-lowest">
+<div class="flex items-center gap-space-sm min-w-0">
+<h2 class="text-headline-sm font-headline-sm text-on-surface truncate">编辑模板 · 客诉安抚-标准话术</h2>
+<span class="inline-flex items-center px-1.5 h-5 rounded bg-surface-container text-on-surface-variant font-code-md text-code-md shrink-0">v3</span>
+<span class="inline-flex items-center gap-1 px-2 h-5 rounded bg-primary-fixed text-primary text-label-sm font-label-sm shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                  已发布
+                </span>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="h-8 px-space-md rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface text-label-md font-label-md hover:bg-surface-container-low transition-colors" type="button">关闭</button>
+<button class="h-8 px-space-md rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors" type="button">保存</button>
+</div>
+</div>
+<!-- Panel Body: Form + Version History Side List -->
+<div class="flex-1 flex min-h-0 overflow-hidden">
+<!-- Main Editor Form -->
+<div class="flex-1 overflow-y-auto p-space-lg space-y-space-lg border-r border-outline-variant">
+<!-- Basic Fields -->
+<div class="grid grid-cols-2 gap-space-md">
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1" for="tpl-name">模板名称</label>
+<input class="w-full h-9 px-space-md rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20" id="tpl-name" type="text" value="客诉安抚-标准话术"/>
+</div>
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1" for="tpl-type">适用工单类型</label>
+<select class="w-full h-9 px-space-md rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20" id="tpl-type">
+<option selected="" value="客诉处理">客诉处理</option>
+<option value="资料收集">资料收集</option>
+<option value="续费跟进">续费跟进</option>
+<option value="交付实施">交付实施</option>
+<option value="合规巡检">合规巡检</option>
+</select>
+</div>
+</div>
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1" for="tpl-changelog">版本变更说明</label>
+<input class="w-full h-9 px-space-md rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20" id="tpl-changelog" placeholder="说明变更原因" type="text"/>
+</div>
+<!-- Customer-Visible Rich Text Editor -->
+<div>
+<div class="flex items-center justify-between mb-1.5">
+<label class="text-label-md font-label-md text-on-surface" for="tpl-body">客户可见正文</label>
+<span class="text-body-sm font-body-sm text-on-surface-variant">点击变量芯片插入占位符</span>
+</div>
+<div class="border border-outline-variant rounded-lg overflow-hidden bg-surface-container-lowest focus-within:border-primary-container focus-within:ring-2 focus-within:ring-primary-container/20">
+<!-- Toolbar & Variable Chips -->
+<div class="px-space-sm py-1.5 bg-surface-container-low border-b border-outline-variant flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-1 text-on-surface-variant">
+<button class="p-1 rounded hover:bg-surface-container-high hover:text-on-surface" title="加粗" type="button"><span class="material-symbols-outlined" style="font-size: 16px;">format_bold</span></button>
+<button class="p-1 rounded hover:bg-surface-container-high hover:text-on-surface" title="斜体" type="button"><span class="material-symbols-outlined" style="font-size: 16px;">format_italic</span></button>
+<button class="p-1 rounded hover:bg-surface-container-high hover:text-on-surface" title="列表" type="button"><span class="material-symbols-outlined" style="font-size: 16px;">format_list_bulleted</span></button>
+<button class="p-1 rounded hover:bg-surface-container-high hover:text-on-surface" title="链接" type="button"><span class="material-symbols-outlined" style="font-size: 16px;">link</span></button>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="var-chip inline-flex items-center gap-0.5 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm hover:bg-primary-fixed-dim transition-colors" data-var="客户昵称" type="button">+ 客户昵称</button>
+<button class="var-chip inline-flex items-center gap-0.5 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm hover:bg-primary-fixed-dim transition-colors" data-var="跟进成员" type="button">+ 跟进成员</button>
+<button class="var-chip inline-flex items-center gap-0.5 px-2 h-6 rounded bg-primary-fixed text-primary text-label-sm font-label-sm hover:bg-primary-fixed-dim transition-colors" data-var="门店名" type="button">+ 门店名</button>
+</div>
+</div>
+<!-- Textarea -->
+<textarea class="w-full p-space-md border-0 bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:ring-0 resize-none leading-relaxed" id="tpl-body" rows="6">尊敬的 {{客户昵称}}，您好！
+
+非常抱歉本次在 {{门店名}} 的服务体验未能达到您的预期，我们已第一时间记录您的反馈并启动加急核查。
+
+您的专属服务顾问 {{跟进成员}} 将在 2 小时内与您取得联系，为您提供一对一解决方案。感谢您的理解与监督！</textarea>
+</div>
+</div>
+<!-- Approved-Materials Picker -->
+<div>
+<div class="flex items-center justify-between mb-space-sm">
+<span class="text-label-md font-label-md text-on-surface">合规素材附件（引用内容归档库）</span>
+<button class="inline-flex items-center gap-1 h-7 px-2.5 rounded border border-outline-variant bg-surface-container-lowest text-label-sm font-label-sm text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">folder_open</span>
+<span>从内容库选择</span>
+</button>
+</div>
+<div class="flex flex-wrap gap-space-sm p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/60" id="materials-list">
+<div class="material-chip inline-flex items-center gap-1.5 px-2.5 h-7 rounded bg-surface-container-lowest border border-outline-variant text-body-sm font-body-sm text-on-surface">
+<span class="material-symbols-outlined text-primary" style="font-size: 16px;">description</span>
+<span>2025客户服务承诺函.pdf</span>
+<button class="remove-material text-on-surface-variant hover:text-error ml-1" title="移除附件" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">close</span>
+</button>
+</div>
+<div class="material-chip inline-flex items-center gap-1.5 px-2.5 h-7 rounded bg-surface-container-lowest border border-outline-variant text-body-sm font-body-sm text-on-surface">
+<span class="material-symbols-outlined text-primary" style="font-size: 16px;">image</span>
+<span>企微官方授权书.png</span>
+<button class="remove-material text-on-surface-variant hover:text-error ml-1" title="移除附件" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">close</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Version History Side List -->
+<div class="w-48 shrink-0 bg-surface-container-low/50 p-space-md overflow-y-auto">
+<h3 class="text-label-md font-label-md text-on-surface mb-space-md">版本历史</h3>
+<div class="space-y-space-md">
+<!-- v3 -->
+<div class="p-space-sm rounded-lg bg-surface-container-lowest border border-primary-container">
+<div class="flex items-center justify-between mb-1">
+<span class="font-code-md text-code-md font-semibold text-primary">v3 (当前)</span>
+</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">林晓峰 · 05-14 14:20</div>
+<div class="mt-1.5 text-body-sm font-body-sm text-primary bg-primary-fixed/50 px-1.5 py-1 rounded">
+                      + 新增门店名变量与1份合规附件
+                    </div>
+</div>
+<!-- v2 -->
+<div class="p-space-sm rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-outline transition-colors cursor-pointer">
+<div class="flex items-center justify-between mb-1">
+<span class="font-code-md text-code-md font-semibold text-on-surface">v2</span>
+</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">陈思琪 · 04-22 11:05</div>
+<div class="mt-1.5 text-body-sm font-body-sm text-on-surface-variant">
+                      优化2小时响应时效承诺话术
+                    </div>
+</div>
+<!-- v1 -->
+<div class="p-space-sm rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-outline transition-colors cursor-pointer">
+<div class="flex items-center justify-between mb-1">
+<span class="font-code-md text-code-md font-semibold text-on-surface">v1</span>
+</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">林晓峰 · 03-10 09:30</div>
+<div class="mt-1.5 text-body-sm font-body-sm text-on-surface-variant">
+                      初始版本创建
+                    </div>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</div>
+<script>
+    // Interactive Variable Chips insertion
+    document.querySelectorAll('.var-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const textarea = document.getElementById('tpl-body');
+        const varText = `{{${btn.dataset.var}}}`;
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const text = textarea.value;
+        textarea.value = text.substring(0, start) + varText + text.substring(end);
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = start + varText.length;
+      });
+    });
+
+    // Remove material chip
+    document.querySelectorAll('.remove-material').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.closest('.material-chip').remove();
+      });
+    });
+
+    // Card selection highlight
+    document.querySelectorAll('.template-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.template-card').forEach(c => {
+          c.classList.remove('border-2', 'border-primary-container');
+          c.classList.add('border', 'border-outline-variant');
+        });
+        card.classList.remove('border', 'border-outline-variant');
+        card.classList.add('border-2', 'border-primary-container');
+      });
+    });
+  </script>
+</body></html>

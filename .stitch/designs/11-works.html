@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>内部数据治理 · 作品库 - 企微SCRM</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed-variant": "#004d62",
+            "on-surface": "#181c20",
+            "secondary-fixed": "#d7e2ff",
+            "on-primary-container": "#d2daff",
+            "surface-bright": "#f7f9fe",
+            "on-primary-fixed-variant": "#003cad",
+            "surface-container-low": "#f1f4f9",
+            "tertiary-container": "#006983",
+            "surface-container-high": "#e5e8ed",
+            "tertiary-fixed-dim": "#81d1f0",
+            "surface-tint": "#1d53d4",
+            "inverse-primary": "#b5c4ff",
+            "on-primary": "#ffffff",
+            "secondary-fixed-dim": "#b9c7e6",
+            "error-container": "#ffdad6",
+            "on-primary-fixed": "#00164d",
+            "surface-container-highest": "#dfe3e8",
+            "outline": "#747686",
+            "on-error-container": "#93000a",
+            "on-background": "#181c20",
+            "error": "#ba1a1a",
+            "secondary-container": "#cfddfd",
+            "on-tertiary-container": "#a5e5ff",
+            "on-secondary-fixed": "#0d1b33",
+            "background": "#f7f9fe",
+            "on-tertiary": "#ffffff",
+            "primary-fixed": "#dce1ff",
+            "primary": "#003db0",
+            "inverse-on-surface": "#eef1f6",
+            "inverse-surface": "#2d3135",
+            "on-surface-variant": "#434654",
+            "surface": "#f7f9fe",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#001f29",
+            "on-error": "#ffffff",
+            "primary-container": "#2055d6",
+            "tertiary-fixed": "#b9eaff",
+            "tertiary": "#004f64",
+            "surface-variant": "#dfe3e8",
+            "on-secondary-fixed-variant": "#3a4761",
+            "on-secondary-container": "#54617c",
+            "surface-container": "#ebeef3",
+            "secondary": "#515f7a",
+            "outline-variant": "#c3c5d7",
+            "primary-fixed-dim": "#b5c4ff",
+            "surface-dim": "#d7dadf"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "0.75rem",
+            "space-lg": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1rem",
+            "gutter-desktop": "1.5rem",
+            "margin-desktop": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "body-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased">
+<div class="flex h-screen overflow-hidden">
+<!-- SideNavBar -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen px-space-md py-space-lg">
+<div class="space-y-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shrink-0">
+<span class="material-symbols-outlined text-[20px]">hub</span>
+</div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">企业内部工作区</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="space-y-space-xs">
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span class="text-label-md font-label-md">客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">assignment</span>
+<span class="text-label-md font-label-md">工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-r-lg text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-surface-container-high/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px] text-inverse-primary" style="font-variation-settings: 'FILL' 1;">database</span>
+<span class="text-label-md font-label-md">内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="text-label-md font-label-md">系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Workspace Status -->
+<div class="pt-space-md border-t border-outline/30 px-space-sm">
+<div class="flex items-center gap-space-sm">
+<img alt="Enterprise workspace avatar" class="w-8 h-8 rounded-full object-cover border border-outline/40 shrink-0" data-alt="A clean, minimalist corporate avatar icon representing an enterprise workspace administrator in a quiet tech aesthetic. Crisp geometric silhouette with subtle slate blue and white tones on a neutral soft gray background, studio lighting, high-craft enterprise software UI style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDiOTwuW4osC-Y2CsX6ZJVJO8M46MtD8YFijhVlXyof2pIpFQTX6BuLF5_0Lq_SZ_oLef9eaOysWIRHX6tXNBe_PCTzu5TfpSGh5KKZOOZxb5UVoTX1HS0oKMQ3GDjbEmE85w9m5B19P0umgDLqlcHaDKSpF7geU8gNgq1Tbob_dZfLgkn9Urz4b8TrV3Q5rLIyhPlVxoamRfl4eprtRD1xrA_V6QBOYlEc6UEprSdkUxtZFt8QR8_dXb0eBljpWg"/>
+<div class="min-w-0 flex-1">
+<div class="text-label-md font-label-md text-inverse-on-surface truncate">林知行</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">数据治理专员</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Column -->
+<div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14 shrink-0">
+<div class="flex items-center gap-space-md">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-inverse-on-surface font-bold tracking-tight">企业内部工作区</span>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant/60">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span>生产环境 · 华东节点</span>
+</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Body: Main Content + Docked Detail Drawer -->
+<div class="flex-1 flex min-h-0 overflow-hidden">
+<!-- Main Scrollable Canvas -->
+<main class="flex-1 overflow-y-auto p-margin-desktop space-y-space-xl">
+<!-- 1. Top Breadcrumb & Header -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
+<div class="space-y-space-xs">
+<nav aria-label="面包屑" class="flex items-center gap-1.5 text-body-sm font-body-sm text-on-surface-variant">
+<span>内部数据治理</span>
+<span class="text-outline">/</span>
+<span class="text-on-surface font-medium">作品库</span>
+</nav>
+<h1 class="text-headline-lg font-headline-lg text-on-surface">作品库</h1>
+<p class="text-body-md font-body-md text-on-surface-variant">集中检索与管理各渠道采集导入的短视频作品，追踪互动数据并下钻关联评论与客户</p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="h-9 px-space-lg rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md font-label-md hover:bg-surface-container-low transition-colors duration-150 inline-flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">cable</span>
+<span>接入采集服务</span>
+</button>
+<button class="h-9 px-space-lg rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150 inline-flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">upload</span>
+<span>导入作品</span>
+</button>
+</div>
+</div>
+<!-- 2. Search & Filter Bar -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-md flex flex-wrap items-center gap-space-md">
+<div class="relative flex-1 min-w-[260px]">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" placeholder="标题、作者、来源 ID 或链接" type="text"/>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap">
+<select class="h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15">
+<option value="all">全部来源</option>
+<option value="douyin">抖音</option>
+<option value="kuaishou">快手</option>
+<option value="shipinhao">视频号</option>
+</select>
+<button class="h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface hover:bg-surface-container-low inline-flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">calendar_today</span>
+<span>近 7 天</span>
+<span class="material-symbols-outlined text-[16px] text-outline">expand_more</span>
+</button>
+<div class="inline-flex rounded-lg border border-outline-variant bg-surface-container-low p-0.5">
+<button class="px-3 py-1 rounded-md bg-surface-container-lowest text-primary text-label-md font-label-md border border-outline-variant/60 inline-flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-[16px]">grid_view</span>
+<span>卡片</span>
+</button>
+<button class="px-3 py-1 rounded-md text-on-surface-variant hover:text-on-surface text-label-md font-label-md inline-flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-[16px]">table_rows</span>
+<span>表格</span>
+</button>
+</div>
+</div>
+</section>
+<!-- 3. Works Card Grid (12 realistic short-video work cards) -->
+<section aria-label="作品卡片网格" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-space-lg">
+<!-- Card 1 (Selected / Active) -->
+<article class="bg-surface-container-lowest border-2 border-primary-container rounded-xl overflow-hidden flex flex-col transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="企业级企微SCRM私有化部署全流程解析" class="w-full h-full object-cover" data-alt="A clean, modern enterprise software product demonstration scene on a sleek laptop screen in a bright, minimalist corporate office. Soft cool daylight, crisp slate blue and white UI accents, quiet tech enterprise aesthetic, high resolution photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAiMwE7jvYtRGszGieAYKMMozasUuHeVX50dkdPX-HwsKATkH--98W-Q4Xe4m2mboX0Qaws9MdWq-lPBQlnGI-h04_tmLZ7pek1tKYNCXSnF_wLdHrbbSH6BbQ-8XuFc8YSmI3M2AJ0rRKwpMsHmAEKdm51--29qMjA1nK6pO1qfULqO71zmtah3ODcPQuwXYHpa9o5fokak8h6FnTSBLVTl2tANVTm9TfWFYpMiF_bWuK_h8q0TRWVKD2CBl0PxQ"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">02:18</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">企业级企微SCRM私有化部署全流程解析：如何实现零停机平滑迁移</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="陈默" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese male SaaS solution architect in smart casual attire against a clean light gray studio background, natural lighting, quiet tech style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA7P6TVT9noNciRZF92I8cAPjRuNc9NOao0j9E9Sj0rkTA7fhdxvAmqqpZfMhUkvMlhKFj9pIdNhtCe3VnBX6jzIyq3em6hsWkxVW2DDapIVOvenXYPRSAVGqWm4mirqEDjMBX9c-igZQBsYOdHo9gANgs5Y2xDZCZfEaLdVcNFo9AIZxul8AJYyNGUOPJTDDmv-uAKkQJkwv69G3ardZG68nMGE9D9kr1WDDioPCP7u2ZwmLNJYM8Ntu7-3LoEPg"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">陈默 · SaaS架构师</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm shrink-0">视频号</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-14 14:20</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 1.8w</span>
+<span>点赞 642</span>
+<span>评论 48</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (48)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 2 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="B2B线索自动清洗与企微标签体系搭建实战" class="w-full h-full object-cover" data-alt="An enterprise data analytics dashboard displayed on a wide monitor in a quiet, modern workspace. Clean light mode interface with cobalt blue charts and structured tables, soft natural window light, professional B2B SaaS aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD8HOw3YUtLJEIixiCBECmkva7CgjH0MkHWUfF3FiAwaRoZ1oZBEa_ZuYgJ8JKBrYW-mUF_v8Wi_EGSFcEfRytzWsRQcVahQFEgk0vmAl5LA3yfRMQYvFxwd37C6JFS7LMHsq3xm_SHSNY4gHS5ysjB_80oiGeRImecjlTTJr6EAL3lUNxb5aHsn8mYLfx-kq_1gWiY3axCA8XPnbmcxuAzJt4_v1muu2iGa370FWpKczvX4IIAl8uBoDyphrKObQ"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">03:45</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">B2B线索自动清洗与企微标签体系搭建实战：提升35%销售跟进效率</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="苏婉清" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese female B2B marketing director in a crisp white blazer against a soft neutral background, studio lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD8ahrrID8pWPKk-NsX3T5oby0s3hi2yQuiNPsdXj7f7saD8GcQjigoVyRWpzE8nK8Upjh_LO_1PpNxEHcEhhTNhxVRa8S5E7PRBrlqRoIFzFOD5VYOo5Aw3tO9lzCsNU5yIBWY0ZkGQivZW901AG4x5-d0b6fnz7TJ6-yjjKbH4W5MEPdlJnV4mMuIQ3pMfrQ8mpjGXpnaOeJvnpGyxRoZMyKtRNWyVazPRtWEck27TUjIxfghSn6pmvuP_CQJog"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">苏婉清 · 增长实验室</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm shrink-0">抖音</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-14 11:05</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 2.4w</span>
+<span>点赞 915</span>
+<span>评论 76</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (76)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 3 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="制造行业客户服务工单闭环管理案例" class="w-full h-full object-cover" data-alt="Two enterprise customer success managers reviewing a structured workflow diagram on a tablet in a bright glass conference room. Clean corporate utility aesthetic, cool slate and blue tones, natural daylight." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDD1TQrqGLDXyYO3DMJuD9u-Q7p0YCjx1fVRAngetsetIG6ws1mfh5f6A2KALrLUsA9_VgRnjxVFUfTlgvpaG_4JDLpxVP9y8mnjf8V31XvyQQVrtX4GqfegvvNbp96d12Qi7c1mCsAcMA62AIscx4zM18C9ZqNKktwvJ0cm6ZzviNFe2ZlwxoQRuJ1g3QZjrmy_wfKRg_eB429Ka4VFa_hAbnDVnuODcjBV04Ni435lPu3INpVj0Zfel1VoSxpiw"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">01:52</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">制造行业客户服务工单闭环管理案例：从抖音留资到企微7×24小时响应</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="周明远" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese male enterprise operations lead in a dark navy shirt against a light gray background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmwsE2nug572_oFrM-9hQuMV-SXxPyceLcBOXhjhie8LitU5h98CWiZ8QnG-eR9Hamd7bpp7gHxUea_fx5-os0sbbhOPpTAAhL9lvKHhqK8j5-4Y1hABrK--sF32U3Dv9NkSVWbmNxZ2rIxgn16T7UjPOG7SYm8iTr7_YHIVV9v4trTr1SdumJDxKK3s5oVMO53mfpUoE8fmNyO0CDbKd_7-uXCGbwz6CQ_Orqiprtu0ZT7J_uAf1O1l-Huod7-w"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">周明远 · 工业数字化</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-label-sm font-label-sm shrink-0">快手</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-13 18:40</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 9,420</span>
+<span>点赞 318</span>
+<span>评论 29</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (29)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 4 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="AI智能客服质检与敏感词实时预警" class="w-full h-full object-cover" data-alt="Close-up of a clean AI automation workflow interface on a desktop display, showing node connections in cobalt blue and crisp white cards. Quiet tech enterprise aesthetic, soft ambient lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB39_v0BWDrEDISF7Q-3uLZtfJLko8ftIJFVxE4_avWOrmPqPdvszmP-wzDByemWBSuod9y_-1-FyFcgeSpZNboVtb8lBXnsx53kbiHcE4rwmjS2mavfIO7DEERFUykSTPbu7qa7qVKuRfzCzHDXj03_LNCpNNmP6YAn2Gauh-ge1B3_YRKiqFy3pLg91SSkrMSdxTt4avU7qziR3qnCKxHjSMZHPaSGbYYVVr7qD3-2wRcTKpn2DqQ12GHcDDpAA"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">02:56</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">AI智能客服质检与敏感词实时预警：金融合规场景下的企微会话存档</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="林若曦" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese female compliance specialist in glasses against a clean white studio backdrop." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCO6f1emaoxUD1wZfvHTmYJzxJXvxl_PB4NC7u4dRp1F4_R8DCXKOVX3IQzWINfYd4ofib2L7R07i5CCtU98ujlC45cjCa91CK_p9eE-lK57vBOdQU9DLwB87-zKOIWi9ZkXC_yRvTlpXZAl0bC6uSm8Q8mwP3A1qLOZ5ZDyHjiDsRYYdG1O9WPEGaAi4qSVJmm3vyJtUbTmUdGB4zuBPoTSaxF5_Vd48W4xOP1na8ZojdvvA8KQL76SBzkVLJPAw"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">林若曦 · 合规研究院</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm shrink-0">视频号</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-13 15:12</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 1.2w</span>
+<span>点赞 410</span>
+<span>评论 34</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (34)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 5 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="2025年SaaS续费率提升指南" class="w-full h-full object-cover" data-alt="A modern enterprise team collaborating around a large screen showing customer lifecycle funnel metrics. Bright, airy office with subtle slate blue accents, clean corporate photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDnbk4gOa23JNFGKSJ5ZgPGSoN79ky7_k0VO1C9p-TmdReoZfiwMR-2o-XM4NVKYh34arwE-hbskRvLDYvThSCEvPt4o-b4WDOoEjwlGM-88JtmGs0WG9uy2HTaAh6AZ0XdioN_WRC9nFpSpRepE1ZmnLOnsOcbjnQaaewSXOVb12RVKQrUNkZkjhBL0w_YKKNQv0mXj4He-yCdMIn7CEz5bVJJASFginifjA7rSfeV667aF0XkJUKDsNVzKdqrdQ"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">04:10</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">2025年SaaS续费率提升指南：如何通过客户健康度评分提前干预流失风险</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="张文博" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese male customer success VP in a gray suit against a neutral background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCE4Fphp78fFI0xTgIJe-EzsVuB8evlexvwzt1yROj00hzdyv8-7DsC0WFnWybuIcxotb1AR5Q4hNyOdiEElxpcDnpAFcLhny8L_EhmW7y0AiiyNHBYQ0_S0JJPsPRSmBGEY2rFv4tyFnQMBZN-cpxba6atJ65CY-i4nv8_9Z6BG3oFCZskDFbCFUpfds9dJtpNs18iYcxiyld1FFJQZCGou3LZvQM3HHFRbIcXIVQbywA5QUMqXxfalo2yLbi5gA"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">张文博 · 客户成功部</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm shrink-0">抖音</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-12 20:30</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 3.1w</span>
+<span>点赞 1,280</span>
+<span>评论 92</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (92)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 6 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="企微开放平台API与外部数据源实时同步" class="w-full h-full object-cover" data-alt="Minimalist studio setup with a microphone and dual monitors displaying code and API documentation in a quiet tech office. Crisp lighting, slate and cobalt blue tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAqiIx0_CbeuKQKxByOrPzhuiTjXd2Kjpt5xVmc7XxJc_dtoJ0vQxxT268LF5jBpL_M6YXt1ynLB0jfUQ4zxJBqsk576v-LiO_cAwIHo2w2NvVLYqU270CL1F0kT7FitUpySCnxbM9UfyEkYImDzIdKbmtY9Pkfq7hvBbb3D0QyyK40fynUQ1IJHBsnCDpN_ok77hDjg-4KEHDfPlLzFsuNSBCXPbMLbQ1gMNKX3FiOyfh1-KETDQ87nNZqRlxyWQ"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">03:12</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">企微开放平台API与外部数据源实时同步：打通ERP与SCRM的最后一公里</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="李想" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese male senior backend engineer in a clean polo shirt against a light studio backdrop." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBmM52i-0xtmLLsZlNObdRkMpw_SUku_6kZQz0mpsJGTB7NDXu6fR_n5-4ghsWPgnfcK-WmR_pG4a4KMD6dSpUp_XO9vocv1yNntC2Ne_Mgb23UQVW4O-l5eHQX7KfAYKf50N1ugOy7RDg4zonIC-0ozg2UsVtXDgNLFabPfMDmvYtCKbpLeYg8Z4mOE-irB0Zssk7Nb23oaspZj9Ai2sZw5ILDqARPc_TIbfV-LdnTXH40tHR3yd_A8BHxWxIySw"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">李想 · 集成架构组</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm shrink-0">视频号</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-12 16:45</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 8,650</span>
+<span>点赞 290</span>
+<span>评论 21</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (21)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 7 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="连锁零售私域流量池搭建" class="w-full h-full object-cover" data-alt="A clean retail chain store operations center with tablets showing omnichannel membership data. Bright modern interior, quiet tech enterprise aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA9dhUi3-UZPbOJlIQAL0KLXdFJXImSAsv5E0BAabvqJt85frpoq49I0cyI1Ve2Yur4FHGmQv-k8E8meF2lYP8txeV2wQOVwxr32LvcXqeu2U-Z6sgiUQnhwgIpuLVuRCRb29dip3kBvyVLqGPdq4wx-hOHCqtlu-cBeVocrRkSjpPQTV3iW16t_XCxghYzphNn5pxkoGGSxnFZAgDtZe_vIxtTps9LVhar5W1CAYZb-gUj6Ui7EKGRs7oQSF16Zw"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">02:05</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">连锁零售私域流量池搭建：门店导购如何用企微侧边栏实现千人千面推荐</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="赵敏" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese female retail digitalization consultant against a soft gray background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9k2YLSAH4Tvi5zWIjfgNTLyuLBBv6L2V2u87zaMS8FQsZOKzq61U-9rQoFIeKPxIckUNCFAI3CDhH7em2O-gDab4NRVsIKHMwKosj9OuIVJqI0e7oZzyYCP_Xn_hsLRPBKbRQRvjcpEM0HlHFkfyeCFiiU4lKQZqYPvbIEmBm18JYNMtuzbreZETZ2BXVHXFBfDQUYh0pfU4ODMp6Yhw56dcyM3u05u58trMjMVjTG8jEa2GYI1Af70gZSi3ZKg"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">赵敏 · 新零售观察</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-label-sm font-label-sm shrink-0">快手</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-11 19:15</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 1.5w</span>
+<span>点赞 530</span>
+<span>评论 41</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (41)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 8 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="短视频公域引流到企微私域的归因模型" class="w-full h-full object-cover" data-alt="An executive presentation slide on a sleek monitor showing multi-channel attribution models in cobalt blue and slate gray. Clean corporate office lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5fqxbgUvTSC6wmioliKvnD4q1Cokro_9pPZTWpoceCztjwVMhoYw7t8qX_jHGe2HuY9uaGWg1cGT3hffxlNxGfnmvXDNH9ofbdvjNoDxFYdZfGGlIYbmhWIhoNdsb7YGJHkj2Man3Y8W4_dIQl30oJUee3hQXJUpK1xivOyhz7wKw6xeg1OkC4ANn8u8TN3Fbll_QPWd-IiYjAkUz0SKEyNHLEYIw7in0C7Bjq8UiUQ5QOSN7axePdR1ehKp4HA"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">02:38</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">短视频公域引流到企微私域的归因模型：精准追踪每一条评论的转化ROI</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="吴昊" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese male data analyst in a crisp button-down shirt against a white background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDDal4fNGrI38sdmqLPbAZ6XTIVPgpJJ27HJYIgIKO8kj3ebNMgaWvbyXsHbmTFXQoDbC1cQKe-I8kDnh81tlY3PcswzHVZs2qCefytIp4N0u1fSOpx7jki3S6nJKQVQ_KPbp3W3crKxQ5lokc3TwQtPPyhE24Ne3bKHCZ01YJmggKcnYFNhxagpjFsls2qUhTQTCQHBj7OaHXlT7v7wYDlh1o2P162LWKqKtA3m6EGeW7aYLaLnK-vF4zSVJjg_w"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">吴昊 · 商业智能</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm shrink-0">抖音</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-11 10:20</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 2.0w</span>
+<span>点赞 745</span>
+<span>评论 58</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (58)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 9 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="多租户SaaS权限隔离与数据治理规范" class="w-full h-full object-cover" data-alt="A clean enterprise security operations workspace showing data encryption and permission matrix tables on a crisp monitor. Quiet tech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwZ6BflxqMDXLoif01G8kWCIj93UfjPQ9KTLjD5Ga_78p_C-pzfPAQLqXnccYBwJBAkbE-3yy88JdRAv4N5MYqJqqecMPtm_JTAZl66gKLe3orzkpSHusdokcPPIDGCL-gwFN4dL3rzVp7bQzBzqzqQiCaqI0Ibg1ihzTYVPfAq24WKZFNUS70iMebilt4EYlQvXMbXUY748ciFqLLuFYTSTOyctXWkBpLNs2UEvR-qY28DwhT3wqLpe_R4-FsYQ"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">03:30</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">多租户SaaS权限隔离与数据治理规范：大型集团分权分域管理最佳实践</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="郑宇" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese male information security officer against a soft neutral gray studio background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBA19QUM_9OAdv6Xr397Yl5wFydHrQ22mC_AmxF8DtyXTgzhIB_eiEn2ggg-zrL8OQJofz2tmNRYBz3dI3Z1hYheFNtuufgC2KmjaVsKa_C26OTdU0qlPHunYlBfxB2cY3QctWie0lXlGTHkEsd0DdF3dyIEIKehfpyAhJ-c7Umj0XrYxyZodI4GJPwUlZLiJKlhHxML4sG_-9Eqmv1xTH6CbE5YsWpFEftGM9QCWupwU8WZ3bkqUbggYcSpwZNvg"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">郑宇 · 安全合规</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm shrink-0">视频号</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-10 17:00</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 7,890</span>
+<span>点赞 245</span>
+<span>评论 19</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (19)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 10 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="高客单价B2B企业如何设计企微欢迎语" class="w-full h-full object-cover" data-alt="A modern customer service hub with clean workstations and dual displays showing ticket queues in light mode. Soft daylight, corporate utility style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBV5gbo4UOEUdzsHug8QJ9ZCQm7DAxrQA-FMjwLFYS3RJiH0QjNBmiejqTcJdmTbpGvQAL0bgAtDzj_b0zjhdVib91kD_YXKZcsqqyz0J3kdZ0sZb_dpIsT-X-d16ST4XC1mcQxPUa5DW2Jk4DMIyf9CQ3Hm0F6siWO17F64kcbNs6CrtbhqM3q917oyGAqhBYGnrPMRBA7lNTrJEwG9-UvOR8lcG-FDQJAsr4hmjBRI-GTmQouPHevGeyZUC-6OA"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">01:44</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">高客单价B2B企业如何设计企微欢迎语：黄金30秒建立专业信任感</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="许晴" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese female enterprise sales trainer against a light studio background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKe0GckgdxuIGU9vw0zLftVGH54KrQeDDiNZemc588HPnCbX3ZWpCNclIHiiMqSQeZwkFzy5PRP93eGuk15Hdam9_dxbTLMr0lm4XPhwXe0D2KLDuPJxEwMhV2Z4sDx9YEvsK0k3oHJO0B2p1oFJUw5cagmT5VUDetlemxUrMQwgl9bdE9Xgc13gKI3QkHcHNO2S-4Z_4ob6dECIwaFvmKA7s34HjqpbIdw7comnrlTy5-uJil4TgK68E1HOgwlA"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">许晴 · 销冠学院</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm shrink-0">抖音</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-10 13:50</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 1.6w</span>
+<span>点赞 580</span>
+<span>评论 44</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (44)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 11 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="从0到1搭建企业微信社群SOP" class="w-full h-full object-cover" data-alt="A clean, minimalist conference room with a large display showing enterprise quarterly growth metrics. Cool blue and white palette, quiet tech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCXKtdEImL7xaiAIVxtW_JXlMWA7ekM5B-D4rQxH2TuSboQVyvQBBnQqWAOBZQ0JgcQ_EE8qr18bdL1u_XBF7NPoO0jjG0n1mgjtAnsTXqeV4bfM4lqfmvrruTmM2WcWLTB6NvlkDVwS6rYcQjt2zUgU5HG2TJal9sMw7bHU4scOQr86CZ4sYHsgh__xbpIz3u7C3B9l0N6dmEYWaFvsPdCVC3Zy6LYaBr7GDiGrtaFwRM4QPq58BYXEp8TTnP1IQ"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">02:22</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">从0到1搭建企业微信社群SOP：自动化促活与沉默客户唤醒策略</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="孙浩" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese male community operations manager against a clean neutral backdrop." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAv8gq8zzf61W_TYPwUKnxiHxhQ7QmPH-kYAn3BsIBy1E6KmZzWdPtOhu5v9AWPXqIVElzNjg-Zvsdupxknr4Y1bmZN6cEalhwYByldePyoSG7wiP8LfYc8zUA9RrF0s5SH1LJ92QN4xwBTB4_Ik9FBQsmYFkzclQvdfLpeAjc5elu1bCL6c-_dXAY33of5Du0aGxFt_MCjcAAqg9eOksFl3Vb6WHL1CQRbS6Eok-RM9Yw9-qCbravuqX5My6vMsA"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">孙浩 · 运营实战派</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-label-sm font-label-sm shrink-0">快手</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-09 16:10</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 1.1w</span>
+<span>点赞 372</span>
+<span>评论 27</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (27)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+<!-- Card 12 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col hover:border-primary-container/60 transition-colors duration-150">
+<div class="relative aspect-video bg-surface-container-high overflow-hidden">
+<img alt="大模型赋能SCRM：自动生成客户画像" class="w-full h-full object-cover" data-alt="A sleek laptop on a light oak desk displaying an AI-powered customer sentiment analysis report. Soft natural lighting, quiet tech enterprise style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDO3hkLm3qneArqkRczKnQzBmiO9xxY1y3mU8fwFBSFpuiMSpHxqPrJYXiSeoWc2OaGL6zFImidOoDmUtG9hhjX5_5JXzV1ggpghufM41RIUjH7w_4dlxhrPWRcB_M-Ab_GO6oA-NqU2JLvqrS274_R9RH48XagX2L6SBQkYSkKqExTwz98iBn1A5yxBLjTnQDLDniyCTQagyymOMVc0Vbw1jVp7J9TqztQHmPaZRnaPHfvXBuHmPES92AO7fs5Bw"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">03:08</span>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between space-y-space-md">
+<div class="space-y-space-sm">
+<h3 class="text-headline-sm font-headline-sm text-on-surface line-clamp-2">大模型赋能SCRM：自动提炼通话与聊天记录，一键生成360°客户画像</h3>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<img alt="何诗韵" class="w-5 h-5 rounded-full object-cover shrink-0" data-alt="Minimalist corporate portrait avatar of a Chinese female AI product manager against a crisp white studio background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCk1bx_Vg_rgCjq6aypA_GoIqpU1lDP8VSNzuUbS7yA4vwJSIIxwhTvbR62PNPvdaxYsCUrnQffuHMohbRmyY-TJuRZZpL5AF4p1-yv6wN5e-RKkZai8oG17SQlPI0oTzqmiCrN_S3d-SVs7Myd4DIr8k7iVNxPFzfYUCzXSEF7QkVlnV9YIWCiyEg__0SErmhTe6KPJGOUFAJpGTLfmp0A2Od5pk9g1uDoiKd-nMRmApgF7q9E7mS11LMGyuXsog"/>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate">何诗韵 · AI产品线</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm shrink-0">视频号</span>
+</div>
+</div>
+<div class="space-y-space-sm pt-space-sm border-t border-outline-variant/60">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>2025-05-09 09:30</span>
+<div class="flex items-center gap-3 font-code-md text-code-md">
+<span>播放 2.7w</span>
+<span>点赞 1,040</span>
+<span>评论 83</span>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container" href="#">
+<span>查看评论 (83)</span>
+<span aria-hidden="true">→</span>
+</a>
+</div>
+</div>
+</article>
+</section>
+<!-- 4. Table View Variant -->
+<section class="space-y-space-md pt-space-md">
+<div class="flex items-center justify-between">
+<h2 class="text-headline-sm font-headline-sm text-on-surface">表格视图预览</h2>
+<span class="text-body-sm font-body-sm text-on-surface-variant">共 128 条已归档作品</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-2.5 px-space-lg">封面缩略</th>
+<th class="py-2.5 px-space-lg">标题</th>
+<th class="py-2.5 px-space-lg">作者</th>
+<th class="py-2.5 px-space-lg">来源</th>
+<th class="py-2.5 px-space-lg">发布时间</th>
+<th class="py-2.5 px-space-lg text-right">评论数</th>
+<th class="py-2.5 px-space-lg text-right">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60 text-body-md font-body-md">
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-150">
+<td class="py-2.5 px-space-lg">
+<img alt="缩略图1" class="w-16 h-9 rounded object-cover border border-outline-variant/60" data-alt="Miniature 16:9 enterprise software demo thumbnail in cool slate blue and white tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDw3ims41yy7gBtirZCV3UmFrDNBM_5ddMys9CgpRvUgcSY07nOknoqzLvMVPekS3Sp5TU-UM72gd7Po1ImZBmJa3V_JWBP5Z_1o2dlmV7BUB7O3M50bdeci8wVZRrFx6NIYElY11USaqbT0A25qRMo6hTJa7AuNMKnX6huTq2ZM9A5NWu0IXGeoQXw8H2Yakmr53rabzVH5DqjwJ61au5OTm0okMsFj88g2qAcjk6u7hUc81NRAt7quSHiOrL_JA"/>
+</td>
+<td class="py-2.5 px-space-lg font-medium text-on-surface max-w-xs truncate">企业级企微SCRM私有化部署全流程解析：如何实现零停机平滑迁移</td>
+<td class="py-2.5 px-space-lg text-on-surface-variant">陈默 · SaaS架构师</td>
+<td class="py-2.5 px-space-lg"><span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm">视频号</span></td>
+<td class="py-2.5 px-space-lg font-code-md text-code-md text-on-surface-variant">2025-05-14 14:20</td>
+<td class="py-2.5 px-space-lg text-right font-code-md text-code-md text-on-surface">48</td>
+<td class="py-2.5 px-space-lg text-right whitespace-nowrap space-x-2">
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">查看</a>
+<span class="text-outline-variant">|</span>
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">关联客户</a>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-150">
+<td class="py-2.5 px-space-lg">
+<img alt="缩略图2" class="w-16 h-9 rounded object-cover border border-outline-variant/60" data-alt="Miniature 16:9 B2B analytics dashboard thumbnail with crisp cobalt blue charts." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA1DuOzeoXom4CgUcshPWVpuTd-5b5wxQxAmKdCAl-aH5o4UpDdXuEoqRVgFshLKxjvXYoucQfw1P3yXv8RmT3W8FxUwp2sS-43CXQz8-lxvKOYZTkDSy1AeYJtssmE_Iz_iMm_Ti7VmYisMzIHVJII3Yi50TKMGC_Mcek0ZMuw_hc0qlD7CYIbpcZFkn7EbhcEqtlsg0l5j-_qjPuKeuq6HJXxa1_ps2HW93rIlYo0qqyl5HhJzRrJqEDpI9iCRg"/>
+</td>
+<td class="py-2.5 px-space-lg font-medium text-on-surface max-w-xs truncate">B2B线索自动清洗与企微标签体系搭建实战：提升35%销售跟进效率</td>
+<td class="py-2.5 px-space-lg text-on-surface-variant">苏婉清 · 增长实验室</td>
+<td class="py-2.5 px-space-lg"><span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm">抖音</span></td>
+<td class="py-2.5 px-space-lg font-code-md text-code-md text-on-surface-variant">2025-05-14 11:05</td>
+<td class="py-2.5 px-space-lg text-right font-code-md text-code-md text-on-surface">76</td>
+<td class="py-2.5 px-space-lg text-right whitespace-nowrap space-x-2">
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">查看</a>
+<span class="text-outline-variant">|</span>
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">关联客户</a>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-150">
+<td class="py-2.5 px-space-lg">
+<img alt="缩略图3" class="w-16 h-9 rounded object-cover border border-outline-variant/60" data-alt="Miniature 16:9 customer service workflow diagram on tablet in bright office." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDu0rrH26S-jsfQShV7j3Pmf05G-lzqDUByVS_-j8IajfY3OExqH_GizdMlEqAtPZPXiuRFRKN6_bviRCqutOMqoOdplz4xeBCk73qbBMFaawyibYPQnD7XzE3z0Dt2DB8BktrNlCrk-MXt-_5MpYp_zTcacImRHmqdS-nHm5axSyzawRA4AEJf8p_hkKuqqaY720GPTKmErGLyUQZQ2yfLl08vTIlyxouM7_iMh1YpZJcto2HyDGmHNUw-GeLA2A"/>
+</td>
+<td class="py-2.5 px-space-lg font-medium text-on-surface max-w-xs truncate">制造行业客户服务工单闭环管理案例：从抖音留资到企微7×24小时响应</td>
+<td class="py-2.5 px-space-lg text-on-surface-variant">周明远 · 工业数字化</td>
+<td class="py-2.5 px-space-lg"><span class="px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-label-sm font-label-sm">快手</span></td>
+<td class="py-2.5 px-space-lg font-code-md text-code-md text-on-surface-variant">2025-05-13 18:40</td>
+<td class="py-2.5 px-space-lg text-right font-code-md text-code-md text-on-surface">29</td>
+<td class="py-2.5 px-space-lg text-right whitespace-nowrap space-x-2">
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">查看</a>
+<span class="text-outline-variant">|</span>
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">关联客户</a>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-150">
+<td class="py-2.5 px-space-lg">
+<img alt="缩略图4" class="w-16 h-9 rounded object-cover border border-outline-variant/60" data-alt="Miniature 16:9 AI compliance workflow interface in cobalt blue and white." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBFiIbdnmToQV6sRm3BgrmcwWYVbf31-ydljux2IeOFVre1TDeivAbkikz6vQJ_OO82hSEn5z7G95w3NyRJcYftC_NSOGnoHD5_pdR8WTsjt6gocGX2h--6a6VC6E14XFUT6BqSe-ns5BkzZC8Aw7PSs03Mr-T9cHmgVHB-aTXgF8ZGuyjvfSyLV8JEoiHptb-uhl8svbvnIIi5Ij50RxFw8RDcBcfKroa-jMN54YO4uVH89mqbOvldMkGNIPvSFw"/>
+</td>
+<td class="py-2.5 px-space-lg font-medium text-on-surface max-w-xs truncate">AI智能客服质检与敏感词实时预警：金融合规场景下的企微会话存档</td>
+<td class="py-2.5 px-space-lg text-on-surface-variant">林若曦 · 合规研究院</td>
+<td class="py-2.5 px-space-lg"><span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm">视频号</span></td>
+<td class="py-2.5 px-space-lg font-code-md text-code-md text-on-surface-variant">2025-05-13 15:12</td>
+<td class="py-2.5 px-space-lg text-right font-code-md text-code-md text-on-surface">34</td>
+<td class="py-2.5 px-space-lg text-right whitespace-nowrap space-x-2">
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">查看</a>
+<span class="text-outline-variant">|</span>
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">关联客户</a>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-150">
+<td class="py-2.5 px-space-lg">
+<img alt="缩略图5" class="w-16 h-9 rounded object-cover border border-outline-variant/60" data-alt="Miniature 16:9 SaaS renewal rate funnel presentation in modern office." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB2fSPh3pv_IuoX4d7pKiWF5vTbiAfJ7aYZGjPokl8Zyi_5TlH0xh1uLnUVSdRBaQK56ICo8JNJRl3Gln57jZ2wDFWhxNu6REmNCjfOiIkCLjmCmJN1Ibr9FG36hVijUDEce_vdD_UT3rcYHZgyH4AfL-zTA-8AUhKRLdDQW597tuPjHnYK-ttdhtZAeWLX0J--Y3DxX_tJGjVIqG1Pc9PtSaRFYwVxTHYm-GtNhFTDkwI36jJH8uU38VdaQejWmg"/>
+</td>
+<td class="py-2.5 px-space-lg font-medium text-on-surface max-w-xs truncate">2025年SaaS续费率提升指南：如何通过客户健康度评分提前干预流失风险</td>
+<td class="py-2.5 px-space-lg text-on-surface-variant">张文博 · 客户成功部</td>
+<td class="py-2.5 px-space-lg"><span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm">抖音</span></td>
+<td class="py-2.5 px-space-lg font-code-md text-code-md text-on-surface-variant">2025-05-12 20:30</td>
+<td class="py-2.5 px-space-lg text-right font-code-md text-code-md text-on-surface">92</td>
+<td class="py-2.5 px-space-lg text-right whitespace-nowrap space-x-2">
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">查看</a>
+<span class="text-outline-variant">|</span>
+<a class="text-primary hover:underline text-label-md font-label-md" href="#">关联客户</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+<!-- 5. Work Detail Drawer (Docked on the right side) -->
+<aside class="w-[380px] shrink-0 bg-surface-container-lowest border-l border-outline-variant flex flex-col h-full overflow-hidden">
+<!-- Drawer Header -->
+<div class="h-14 px-space-lg border-b border-outline-variant flex items-center justify-between shrink-0">
+<h2 class="text-headline-sm font-headline-sm text-on-surface">作品详情</h2>
+<button aria-label="关闭详情" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Drawer Scrollable Content -->
+<div class="flex-1 overflow-y-auto p-space-lg space-y-space-lg">
+<!-- Cover Thumbnail Preview -->
+<div class="space-y-space-sm">
+<div class="relative aspect-video rounded-lg overflow-hidden border border-outline-variant bg-surface-container-high">
+<img alt="作品封面预览" class="w-full h-full object-cover" data-alt="A clean, modern enterprise software product demonstration scene on a sleek laptop screen in a bright, minimalist corporate office. Soft cool daylight, crisp slate blue and white UI accents, quiet tech enterprise aesthetic, high resolution photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAR6d8UrmD6_fhdjiXQRewT8mALoynYFVFzZfoc-7YpajPNwb1qL3Zcm2KEtYo6IQUDL6mGtNJqderj0A2_cjssXE1wvwQGBpVAfLmNpTK4W5n3endNCrKUjBI9ZH0PBc2ig8iMVNzoUPXb-5lKO3lDZchbLglxng2sOb0mwV-kS8VPDcnf0icHxUa3FG6XNSD-3aJinlmRDRtaFBL4bYs98AkmQyK8u2a-mwEqSe1-D-OcreAflGz8dbTSVHi9QQ"/>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-inverse-surface/85 text-inverse-on-surface font-code-md text-code-md">02:18</span>
+</div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">企业级企微SCRM私有化部署全流程解析：如何实现零停机平滑迁移</h3>
+</div>
+<!-- Metadata Key-Value List -->
+<div class="bg-surface-container-low rounded-lg p-space-md border border-outline-variant/60 space-y-2 text-body-sm font-body-sm">
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">来源平台</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm">视频号</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">作品 ID</span>
+<span class="font-code-md text-code-md text-on-surface">SPH-20250514-8821</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">作者</span>
+<span class="text-on-surface font-medium">陈默 · SaaS架构师</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">发布时间</span>
+<span class="font-code-md text-code-md text-on-surface">2025-05-14 14:20</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-on-surface-variant">采集时间</span>
+<span class="font-code-md text-code-md text-on-surface">2025-05-14 14:35</span>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant/60">
+<span class="text-on-surface-variant">播放 / 点赞 / 评论</span>
+<span class="font-code-md text-code-md text-on-surface font-medium">1.8w / 642 / 48</span>
+</div>
+</div>
+<!-- Comment List Preview -->
+<div class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<h4 class="text-label-md font-label-md text-on-surface">关联评论预览</h4>
+<a class="text-body-sm font-body-sm text-primary hover:underline" href="#">全部 48 条</a>
+</div>
+<div class="space-y-space-sm">
+<!-- Comment 1 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-lowest space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface">林晓萌</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm">已匹配客户 林晓萌</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">我们集团下个月正准备从旧版CRM迁移到企微SCRM，私有化部署支持信创数据库吗？</p>
+<div class="text-label-sm font-label-sm text-outline">2025-05-14 14:42</div>
+</div>
+<!-- Comment 2 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-lowest space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface">科技观察者_99</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm">未匹配</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">历史会话存档数据怎么无缝导过来？有现成的迁移工具吗？</p>
+<div class="text-label-sm font-label-sm text-outline">2025-05-14 15:10</div>
+</div>
+<!-- Comment 3 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-lowest space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface">陈志远</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm">已匹配客户 陈志远</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">讲得很透彻，已安排IT同事联系你们的架构师约一次技术评估。</p>
+<div class="text-label-sm font-label-sm text-outline">2025-05-14 15:28</div>
+</div>
+<!-- Comment 4 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-lowest space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface">华南制造IT部</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm">未匹配</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">请问500人规模的私有化部署报价方案可以私信发一份吗？</p>
+<div class="text-label-sm font-label-sm text-outline">2025-05-14 16:05</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Drawer Footer -->
+<div class="p-space-lg border-t border-outline-variant bg-surface-container-lowest shrink-0">
+<button class="w-full h-9 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150 inline-flex items-center justify-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">fact_check</span>
+<span>核对客户并发起回复工单</span>
+</button>
+</div>
+</aside>
+</div>
+</div>
+</div>
+</body></html>

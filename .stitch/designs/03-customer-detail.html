@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>客户档案详情 · 林晓萌 - 企微SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary": "#ffffff",
+            "outline": "#747686",
+            "inverse-primary": "#b5c4ff",
+            "on-primary-fixed": "#00164d",
+            "surface-container": "#ebeef3",
+            "surface": "#f7f9fe",
+            "primary-fixed-dim": "#b5c4ff",
+            "tertiary-fixed": "#b9eaff",
+            "inverse-on-surface": "#eef1f6",
+            "secondary-container": "#cfddfd",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#81d1f0",
+            "on-secondary-fixed": "#0d1b33",
+            "tertiary-container": "#006983",
+            "error": "#ba1a1a",
+            "on-secondary-container": "#54617c",
+            "surface-container-highest": "#dfe3e8",
+            "on-surface": "#181c20",
+            "secondary-fixed-dim": "#b9c7e6",
+            "background": "#f7f9fe",
+            "surface-tint": "#1d53d4",
+            "primary": "#003db0",
+            "on-primary-container": "#d2daff",
+            "tertiary": "#004f64",
+            "secondary-fixed": "#d7e2ff",
+            "on-surface-variant": "#434654",
+            "primary-container": "#2055d6",
+            "secondary": "#515f7a",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#3a4761",
+            "outline-variant": "#c3c5d7",
+            "surface-container-low": "#f1f4f9",
+            "surface-dim": "#d7dadf",
+            "on-primary-fixed-variant": "#003cad",
+            "surface-variant": "#dfe3e8",
+            "primary-fixed": "#dce1ff",
+            "on-error": "#ffffff",
+            "on-tertiary-fixed-variant": "#004d62",
+            "inverse-surface": "#2d3135",
+            "surface-bright": "#f7f9fe",
+            "on-tertiary-fixed": "#001f29",
+            "on-background": "#181c20",
+            "on-secondary": "#ffffff",
+            "surface-container-high": "#e5e8ed",
+            "on-tertiary-container": "#a5e5ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "0.75rem",
+            "gutter": "1rem",
+            "margin": "1rem",
+            "space-xl": "1.5rem",
+            "margin-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter-desktop": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "body-sm": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex min-h-screen w-full">
+<!-- SideNavBar -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen sticky top-0 px-space-md py-space-lg">
+<div class="flex flex-col gap-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-primary text-[20px]">hub</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</span>
+<span class="font-body-sm text-body-sm text-outline-variant truncate">企业内部工作区</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-surface-variant/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span class="font-label-md text-label-md">客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">assignment</span>
+<span class="font-label-md text-label-md">工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">database</span>
+<span class="font-label-md text-label-md">内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="font-label-md text-label-md">系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Workspace Operator -->
+<div class="pt-space-md border-t border-outline/30 flex items-center gap-space-md px-space-sm">
+<img alt="Enterprise workspace avatar" class="w-8 h-8 rounded-full object-cover border border-outline/40 shrink-0" data-alt="A clean, professional corporate headshot portrait of an East Asian male enterprise CRM operator in smart business casual attire, soft neutral studio lighting, calm and confident expression, subtle cool slate background matching a quiet tech enterprise aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwzPn98PLR8XZ3Jqa-udktCU7sl6VwEus9qRVBLIxV-WVlApd0oLshq6XT9F5FLeIOcIFL8UStsOlxTRA-qd3k43tFm-5EKIRrJz-UAXuQKVbBwNpbjZVBc5mGXUiqKSc25u_2EXUClz0ayXG-99gsidyUig3TcJcWaFbzIe_BlyNjQidi7MrWqxH0kKIuT5PQu_ZTP4_x5Thr9fZBvH9zC2w0cXgubNhwdeOFAkChR58X6kjxYmH495jUg-QjAw"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-inverse-on-surface truncate">陈思远</span>
+<span class="font-body-sm text-body-sm text-outline-variant truncate">高级客户运营</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 sticky z-20 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14">
+<div class="flex items-center gap-space-md">
+<button class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" onclick="history.back()" title="返回上一页" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<nav aria-label="面包屑" class="flex items-center gap-space-sm font-label-md text-label-md">
+<a class="text-on-surface-variant hover:text-primary transition-colors" href="#">客户档案</a>
+<span class="text-outline-variant">/</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">林晓萌</span>
+</nav>
+</div>
+<div class="flex items-center gap-space-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant hidden sm:inline">企业内部工作区</span>
+<button class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" title="退出登录" type="button">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Canvas -->
+<main class="flex-1 p-margin-desktop flex flex-col gap-gutter-desktop max-w-[1440px] w-full mx-auto">
+<!-- 1. Profile Header Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl flex flex-col lg:flex-row lg:items-start justify-between gap-space-xl">
+<!-- Left: Avatar, Name, Inline Remark, Channel Identity -->
+<div class="flex items-start gap-space-lg flex-1 min-w-0">
+<img alt="林晓萌头像" class="w-16 h-16 rounded-xl object-cover border border-outline-variant shrink-0" data-alt="A refined, natural light portrait of a young East Asian woman in her late twenties with a warm, composed expression, wearing a minimalist cream knit top, set against a softly blurred modern office interior with cool daylight tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCXNxTdEEIz9Zahm3-zieX3_hMQgVkX5WdSa5vswDSxs1Lv9eyVAQFPpM9tD-F_otvJNFf3uI3eX0-dqMsuF9BVtvS4qQuT3plxBxrZP1hNZe2ZDaUaihRUjcdWCN0ds0FiU3k5xmfssbKQ3qaFlTk-6n_D9T_Pwm9SJ5mq1HpBDpm-6BAHnaNGapKunWotYCjcXQP0w-SJoyhiSL69IlKjg2vV5QuK7pPB3S74u5rbSC72HT7o1LE88aL8MmN54g"/>
+<div class="flex flex-col gap-space-sm flex-1 min-w-0">
+<div class="flex flex-wrap items-center gap-space-md">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">林晓萌</h1>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">verified_user</span>
+                  企业微信外部联系人
+                </span>
+<a class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary-container transition-colors font-label-sm text-label-sm" href="#">
+<span>抖音昵称 @xiaomeng</span>
+<span class="material-symbols-outlined text-[14px]">open_in_new</span>
+</a>
+</div>
+<!-- Inline Editable Remark -->
+<div class="flex items-center gap-space-sm max-w-xl">
+<span class="font-body-sm text-body-sm text-on-surface-variant shrink-0">备注：</span>
+<div class="relative flex-1 flex items-center gap-space-sm">
+<input class="w-full bg-transparent hover:bg-surface-container-low focus:bg-surface-container-lowest border border-transparent hover:border-outline-variant focus:border-primary-container rounded-lg px-2 py-1 font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container/20 transition-all" id="header-remark-input" type="text" value="华东区美妆品牌采购负责人，关注私域复购方案，预计下周二二次沟通"/>
+<span class="inline-flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant shrink-0 transition-opacity" id="header-remark-status">
+<span class="material-symbols-outlined text-[14px] text-primary">check_circle</span>
+                    已保存
+                  </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Middle & Right: Owner, Group, Editable Tags, Permission Status -->
+<div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start xl:items-center gap-space-lg lg:gap-space-md xl:gap-space-xl border-t lg:border-t-0 lg:border-l border-outline-variant pt-space-md lg:pt-0 lg:pl-space-xl shrink-0">
+<!-- Owner & Group -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="font-body-sm text-body-sm text-on-surface-variant w-16">跟进成员</span>
+<div class="flex items-center gap-1.5">
+<img alt="陈思远" class="w-5 h-5 rounded-full object-cover border border-outline-variant" data-alt="A crisp corporate headshot of a male customer success manager in his thirties wearing glasses and a navy blazer, soft studio lighting, neutral light gray background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCZ-kpc0bEe_EjaFZaX1DUkL-rf7oxeG8GSkxScMqug4HUqyG-cyefdpFqPK6sTMYQ6PCnZzG3WkwopKbKDEbpVisFhoz57cquiaN4Ua3QYXFctY8fGvpWccyt9zPi9ansRmJYxQVlCPxsEzFqVsbaKqWgKc3BwphGJREgPJPoN1xw2Y65AT1KInKP6_bYSrkxb5TvyJUvxmj8lnPDr_wid53LMyADucwry_AVUCsIgdrLst8qVLuWEinjFvLtwmw"/>
+<span class="font-label-md text-label-md text-on-surface">陈思远</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-body-sm text-body-sm text-on-surface-variant w-16">所属分组</span>
+<span class="font-label-md text-label-md text-on-surface">华东高净值客户组</span>
+</div>
+</div>
+<!-- Inline Editable Tags -->
+<div class="flex flex-col gap-space-xs max-w-xs">
+<span class="font-body-sm text-body-sm text-on-surface-variant">客户标签</span>
+<div class="flex flex-wrap items-center gap-1.5" id="tags-container">
+<span class="tag-chip inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface">
+                  高意向
+                  <button class="text-on-surface-variant hover:text-error focus:outline-none" onclick="removeTag(this)" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<span class="tag-chip inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface">
+                  VIP客户
+                  <button class="text-on-surface-variant hover:text-error focus:outline-none" onclick="removeTag(this)" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<span class="tag-chip inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface">
+                  华东区
+                  <button class="text-on-surface-variant hover:text-error focus:outline-none" onclick="removeTag(this)" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<div class="inline-flex items-center">
+<input class="w-20 focus:w-28 bg-transparent border border-dashed border-outline-variant focus:border-primary-container rounded px-1.5 py-0.5 font-label-sm text-label-sm text-on-surface placeholder:text-outline focus:outline-none transition-all" id="new-tag-input" placeholder="+ 添加标签" type="text"/>
+</div>
+</div>
+</div>
+<!-- Permission Status -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                  许可正常
+                </span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">无撤回记录 · 2024-11-12 授权生效</span>
+</div>
+</div>
+</section>
+<!-- 2. Two-Column Body -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-desktop items-start">
+<!-- Left Column (~2/3 width): Tabbed Panel -->
+<div class="lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col">
+<!-- Tabs Header -->
+<div class="flex items-center justify-between border-b border-outline-variant px-space-xl">
+<div class="flex items-center gap-space-xl" role="tablist">
+<button aria-selected="true" class="py-3.5 border-b-2 border-primary-container text-primary font-headline-sm text-headline-sm transition-colors" id="tab-btn-followup" onclick="switchTab('followup')" role="tab" type="button">
+                  跟进记录
+                </button>
+<button aria-selected="false" class="py-3.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-headline-sm text-headline-sm transition-colors" id="tab-btn-tickets" onclick="switchTab('tickets')" role="tab" type="button">
+                  相关工单 <span class="ml-1 px-1.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">4</span>
+</button>
+</div>
+</div>
+<!-- Tab 1: 跟进记录 -->
+<div class="p-space-xl flex flex-col gap-space-xl" id="tab-panel-followup">
+<!-- Inline Quick Add Form -->
+<div class="bg-surface-container-low border border-outline-variant rounded-lg p-space-lg flex flex-col gap-space-md">
+<textarea class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg p-space-md font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 resize-none" id="quick-followup-text" placeholder="输入新的跟进记录，按提交快速保存..." rows="2"></textarea>
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-sm">
+<label class="font-body-sm text-body-sm text-on-surface-variant" for="quick-followup-channel">来源渠道：</label>
+<select class="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container" id="quick-followup-channel">
+<option value="企微会话">企微会话</option>
+<option value="电话沟通">电话沟通</option>
+<option value="评论转入">评论转入</option>
+</select>
+</div>
+<div class="flex items-center gap-space-md">
+<span class="font-body-sm text-body-sm text-primary hidden items-center gap-1" id="quick-followup-status">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+                      已保存至时间线
+                    </span>
+<button class="h-8 px-3.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md transition-colors focus:outline-none focus:ring-2 focus:ring-primary-container" onclick="addFollowupRecord()" type="button">
+                      添加记录
+                    </button>
+</div>
+</div>
+</div>
+<!-- Vertical Timeline -->
+<div class="relative pl-6 border-l border-outline-variant flex flex-col gap-space-xl ml-2" id="followup-timeline">
+<!-- Item 1 -->
+<div class="relative">
+<span class="absolute -left-[29px] top-1 w-2.5 h-2.5 rounded-full bg-primary-container ring-4 ring-surface-container-lowest"></span>
+<div class="flex flex-wrap items-center justify-between gap-space-sm mb-1.5">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-md text-label-md text-on-surface">陈思远</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">企微会话</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">2025-02-24 14:32</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                    已发送《美妆行业企微私域增长白皮书》及华东区标杆客户案例。客户对自动打标与 AI 话术辅助功能表现出较高兴趣，约定下周二下午进行 30 分钟线上产品演示。
+                  </p>
+</div>
+<!-- Item 2 -->
+<div class="relative">
+<span class="absolute -left-[29px] top-1 w-2.5 h-2.5 rounded-full bg-outline-variant ring-4 ring-surface-container-lowest"></span>
+<div class="flex flex-wrap items-center justify-between gap-space-sm mb-1.5">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-md text-label-md text-on-surface">陈思远</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">电话沟通</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">2025-02-19 10:15</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                    电话回访确认当前门店导购人数（约 45 人）及现有 SCRM 痛点，主要诉求为跨渠道客户身份打通与离职继承自动化。
+                  </p>
+</div>
+<!-- Item 3 -->
+<div class="relative">
+<span class="absolute -left-[29px] top-1 w-2.5 h-2.5 rounded-full bg-outline-variant ring-4 ring-surface-container-lowest"></span>
+<div class="flex flex-wrap items-center justify-between gap-space-sm mb-1.5">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-md text-label-md text-on-surface">系统自动归档</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">评论转入</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">2024-11-12 16:40</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                    通过抖音官方号评论区留资组件转入企业微信外部联系人，并完成《企业微信外部联系人沟通许可协议》授权。
+                  </p>
+</div>
+</div>
+</div>
+<!-- Tab 2: 相关工单 -->
+<div class="hidden p-space-xl" id="tab-panel-tickets">
+<div class="overflow-x-auto border border-outline-variant rounded-lg">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant">
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant">工单标题</th>
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant">类型</th>
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant">状态</th>
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant text-right">SLA 剩余</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-space-lg font-label-md text-label-md text-on-surface">华东区美妆门店导购账号批量开通申请</td>
+<td class="py-3 px-space-lg font-body-md text-body-md text-on-surface-variant">实施交付</td>
+<td class="py-3 px-space-lg">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                          处理中
+                        </span>
+</td>
+<td class="py-3 px-space-lg font-code-md text-code-md text-on-surface text-right">04h 18m</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-space-lg font-label-md text-label-md text-on-surface">抖音 OpenID 与企微 UnionID 历史数据补全</td>
+<td class="py-3 px-space-lg font-body-md text-body-md text-on-surface-variant">数据治理</td>
+<td class="py-3 px-space-lg">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                          待排期
+                        </span>
+</td>
+<td class="py-3 px-space-lg font-code-md text-code-md text-on-surface-variant text-right">23h 45m</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-space-lg font-label-md text-label-md text-on-surface">API 回调域名白名单配置异常排查</td>
+<td class="py-3 px-space-lg font-body-md text-body-md text-on-surface-variant">技术支持</td>
+<td class="py-3 px-space-lg">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                          已超时
+                        </span>
+</td>
+<td class="py-3 px-space-lg font-code-md text-code-md text-error text-right">-01h 12m</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-space-lg font-label-md text-label-md text-on-surface">企微会话存档合规授权书寄送</td>
+<td class="py-3 px-space-lg font-body-md text-body-md text-on-surface-variant">商务法务</td>
+<td class="py-3 px-space-lg">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                          已关闭
+                        </span>
+</td>
+<td class="py-3 px-space-lg font-code-md text-code-md text-on-surface-variant text-right">--</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- Right Column (~1/3 width): Auxiliary Info -->
+<div class="lg:col-span-4 flex flex-col gap-gutter-desktop">
+<!-- Card 1: 基础资料 (Inline Editable) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">基础资料</h2>
+<span class="inline-flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant" id="basic-info-status">
+<span class="material-symbols-outlined text-[14px] text-primary">check_circle</span>
+                  已保存
+                </span>
+</div>
+<div class="flex flex-col divide-y divide-outline-variant">
+<div class="py-2.5 flex items-center justify-between gap-space-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant shrink-0">外部联系人ID</span>
+<input class="text-right font-code-md text-code-md text-on-surface bg-transparent hover:bg-surface-container-low focus:bg-surface-container-lowest border border-transparent focus:border-primary-container rounded px-1.5 py-0.5 w-44 focus:outline-none" onchange="triggerBasicSave()" type="text" value="EXT-20241112-8849"/>
+</div>
+<div class="py-2.5 flex items-center justify-between gap-space-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant shrink-0">跟进成员</span>
+<input class="text-right font-body-md text-body-md text-on-surface bg-transparent hover:bg-surface-container-low focus:bg-surface-container-lowest border border-transparent focus:border-primary-container rounded px-1.5 py-0.5 w-44 focus:outline-none" onchange="triggerBasicSave()" type="text" value="陈思远"/>
+</div>
+<div class="py-2.5 flex items-center justify-between gap-space-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant shrink-0">加入时间</span>
+<input class="text-right font-code-md text-code-md text-on-surface bg-transparent hover:bg-surface-container-low focus:bg-surface-container-lowest border border-transparent focus:border-primary-container rounded px-1.5 py-0.5 w-44 focus:outline-none" onchange="triggerBasicSave()" type="text" value="2024-11-12 16:40"/>
+</div>
+<div class="py-2.5 flex items-center justify-between gap-space-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant shrink-0">最近互动</span>
+<input class="text-right font-code-md text-code-md text-on-surface bg-transparent hover:bg-surface-container-low focus:bg-surface-container-lowest border border-transparent focus:border-primary-container rounded px-1.5 py-0.5 w-44 focus:outline-none" onchange="triggerBasicSave()" type="text" value="2025-02-24 14:32"/>
+</div>
+</div>
+</section>
+<!-- Card 2: 渠道 ID 档案 -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl flex flex-col gap-space-md">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">渠道 ID 档案</h2>
+<div class="flex flex-col gap-space-sm">
+<div class="p-space-md rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant">企业微信 ExternalUserID</span>
+<span class="font-code-md text-code-md text-on-surface truncate">wmE9xKQwAA8vLp2nQ9x7R</span>
+</div>
+<button class="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant hover:border-primary-container text-on-surface-variant hover:text-primary font-label-sm text-label-sm shrink-0 transition-colors" onclick="copyChannelId(this, 'wmE9xKQwAA8vLp2nQ9x7R')" type="button">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+<span>复制</span>
+</button>
+</div>
+<div class="p-space-md rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant">抖音 OpenID</span>
+<span class="font-code-md text-code-md text-on-surface truncate">dy_open_99482710394a</span>
+</div>
+<button class="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant hover:border-primary-container text-on-surface-variant hover:text-primary font-label-sm text-label-sm shrink-0 transition-colors" onclick="copyChannelId(this, 'dy_open_99482710394a')" type="button">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+<span>复制</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Card 3: 操作 -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl flex flex-col gap-space-md">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">操作</h2>
+<div class="flex flex-col gap-space-sm">
+<button class="w-full h-9 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md inline-flex items-center justify-center gap-space-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary-container" type="button">
+<span class="material-symbols-outlined text-[18px]">add_task</span>
+                  发起工单
+                </button>
+<button class="w-full h-9 rounded-lg bg-surface-container-lowest hover:bg-surface-container-low border border-outline-variant text-on-surface font-label-md text-label-md inline-flex items-center justify-center gap-space-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary-container" type="button">
+<span class="material-symbols-outlined text-[18px]">drive_file_move</span>
+                  调整分组
+                </button>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</div>
+<script>
+    // Tab Switching
+    function switchTab(tab) {
+      const btnFollowup = document.getElementById('tab-btn-followup');
+      const btnTickets = document.getElementById('tab-btn-tickets');
+      const panelFollowup = document.getElementById('tab-panel-followup');
+      const panelTickets = document.getElementById('tab-panel-tickets');
+
+      if (tab === 'followup') {
+        btnFollowup.classList.add('border-primary-container', 'text-primary');
+        btnFollowup.classList.remove('border-transparent', 'text-on-surface-variant');
+        btnTickets.classList.remove('border-primary-container', 'text-primary');
+        btnTickets.classList.add('border-transparent', 'text-on-surface-variant');
+        panelFollowup.classList.remove('hidden');
+        panelTickets.classList.add('hidden');
+      } else {
+        btnTickets.classList.add('border-primary-container', 'text-primary');
+        btnTickets.classList.remove('border-transparent', 'text-on-surface-variant');
+        btnFollowup.classList.remove('border-primary-container', 'text-primary');
+        btnFollowup.classList.add('border-transparent', 'text-on-surface-variant');
+        panelTickets.classList.remove('hidden');
+        panelFollowup.classList.add('hidden');
+      }
+    }
+
+    // Header Remark Inline Save Feedback
+    const remarkInput = document.getElementById('header-remark-input');
+    const remarkStatus = document.getElementById('header-remark-status');
+    let remarkTimeout;
+    remarkInput.addEventListener('input', () => {
+      remarkStatus.innerHTML = '<span class="material-symbols-outlined text-[14px] animate-spin">sync</span> 保存中...';
+      clearTimeout(remarkTimeout);
+      remarkTimeout = setTimeout(() => {
+        remarkStatus.innerHTML = '<span class="material-symbols-outlined text-[14px] text-primary">check_circle</span> 已保存';
+      }, 500);
+    });
+
+    // Basic Info Inline Save Feedback
+    function triggerBasicSave() {
+      const statusEl = document.getElementById('basic-info-status');
+      statusEl.innerHTML = '<span class="material-symbols-outlined text-[14px] animate-spin">sync</span> 保存中...';
+      setTimeout(() => {
+        statusEl.innerHTML = '<span class="material-symbols-outlined text-[14px] text-primary">check_circle</span> 已保存';
+      }, 450);
+    }
+
+    // Inline Tag Add & Remove
+    function removeTag(btn) {
+      btn.closest('.tag-chip').remove();
+    }
+
+    const newTagInput = document.getElementById('new-tag-input');
+    newTagInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && newTagInput.value.trim() !== '') {
+        e.preventDefault();
+        const tagText = newTagInput.value.trim();
+        const chip = document.createElement('span');
+        chip.className = 'tag-chip inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface';
+        chip.innerHTML = `${tagText}<button type="button" onclick="removeTag(this)" class="text-on-surface-variant hover:text-error focus:outline-none"><span class="material-symbols-outlined text-[14px]">close</span></button>`;
+        newTagInput.parentElement.before(chip);
+        newTagInput.value = '';
+      }
+    });
+
+    // Quick Add Follow-up Record
+    function addFollowupRecord() {
+      const textarea = document.getElementById('quick-followup-text');
+      const channel = document.getElementById('quick-followup-channel').value;
+      const status = document.getElementById('quick-followup-status');
+      const timeline = document.getElementById('followup-timeline');
+
+      if (!textarea.value.trim()) return;
+
+      const now = new Date();
+      const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const item = document.createElement('div');
+      item.className = 'relative';
+      item.innerHTML = `
+        <span class="absolute -left-[29px] top-1 w-2.5 h-2.5 rounded-full bg-primary-container ring-4 ring-surface-container-lowest"></span>
+        <div class="flex flex-wrap items-center justify-between gap-space-sm mb-1.5">
+          <div class="flex items-center gap-space-sm">
+            <span class="font-label-md text-label-md text-on-surface">陈思远</span>
+            <span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">${channel}</span>
+          </div>
+          <span class="font-code-md text-code-md text-on-surface-variant">${timeStr}</span>
+        </div>
+        <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">${textarea.value.trim()}</p>
+      `;
+
+      timeline.prepend(item);
+      textarea.value = '';
+      status.classList.remove('hidden');
+      status.classList.add('inline-flex');
+      setTimeout(() => {
+        status.classList.add('hidden');
+        status.classList.remove('inline-flex');
+      }, 2500);
+    }
+
+    // Copy Channel ID
+    function copyChannelId(btn, text) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-[14px] text-primary">check</span><span class="text-primary">已复制</span>';
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+      }, 1800);
+    }
+  </script>
+</body></html>

@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>微信客服会话 - 企微SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed": "#dce1ff",
+            "on-tertiary-container": "#a5e5ff",
+            "on-tertiary-fixed-variant": "#004d62",
+            "on-surface": "#181c20",
+            "tertiary-fixed-dim": "#81d1f0",
+            "surface-variant": "#dfe3e8",
+            "surface": "#f7f9fe",
+            "primary-container": "#2055d6",
+            "secondary": "#515f7a",
+            "on-surface-variant": "#434654",
+            "error-container": "#ffdad6",
+            "on-primary": "#ffffff",
+            "secondary-fixed": "#d7e2ff",
+            "on-tertiary-fixed": "#001f29",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#eef1f6",
+            "error": "#ba1a1a",
+            "outline-variant": "#c3c5d7",
+            "surface-container-low": "#f1f4f9",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#3a4761",
+            "tertiary": "#004f64",
+            "on-primary-fixed": "#00164d",
+            "surface-container-high": "#e5e8ed",
+            "surface-bright": "#f7f9fe",
+            "on-error-container": "#93000a",
+            "outline": "#747686",
+            "secondary-fixed-dim": "#b9c7e6",
+            "on-primary-fixed-variant": "#003cad",
+            "tertiary-container": "#006983",
+            "surface-container-highest": "#dfe3e8",
+            "on-background": "#181c20",
+            "on-secondary-fixed": "#0d1b33",
+            "surface-tint": "#1d53d4",
+            "inverse-primary": "#b5c4ff",
+            "secondary-container": "#cfddfd",
+            "on-secondary": "#ffffff",
+            "primary": "#003db0",
+            "background": "#f7f9fe",
+            "on-tertiary": "#ffffff",
+            "on-secondary-container": "#54617c",
+            "on-primary-container": "#d2daff",
+            "surface-dim": "#d7dadf",
+            "inverse-surface": "#2d3135",
+            "surface-container": "#ebeef3",
+            "primary-fixed-dim": "#b5c4ff",
+            "tertiary-fixed": "#b9eaff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "space-xs": "0.25rem",
+            "margin-desktop": "1.5rem",
+            "gutter-desktop": "1.5rem",
+            "margin": "1rem",
+            "space-lg": "1rem"
+          },
+          "fontFamily": {
+            "code-md": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom subtle scrollbars for enterprise cockpit density */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c3c5d7;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #747686;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased overflow-hidden h-screen flex">
+<!-- SideNavBar Shell (Desktop) -->
+<aside class="hidden md:flex docked full-height left-0 w-60 shrink-0 bg-inverse-surface dark:bg-inverse-surface border-r border-outline-variant dark:border-outline flex-col justify-between h-screen px-space-md py-space-lg">
+<div class="flex flex-col gap-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-primary text-[20px]">hub</span>
+</div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">企业内部工作区</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-md py-2.5 rounded-r-lg text-label-md font-label-md text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-surface-container-high/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span>客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-r-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant/10 hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">assignment</span>
+<span>工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-r-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant/10 hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">database</span>
+<span>内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-r-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant/10 hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Profile -->
+<div class="pt-space-md border-t border-outline/30 flex items-center gap-space-md px-space-sm">
+<div class="w-8 h-8 rounded-full bg-primary-container/80 text-on-primary flex items-center justify-center font-label-sm text-label-sm shrink-0">
+        陈
+      </div>
+<div class="min-w-0 flex-1">
+<div class="text-label-md font-label-md text-inverse-on-surface truncate">陈思远</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">华东售前组 · 在线</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+<!-- TopNavBar -->
+<header class="docked full-width top-0 bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin md:px-margin-desktop h-14 shrink-0">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="md:hidden font-headline-sm text-headline-sm text-on-surface">企微SCRM</span>
+<nav aria-label="面包屑" class="flex items-center gap-space-xs text-label-md font-label-md truncate">
+<span class="text-on-surface-variant hidden sm:inline">客户运营</span>
+<span class="text-outline-variant hidden sm:inline">/</span>
+<span class="text-on-surface font-semibold truncate">微信客服会话</span>
+</nav>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed/60 text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+          网关连接正常
+        </span>
+<button class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+</button>
+</div>
+</header>
+<!-- Three-Column Split Workspace -->
+<main class="flex-1 flex min-h-0 overflow-hidden bg-surface-container-lowest">
+<!-- Column 1: Left Session List (320px fixed on sm+) -->
+<section class="w-full sm:w-[320px] shrink-0 border-r border-outline-variant flex flex-col bg-surface-container-lowest h-full" id="session-list-pane">
+<!-- Top Account Selector & Search -->
+<div class="p-space-md border-b border-outline-variant flex flex-col gap-space-sm shrink-0">
+<div class="relative">
+<select aria-label="选择客服账号" class="w-full h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15">
+<option value="all">全部客服账号 (12)</option>
+<option selected="" value="east">华东售前客服号</option>
+<option value="south">华南售后支持号</option>
+<option value="vip">大客户专属服务号</option>
+</select>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-8 pr-3 rounded-lg border border-outline-variant bg-surface-container-low/50 text-body-md font-body-md text-on-surface placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" placeholder="搜索客户名称或消息..." type="text"/>
+</div>
+</div>
+<!-- Scrollable Session Rows -->
+<div class="flex-1 overflow-y-auto divide-y divide-outline-variant/50" id="session-rows">
+<!-- Active Session Row -->
+<button class="session-row w-full text-left px-space-md py-space-md bg-primary-fixed/40 border-l-2 border-primary-container flex items-start gap-space-md transition-colors duration-150" onclick="selectSession(this, '林晓萌', '31:42:10', '本轮 3/5 条')" type="button">
+<div class="relative shrink-0">
+<div class="w-10 h-10 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-sm text-headline-sm">林</div>
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container ring-2 ring-surface-container-lowest absolute -top-0.5 -right-0.5"></span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center justify-between gap-space-xs">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">林晓萌</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant shrink-0">刚刚</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">请问企业版年付支持对公转账开专票吗？</p>
+<div class="flex items-center gap-space-xs mt-1.5">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">华东售前客服号</span>
+</div>
+</div>
+</button>
+<!-- Session Row 2 -->
+<button class="session-row w-full text-left px-space-md py-space-md hover:bg-surface-container-low/70 border-l-2 border-transparent flex items-start gap-space-md transition-colors duration-150" onclick="selectSession(this, '周明远', '44:15:02', '本轮 1/5 条')" type="button">
+<div class="relative shrink-0">
+<div class="w-10 h-10 rounded-lg bg-secondary-container text-on-secondary-container flex items-center justify-center font-headline-sm text-headline-sm">周</div>
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container ring-2 ring-surface-container-lowest absolute -top-0.5 -right-0.5"></span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center justify-between gap-space-xs">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">周明远</span>
+<span class="font-body-sm text-body-sm text-outline shrink-0">5分钟前</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">API 回调地址配置一直提示验签失败</p>
+<div class="flex items-center gap-space-xs mt-1.5">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">华南售后支持号</span>
+</div>
+</div>
+</button>
+<!-- Session Row 3 -->
+<button class="session-row w-full text-left px-space-md py-space-md hover:bg-surface-container-low/70 border-l-2 border-transparent flex items-start gap-space-md transition-colors duration-150" onclick="selectSession(this, '张雅琪', '12:08:45', '本轮 5/5 条')" type="button">
+<div class="relative shrink-0">
+<div class="w-10 h-10 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center font-headline-sm text-headline-sm">张</div>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center justify-between gap-space-xs">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">张雅琪</span>
+<span class="font-body-sm text-body-sm text-outline shrink-0">14:20</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline truncate mt-0.5">好的，我这边先和财务确认一下打款时间</p>
+<div class="flex items-center gap-space-xs mt-1.5">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">华东售前客服号</span>
+</div>
+</div>
+</button>
+<!-- Session Row 4 -->
+<button class="session-row w-full text-left px-space-md py-space-md hover:bg-surface-container-low/70 border-l-2 border-transparent flex items-start gap-space-md transition-colors duration-150" onclick="selectSession(this, '陈志强', '02:19:33', '本轮 2/5 条')" type="button">
+<div class="relative shrink-0">
+<div class="w-10 h-10 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center font-headline-sm text-headline-sm">陈</div>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center justify-between gap-space-xs">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">陈志强</span>
+<span class="font-body-sm text-body-sm text-outline shrink-0">昨天</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline truncate mt-0.5">工单 #TK-2041 处理进度有更新吗？</p>
+<div class="flex items-center gap-space-xs mt-1.5">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">大客户专属服务号</span>
+</div>
+</div>
+</button>
+</div>
+</section>
+<!-- Right wrapper for Conversation Pane + Context Rail (stacks below 1180px / xl) -->
+<div class="hidden sm:flex flex-1 min-w-0 flex-col xl:flex-row h-full overflow-y-auto xl:overflow-hidden" id="conversation-and-rail">
+<!-- Column 2: Middle Conversation Pane -->
+<section class="flex-1 min-w-0 flex flex-col bg-surface h-full min-h-[520px] xl:min-h-0 border-b xl:border-b-0 xl:border-r border-outline-variant">
+<!-- Conversation Header -->
+<div class="px-space-lg py-space-md bg-surface-container-lowest border-b border-outline-variant flex flex-wrap items-center justify-between gap-space-sm shrink-0">
+<div class="flex items-center gap-space-sm min-w-0">
+<button class="sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg text-label-md font-label-md text-primary hover:bg-surface-container-low" onclick="backToSessionList()" type="button">
+<span>← 返回会话列表</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm text-on-surface truncate" id="active-customer-name">林晓萌</h1>
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">微信客服</span>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-fixed/60 text-primary font-label-sm text-label-sm" id="window-countdown">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+<span>48小时回复窗口剩余 31:42:10</span>
+</span>
+<span class="inline-flex items-center px-2.5 py-1 rounded-md bg-surface-container-low text-on-surface-variant border border-outline-variant font-label-sm text-label-sm" id="quota-indicator">
+                本轮 3/5 条
+              </span>
+</div>
+</div>
+<!-- Scrollable Message History -->
+<div class="flex-1 overflow-y-auto p-space-lg flex flex-col gap-space-md" id="message-history">
+<!-- System Event Line -->
+<div class="flex justify-center my-1">
+<span class="px-3 py-1 rounded-full bg-surface-container-low text-outline font-body-sm text-body-sm">
+                平台受理状态：已送达微信客服网关
+              </span>
+</div>
+<!-- Customer Message (Left) -->
+<div class="flex items-start gap-space-sm max-w-[82%]">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md shrink-0">林</div>
+<div class="flex flex-col gap-1">
+<div class="px-3.5 py-2.5 rounded-xl rounded-tl-none bg-surface-container-lowest border border-outline-variant text-body-md font-body-md text-on-surface">
+                  你好，我们公司准备采购 50 个席位的企微SCRM，想咨询一下企业版年付支持对公转账开专票吗？
+                </div>
+<span class="font-body-sm text-body-sm text-outline">14:12</span>
+</div>
+</div>
+<!-- Operator Message (Right) -->
+<div class="flex items-start justify-end gap-space-sm max-w-[82%] self-end">
+<div class="flex flex-col items-end gap-1">
+<div class="px-3.5 py-2.5 rounded-xl rounded-tr-none bg-primary-fixed/50 border border-primary-fixed-dim text-body-md font-body-md text-on-surface">
+                  您好，支持的。企业版年付可提供增值税专用发票（电子专票/纸质专票均可），对公转账确认到账后 3 个工作日内开具。
+                </div>
+<span class="font-body-sm text-body-sm text-outline">14:14 · 陈思远</span>
+</div>
+<div class="w-8 h-8 rounded-lg bg-secondary text-on-secondary flex items-center justify-center font-label-md text-label-md shrink-0">陈</div>
+</div>
+<!-- Customer Message (Left) -->
+<div class="flex items-start gap-space-sm max-w-[82%]">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md shrink-0">林</div>
+<div class="flex flex-col gap-1">
+<div class="px-3.5 py-2.5 rounded-xl rounded-tl-none bg-surface-container-lowest border border-outline-variant text-body-md font-body-md text-on-surface">
+                  好的，那合同模板和开票信息表能先发我一份吗？我们法务需要先过一遍。
+                </div>
+<span class="font-body-sm text-body-sm text-outline">14:18</span>
+</div>
+</div>
+<!-- System Event Error Line -->
+<div class="flex justify-center my-1">
+<span class="px-3 py-1 rounded-full bg-error-container/60 text-on-error-container font-body-sm text-body-sm">
+                发送失败原因：超出单轮连续消息上限，请等待客户回复
+              </span>
+</div>
+</div>
+<!-- Message Composer (Always visible at bottom) -->
+<div class="p-space-md bg-surface-container-lowest border-t border-outline-variant shrink-0">
+<div class="rounded-xl border border-outline-variant bg-surface-container-lowest focus-within:border-primary-container focus-within:ring-2 focus-within:ring-primary-container/15 transition-all">
+<textarea class="w-full px-3.5 py-2.5 bg-transparent border-0 resize-none text-body-md font-body-md text-on-surface placeholder:text-outline focus:ring-0" id="composer-input" placeholder="输入回复内容，按 Enter 发送，Shift + Enter 换行..." rows="3"></textarea>
+<div class="px-3 py-2 border-t border-outline-variant/60 flex items-center justify-between gap-space-sm bg-surface-container-low/40 rounded-b-xl">
+<!-- Internal Message Toggle -->
+<label class="inline-flex items-center gap-2 cursor-pointer select-none">
+<input class="sr-only peer" id="internal-mode-toggle" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest rounded-full peer peer-checked:bg-primary-container relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+<span class="font-label-md text-label-md text-on-surface-variant">企微内部消息</span>
+</label>
+<button class="h-8 px-4 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md inline-flex items-center gap-1.5 transition-colors duration-150" onclick="sendMessage()" type="button">
+<span>发送</span>
+<span class="material-symbols-outlined text-[16px]">send</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Column 3: Right Context Rail (360px fixed on xl+) -->
+<aside class="w-full xl:w-[360px] shrink-0 bg-surface-container-lowest xl:overflow-y-auto p-space-lg flex flex-col gap-space-lg">
+<!-- Member Card -->
+<div class="rounded-xl border border-outline-variant bg-surface-container-lowest p-space-md flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">客户信息</h2>
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看客户档案 →</a>
+</div>
+<dl class="grid grid-cols-1 gap-y-2.5 text-body-md font-body-md">
+<div class="flex justify-between gap-2">
+<dt class="text-on-surface-variant shrink-0">person_name</dt>
+<dd class="text-on-surface font-medium text-right truncate">林晓萌</dd>
+</div>
+<div class="flex justify-between gap-2">
+<dt class="text-on-surface-variant shrink-0">peer_userid</dt>
+<dd class="font-code-md text-code-md text-on-surface text-right truncate">wm_9f8a21c04e7b</dd>
+</div>
+<div class="flex justify-between gap-2">
+<dt class="text-on-surface-variant shrink-0">group_name</dt>
+<dd class="text-on-surface text-right truncate">华东高意向采购群</dd>
+</div>
+<div class="flex justify-between gap-2">
+<dt class="text-on-surface-variant shrink-0">last_message_at</dt>
+<dd class="font-code-md text-code-md text-on-surface-variant text-right truncate">2025-05-12 14:18:09</dd>
+</div>
+</dl>
+</div>
+<!-- Linked Tickets (关联工单) -->
+<div class="rounded-xl border border-outline-variant bg-surface-container-lowest p-space-md flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">关联工单</h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant">共 2 条</span>
+</div>
+<div class="flex flex-col gap-space-sm">
+<div class="p-space-sm rounded-lg border border-outline-variant bg-surface-container-low/40 flex flex-col gap-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="font-code-md text-code-md text-primary font-medium">#TK-2084</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                    处理中
+                  </span>
+</div>
+<div class="font-body-md text-body-md text-on-surface truncate">企业版 50 席位对公专票与合同审批</div>
+</div>
+<div class="p-space-sm rounded-lg border border-outline-variant bg-surface-container-low/40 flex flex-col gap-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="font-code-md text-code-md text-on-surface-variant font-medium">#TK-1992</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">
+                    已归档
+                  </span>
+</div>
+<div class="font-body-md text-body-md text-on-surface truncate">企微SCRM 试用环境权限开通</div>
+</div>
+</div>
+</div>
+<!-- Quick-Action Card: Create Ticket from Message -->
+<div class="rounded-xl border border-outline-variant bg-surface-container-low/50 p-space-md flex flex-col gap-space-md">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-primary">add_task</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">基于此消息创建工单</h2>
+</div>
+<blockquote class="pl-3 border-l-2 border-outline-variant text-body-sm font-body-sm text-on-surface-variant italic">
+              “好的，那合同模板和开票信息表能先发我一份吗？我们法务需要先过一遍。”
+            </blockquote>
+<div class="flex items-center gap-space-sm">
+<button class="flex-1 h-9 px-3 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md transition-colors duration-150" type="button">
+                立即创建工单
+              </button>
+<button class="h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors duration-150" type="button">
+                关联已有
+              </button>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+<script>
+    const sessionListPane = document.getElementById('session-list-pane');
+    const conversationAndRail = document.getElementById('conversation-and-rail');
+    const activeCustomerName = document.getElementById('active-customer-name');
+    const windowCountdown = document.getElementById('window-countdown');
+    const quotaIndicator = document.getElementById('quota-indicator');
+    const messageHistory = document.getElementById('message-history');
+    const composerInput = document.getElementById('composer-input');
+    const internalToggle = document.getElementById('internal-mode-toggle');
+
+    function selectSession(el, name, countdown, quota) {
+      document.querySelectorAll('.session-row').forEach(row => {
+        row.classList.remove('bg-primary-fixed/40', 'border-primary-container');
+        row.classList.add('border-transparent');
+      });
+      el.classList.add('bg-primary-fixed/40', 'border-primary-container');
+      el.classList.remove('border-transparent');
+
+      activeCustomerName.textContent = name;
+      windowCountdown.querySelector('span:last-child').textContent = `48小时回复窗口剩余 ${countdown}`;
+      quotaIndicator.textContent = quota;
+
+      // Mobile view switch (< 640px)
+      if (window.innerWidth < 640) {
+        sessionListPane.classList.add('hidden');
+        conversationAndRail.classList.remove('hidden');
+        conversationAndRail.classList.add('flex');
+      }
+    }
+
+    function backToSessionList() {
+      sessionListPane.classList.remove('hidden');
+      conversationAndRail.classList.add('hidden');
+      conversationAndRail.classList.remove('flex');
+    }
+
+    function sendMessage() {
+      const text = composerInput.value.trim();
+      if (!text) return;
+
+      const isInternal = internalToggle.checked;
+      const msgWrapper = document.createElement('div');
+      msgWrapper.className = 'flex items-start justify-end gap-space-sm max-w-[82%] self-end';
+
+      const bubbleClass = isInternal
+        ? 'px-3.5 py-2.5 rounded-xl rounded-tr-none bg-tertiary-fixed/50 border border-tertiary-fixed-dim text-body-md font-body-md text-on-surface'
+        : 'px-3.5 py-2.5 rounded-xl rounded-tr-none bg-primary-fixed/50 border border-primary-fixed-dim text-body-md font-body-md text-on-surface';
+
+      const tagLabel = isInternal ? '企微内部消息 · 刚刚' : '刚刚 · 陈思远';
+
+      msgWrapper.innerHTML = `
+        <div class="flex flex-col items-end gap-1">
+          <div class="${bubbleClass}">${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+          <span class="font-body-sm text-body-sm text-outline">${tagLabel}</span>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-secondary text-on-secondary flex items-center justify-center font-label-md text-label-md shrink-0">陈</div>
+      `;
+
+      messageHistory.appendChild(msgWrapper);
+      composerInput.value = '';
+      messageHistory.scrollTop = messageHistory.scrollHeight;
+    }
+
+    composerInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+  </script>
+</body></html>

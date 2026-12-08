@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>客户档案 - 企微SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed": "#001f29",
+            "inverse-surface": "#2d3135",
+            "outline": "#747686",
+            "on-tertiary": "#ffffff",
+            "on-background": "#181c20",
+            "on-error": "#ffffff",
+            "on-primary-fixed": "#00164d",
+            "surface-bright": "#f7f9fe",
+            "tertiary-container": "#006983",
+            "primary": "#003db0",
+            "on-error-container": "#93000a",
+            "surface-variant": "#dfe3e8",
+            "surface-container-highest": "#dfe3e8",
+            "on-primary-fixed-variant": "#003cad",
+            "surface-container": "#ebeef3",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#434654",
+            "surface-dim": "#d7dadf",
+            "secondary-fixed-dim": "#b9c7e6",
+            "on-secondary-fixed": "#0d1b33",
+            "primary-fixed": "#dce1ff",
+            "surface-container-low": "#f1f4f9",
+            "surface": "#f7f9fe",
+            "secondary": "#515f7a",
+            "on-primary-container": "#d2daff",
+            "on-surface": "#181c20",
+            "on-secondary-container": "#54617c",
+            "on-secondary": "#ffffff",
+            "tertiary-fixed-dim": "#81d1f0",
+            "surface-container-high": "#e5e8ed",
+            "primary-fixed-dim": "#b5c4ff",
+            "on-tertiary-container": "#a5e5ff",
+            "error-container": "#ffdad6",
+            "outline-variant": "#c3c5d7",
+            "secondary-fixed": "#d7e2ff",
+            "surface-tint": "#1d53d4",
+            "secondary-container": "#cfddfd",
+            "surface-container-lowest": "#ffffff",
+            "on-primary": "#ffffff",
+            "tertiary": "#004f64",
+            "on-secondary-fixed-variant": "#3a4761",
+            "tertiary-fixed": "#b9eaff",
+            "primary-container": "#2055d6",
+            "inverse-primary": "#b5c4ff",
+            "background": "#f7f9fe",
+            "inverse-on-surface": "#eef1f6",
+            "on-tertiary-fixed-variant": "#004d62"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "gutter": "1rem",
+            "margin-desktop": "1.5rem",
+            "margin": "1rem",
+            "gutter-desktop": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex min-h-screen w-full">
+<!-- SideNavBar -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen px-space-md py-space-lg shrink-0 sticky top-0">
+<div class="flex flex-col gap-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">hub</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</span>
+<span class="font-body-sm text-body-sm text-outline-variant truncate">企业内部工作区</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-md py-space-sm pr-space-md rounded-r-lg text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-surface-container-high/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">group</span>
+<span class="font-label-md text-label-md">客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-space-sm pr-space-md rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">assignment</span>
+<span class="font-label-md text-label-md">工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-space-sm pr-space-md rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">database</span>
+<span class="font-label-md text-label-md">内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-space-sm pr-space-md rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-label-md text-label-md">系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Workspace Operator -->
+<div class="flex items-center gap-space-md px-space-sm pt-space-md border-t border-outline/30">
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-label-sm text-label-sm shrink-0">
+          陈
+        </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-inverse-on-surface truncate">陈静</span>
+<span class="font-body-sm text-body-sm text-outline-variant truncate">运营主管</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Column -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14 sticky z-20">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant">客户运营</span>
+<span class="font-label-md text-label-md text-outline">/</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">客户档案</span>
+</div>
+<div class="flex items-center gap-space-md">
+<button class="flex items-center gap-space-xs px-space-sm py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined">logout</span>
+<span class="font-label-md text-label-md">退出</span>
+</button>
+</div>
+</header>
+<!-- Workspace Canvas -->
+<main class="flex-1 p-margin-desktop flex flex-col gap-space-lg max-w-[1600px] w-full mx-auto">
+<!-- Page Heading -->
+<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-space-md">
+<div class="flex flex-col gap-space-xs">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">客户档案</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">管理企业微信外部联系人资产、分组标签与联系许可状态</p>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<button class="h-9 px-space-lg rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150 flex items-center gap-space-sm" type="button">
+<span class="material-symbols-outlined">download</span>
+<span>导出筛选结果</span>
+</button>
+<button class="h-9 px-space-lg rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150 flex items-center gap-space-sm" type="button">
+<span class="material-symbols-outlined">sync</span>
+<span>同步客户</span>
+</button>
+</div>
+</div>
+<!-- Filter Bar -->
+<section aria-label="筛选条件" class="bg-surface-container-lowest border border-outline-variant rounded-lg p-space-lg flex flex-col gap-space-md">
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-space-md items-center">
+<!-- Search Input -->
+<div class="lg:col-span-4 relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-fixed" id="searchInput" placeholder="昵称/备注/渠道ID" type="text"/>
+</div>
+<!-- Group Dropdown -->
+<div class="lg:col-span-2">
+<select class="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-fixed" id="groupSelect">
+<option value="">全部分组</option>
+<option value="华东核心客户">华东核心客户</option>
+<option value="高潜线索池">高潜线索池</option>
+<option value="已成交复购">已成交复购</option>
+<option value="待分配跟进">待分配跟进</option>
+</select>
+</div>
+<!-- Permission Status Dropdown -->
+<div class="lg:col-span-2">
+<select class="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-fixed" id="permissionSelect">
+<option value="">全部许可状态</option>
+<option value="许可正常">许可正常</option>
+<option value="已撤回">已撤回</option>
+</select>
+</div>
+<!-- Follow-up Member Dropdown -->
+<div class="lg:col-span-3">
+<select class="w-full h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-fixed" id="memberSelect">
+<option value="">全部跟进成员</option>
+<option value="陈静">陈静</option>
+<option value="林志远">林志远</option>
+<option value="王海涛">王海涛</option>
+<option value="周敏">周敏</option>
+</select>
+</div>
+<!-- Reset Ghost Button -->
+<div class="lg:col-span-1 flex justify-end">
+<button class="h-9 px-space-md rounded-lg text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" id="resetBtn" type="button">
+                重置
+              </button>
+</div>
+</div>
+<!-- Tag Multi-select Chips -->
+<div class="flex flex-wrap items-center gap-space-sm pt-space-xs border-t border-outline-variant/50">
+<span class="font-label-sm text-label-sm text-on-surface-variant mr-space-xs">标签筛选：</span>
+<button class="tag-chip h-7 px-space-md rounded-full border border-primary-container bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm transition-colors duration-150" data-active="true" type="button">
+              高意向
+            </button>
+<button class="tag-chip h-7 px-space-md rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm transition-colors duration-150" data-active="false" type="button">
+              VIP客户
+            </button>
+<button class="tag-chip h-7 px-space-md rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm transition-colors duration-150" data-active="false" type="button">
+              企微好友
+            </button>
+<button class="tag-chip h-7 px-space-md rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm transition-colors duration-150" data-active="false" type="button">
+              待跟进
+            </button>
+</div>
+</section>
+<!-- Result Count Line -->
+<div class="flex items-center justify-between px-space-xs">
+<p class="font-body-sm text-body-sm text-on-surface-variant">筛选结果 <span class="font-semibold text-on-surface">128</span> 位客户</p>
+</div>
+<!-- Batch Action Bar -->
+<div class="bg-primary-fixed border border-primary-fixed-dim rounded-lg px-space-lg py-space-sm flex flex-wrap items-center justify-between gap-space-md" id="batchActionBar">
+<div class="flex items-center gap-space-md">
+<span class="material-symbols-outlined text-primary">check_box</span>
+<span class="font-label-md text-label-md text-on-primary-fixed">已选择 <span id="selectedCount">2</span> 位客户</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150" type="button">
+              打标签
+            </button>
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150" type="button">
+              移动分组
+            </button>
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150" type="button">
+              派发工单
+            </button>
+<button class="h-8 px-space-md rounded-lg text-on-primary-fixed-variant font-label-md text-label-md hover:bg-primary-fixed-dim/50 transition-colors duration-150" id="clearSelectionBtn" type="button">
+              取消
+            </button>
+</div>
+</div>
+<!-- Data Table Container -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant">
+<th class="w-12 py-space-md pl-space-lg pr-space-sm">
+<input aria-label="全选" class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" id="selectAllCheckbox" type="checkbox"/>
+</th>
+<th class="py-space-md px-space-md font-label-sm text-label-sm text-on-surface-variant">客户</th>
+<th class="py-space-md px-space-md font-label-sm text-label-sm text-on-surface-variant">渠道身份</th>
+<th class="py-space-md px-space-md font-label-sm text-label-sm text-on-surface-variant">跟进成员</th>
+<th class="py-space-md px-space-md font-label-sm text-label-sm text-on-surface-variant">标签</th>
+<th class="py-space-md px-space-md font-label-sm text-label-sm text-on-surface-variant">联系许可</th>
+<th class="py-space-md px-space-md font-label-sm text-label-sm text-on-surface-variant">最近互动时间</th>
+<th class="py-space-md pl-space-md pr-space-lg font-label-sm text-label-sm text-on-surface-variant text-right">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60">
+<!-- Row 1 (Checked) -->
+<tr class="bg-primary-fixed/20 hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 陈思远" checked="" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">陈</div>
+<span class="font-label-md text-label-md text-on-surface">陈思远</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_8829104</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">陈静</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">VIP客户</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">高意向</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">今天 11:20</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 2 (Checked) -->
+<tr class="bg-primary-fixed/20 hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 林婉清" checked="" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">林</div>
+<span class="font-label-md text-label-md text-on-surface">林婉清</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">抖音</span>
+<span class="font-code-md text-code-md text-on-surface-variant">dy_394812</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">林志远</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">华东区</span>
+<span class="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">已成交</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">昨天 16:45</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 张伟明" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">张</div>
+<span class="font-label-md text-label-md text-on-surface">张伟明</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_7741209</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">王海涛</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">潜在复购</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                      已撤回
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">2025-05-12 14:30</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 王雅婷" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">王</div>
+<span class="font-label-md text-label-md text-on-surface">王雅婷</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_6510293</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">周敏</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">VIP客户</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">华东区</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">今天 09:42</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 李浩然" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">李</div>
+<span class="font-label-md text-label-md text-on-surface">李浩然</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">抖音</span>
+<span class="font-code-md text-code-md text-on-surface-variant">dy_512098</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">陈静</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">高意向</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">2025-05-11 18:15</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 6 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 赵雪琪" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">赵</div>
+<span class="font-label-md text-label-md text-on-surface">赵雪琪</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_4490182</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">林志远</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">已成交</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">潜在复购</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">昨天 10:05</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 7 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 刘子轩" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">刘</div>
+<span class="font-label-md text-label-md text-on-surface">刘子轩</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_3301928</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">王海涛</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">华东区</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                      已撤回
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">2025-05-09 15:20</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 8 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 周梦琪" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">周</div>
+<span class="font-label-md text-label-md text-on-surface">周梦琪</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">抖音</span>
+<span class="font-code-md text-code-md text-on-surface-variant">dy_887123</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">周敏</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">VIP客户</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">高意向</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">今天 10:15</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 9 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 吴俊杰" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">吴</div>
+<span class="font-label-md text-label-md text-on-surface">吴俊杰</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_2291847</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">陈静</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">已成交</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">2025-05-10 09:10</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 10 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 郑心怡" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">郑</div>
+<span class="font-label-md text-label-md text-on-surface">郑心怡</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_1928374</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">林志远</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">潜在复购</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">华东区</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">昨天 14:12</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 11 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 孙宇航" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">孙</div>
+<span class="font-label-md text-label-md text-on-surface">孙宇航</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">抖音</span>
+<span class="font-code-md text-code-md text-on-surface-variant">dy_665412</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">王海涛</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">高意向</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">2025-05-08 11:50</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+<!-- Row 12 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150">
+<td class="py-space-md pl-space-lg pr-space-sm">
+<input aria-label="选择 马丽娜" class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">马</div>
+<span class="font-label-md text-label-md text-on-surface">马丽娜</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">企微</span>
+<span class="font-code-md text-code-md text-on-surface-variant">wm_9012384</span>
+</div>
+</td>
+<td class="py-space-md px-space-md font-body-md text-body-md text-on-surface">周敏</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-wrap gap-space-xs">
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">VIP客户</span>
+<span class="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">已成交</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      许可正常
+                    </span>
+</td>
+<td class="py-space-md px-space-md font-body-sm text-body-sm text-on-surface-variant">今天 08:55</td>
+<td class="py-space-md pl-space-md pr-space-lg text-right">
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">查看</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination -->
+<div class="px-space-lg py-space-md border-t border-outline-variant flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md bg-surface-container-lowest">
+<div class="flex items-center gap-space-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant">共 128 条</span>
+<select class="h-8 px-2 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container">
+<option>20 条/页</option>
+<option>50 条/页</option>
+<option>100 条/页</option>
+</select>
+</div>
+<nav aria-label="分页" class="flex items-center gap-space-xs">
+<button aria-label="上一页" class="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low flex items-center justify-center transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">chevron_left</span>
+</button>
+<button class="w-8 h-8 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center" type="button">1</button>
+<button class="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low font-label-md text-label-md flex items-center justify-center transition-colors duration-150" type="button">2</button>
+<button class="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low font-label-md text-label-md flex items-center justify-center transition-colors duration-150" type="button">3</button>
+<span class="px-space-xs font-body-sm text-body-sm text-outline">...</span>
+<button class="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low font-label-md text-label-md flex items-center justify-center transition-colors duration-150" type="button">7</button>
+<button aria-label="下一页" class="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low flex items-center justify-center transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">chevron_right</span>
+</button>
+</nav>
+</div>
+</section>
+</main>
+</div>
+</div>
+<script>
+    (function () {
+      const checkboxes = document.querySelectorAll('.row-checkbox');
+      const selectAll = document.getElementById('selectAllCheckbox');
+      const batchBar = document.getElementById('batchActionBar');
+      const selectedCountEl = document.getElementById('selectedCount');
+      const clearBtn = document.getElementById('clearSelectionBtn');
+      const tagChips = document.querySelectorAll('.tag-chip');
+      const resetBtn = document.getElementById('resetBtn');
+
+      function updateBatchBar() {
+        const checked = Array.from(checkboxes).filter(cb => cb.checked);
+        selectedCountEl.textContent = checked.length;
+        if (checked.length > 0) {
+          batchBar.classList.remove('hidden');
+        } else {
+          batchBar.classList.add('hidden');
+        }
+        checkboxes.forEach(cb => {
+          const row = cb.closest('tr');
+          if (cb.checked) {
+            row.classList.add('bg-primary-fixed/20');
+          } else {
+            row.classList.remove('bg-primary-fixed/20');
+          }
+        });
+        selectAll.checked = checked.length === checkboxes.length;
+        selectAll.indeterminate = checked.length > 0 && checked.length < checkboxes.length;
+      }
+
+      checkboxes.forEach(cb => cb.addEventListener('change', updateBatchBar));
+
+      selectAll.addEventListener('change', () => {
+        checkboxes.forEach(cb => {
+          cb.checked = selectAll.checked;
+        });
+        updateBatchBar();
+      });
+
+      clearBtn.addEventListener('click', () => {
+        checkboxes.forEach(cb => {
+          cb.checked = false;
+        });
+        updateBatchBar();
+      });
+
+      tagChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          const isActive = chip.getAttribute('data-active') === 'true';
+          chip.setAttribute('data-active', String(!isActive));
+          if (!isActive) {
+            chip.className = 'tag-chip h-7 px-space-md rounded-full border border-primary-container bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm transition-colors duration-150';
+          } else {
+            chip.className = 'tag-chip h-7 px-space-md rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm transition-colors duration-150';
+          }
+        });
+      });
+
+      resetBtn.addEventListener('click', () => {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('groupSelect').value = '';
+        document.getElementById('permissionSelect').value = '';
+        document.getElementById('memberSelect').value = '';
+        tagChips.forEach(chip => {
+          chip.setAttribute('data-active', 'false');
+          chip.className = 'tag-chip h-7 px-space-md rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm transition-colors duration-150';
+        });
+      });
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+<title>企微移动端 H5 · 工单详情</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-highest": "#dfe3e8",
+            "on-tertiary-fixed": "#001f29",
+            "primary-fixed-dim": "#b5c4ff",
+            "surface-dim": "#d7dadf",
+            "error": "#ba1a1a",
+            "on-secondary-container": "#54617c",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed": "#00164d",
+            "inverse-primary": "#b5c4ff",
+            "background": "#f7f9fe",
+            "secondary-fixed": "#d7e2ff",
+            "on-secondary-fixed": "#0d1b33",
+            "on-tertiary-fixed-variant": "#004d62",
+            "tertiary-container": "#006983",
+            "primary": "#003db0",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed-variant": "#003cad",
+            "surface-container-low": "#f1f4f9",
+            "on-tertiary": "#ffffff",
+            "surface-container": "#ebeef3",
+            "on-tertiary-container": "#a5e5ff",
+            "secondary": "#515f7a",
+            "on-surface-variant": "#434654",
+            "on-secondary-fixed-variant": "#3a4761",
+            "surface-bright": "#f7f9fe",
+            "tertiary-fixed-dim": "#81d1f0",
+            "on-surface": "#181c20",
+            "inverse-on-surface": "#eef1f6",
+            "tertiary-fixed": "#b9eaff",
+            "on-background": "#181c20",
+            "on-primary-container": "#d2daff",
+            "inverse-surface": "#2d3135",
+            "outline": "#747686",
+            "on-error": "#ffffff",
+            "on-primary": "#ffffff",
+            "secondary-container": "#cfddfd",
+            "surface-container-high": "#e5e8ed",
+            "surface": "#f7f9fe",
+            "error-container": "#ffdad6",
+            "primary-container": "#2055d6",
+            "primary-fixed": "#dce1ff",
+            "on-error-container": "#93000a",
+            "surface-variant": "#dfe3e8",
+            "secondary-fixed-dim": "#b9c7e6",
+            "outline-variant": "#c3c5d7",
+            "surface-tint": "#1d53d4",
+            "tertiary": "#004f64"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "0.75rem",
+            "space-xl": "1.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "gutter-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "margin": "1rem",
+            "space-lg": "1rem",
+            "margin-desktop": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "code-md": ["JetBrains Mono"],
+            "label-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Inter"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+    body {
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col">
+<!-- 1. Sticky Top Header -->
+<header class="sticky top-0 z-40 bg-surface-container-lowest/95 backdrop-blur-sm shadow-sm px-2 py-1.5 flex items-center justify-between">
+<button aria-label="返回" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-on-surface hover:bg-surface-container-low active:scale-95 transition-all" onclick="history.back()" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm font-bold text-on-surface tracking-tight">工单详情</h1>
+<button aria-label="更多操作" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined">more_vert</span>
+</button>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-4 py-4 space-y-3 pb-28">
+<!-- 2. Ticket Summary Card -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 p-4 space-y-3">
+<div class="space-y-2">
+<h2 class="font-headline-md text-headline-md text-on-surface">客诉安抚-林晓萌</h2>
+<div class="flex flex-wrap items-center gap-2">
+<span class="inline-flex items-center h-6 px-2 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">
+            客诉处理
+          </span>
+<span class="inline-flex items-center gap-1 h-6 px-2 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+            P0 紧急
+          </span>
+<span class="inline-flex items-center gap-1 h-6 px-2 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+            待处理
+          </span>
+</div>
+</div>
+<!-- SLA Countdown Warning -->
+<div class="bg-error-container/50 border border-error/20 rounded-lg px-3 py-2 flex items-center gap-2">
+<span class="material-symbols-outlined text-error" style="font-variation-settings: 'FILL' 1;">warning</span>
+<span class="font-label-md text-label-md text-on-error-container">SLA 剩余 00:18:45 · 即将超时</span>
+</div>
+<!-- Metadata Footer -->
+<div class="pt-2 border-t border-outline-variant/40 flex flex-wrap items-center justify-between gap-2 font-body-sm text-body-sm text-on-surface-variant">
+<span>创建人：陈思远</span>
+<span class="font-code-md text-code-md">创建时间：2025-05-14 14:20</span>
+</div>
+</section>
+<!-- 3. Customer Section Card -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 p-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-full bg-primary-fixed text-on-primary-fixed-variant flex items-center justify-center font-headline-sm text-headline-sm shrink-0">
+          林
+        </div>
+<div class="min-w-0 space-y-0.5">
+<div class="font-headline-sm text-headline-sm text-on-surface truncate">林晓萌</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant truncate">跟进人：陈思远</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant truncate">分组：华东高净值客户组</div>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="快速致电" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-surface-container-low text-primary hover:bg-primary-fixed/60 active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined">call</span>
+</button>
+<button aria-label="客户档案" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-surface-container-low text-on-surface-variant hover:bg-surface-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</section>
+<!-- 4. Content Card -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 p-4 space-y-3">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">工单内容</h3>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+        客户反馈企业版年付对公转账与专票开具问题多次咨询未获明确答复，情绪较为焦急。请立即联系客户致歉，同步对公账户信息及专票开具流程，并发送补偿优惠券以完成客诉安抚。
+      </p>
+<!-- Attached Approved Materials -->
+<div class="flex flex-wrap gap-2 pt-1">
+<button class="min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface hover:bg-surface-container active:scale-98 transition-all" type="button">
+<span class="material-symbols-outlined text-primary">description</span>
+<span class="font-label-md text-label-md">致歉函模板_v2.pdf</span>
+</button>
+<button class="min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface hover:bg-surface-container active:scale-98 transition-all" type="button">
+<span class="material-symbols-outlined text-tertiary">image</span>
+<span class="font-label-md text-label-md">补偿优惠券说明.png</span>
+</button>
+</div>
+<!-- Source Message Quote -->
+<div class="bg-surface-container-low border-l-2 border-primary-container rounded-r-lg p-3 space-y-1">
+<div class="font-label-sm text-label-sm text-on-surface-variant">来自微信客服会话 · 林晓萌</div>
+<p class="font-body-sm text-body-sm text-on-surface leading-relaxed">
+          “请问企业版年付支持对公转账开专票吗？上次沟通的反馈一直没收到回复。”
+        </p>
+</div>
+</section>
+<!-- 5. Progress Card -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 p-4 space-y-4">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">处理进度</h3>
+<div class="flex items-start justify-between relative">
+<!-- Step 1: 派发 (Completed) -->
+<div class="flex flex-col items-center text-center flex-1 z-10">
+<div class="w-6 h-6 rounded-full bg-primary-fixed text-primary flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-size: 16px; font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<span class="mt-1.5 font-label-sm text-label-sm text-on-surface">派发</span>
+<span class="mt-0.5 font-code-md text-[10px] text-on-surface-variant">05-14 14:20</span>
+</div>
+<!-- Connector 1-2 -->
+<div class="h-0.5 bg-primary flex-1 mt-3 -mx-3"></div>
+<!-- Step 2: 成员确认 (Current) -->
+<div class="flex flex-col items-center text-center flex-1 z-10">
+<div class="w-6 h-6 rounded-full bg-primary-container text-on-primary flex items-center justify-center ring-4 ring-primary-fixed">
+<span class="w-2 h-2 rounded-full bg-on-primary"></span>
+</div>
+<span class="mt-1.5 font-label-sm text-label-sm text-primary font-bold">成员确认</span>
+</div>
+<!-- Connector 2-3 -->
+<div class="h-0.5 bg-surface-container-highest flex-1 mt-3 -mx-3"></div>
+<!-- Step 3: 已发送 (Upcoming) -->
+<div class="flex flex-col items-center text-center flex-1 z-10">
+<div class="w-6 h-6 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center">
+<span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+</div>
+<span class="mt-1.5 font-label-sm text-label-sm text-on-surface-variant">已发送</span>
+</div>
+<!-- Connector 3-4 -->
+<div class="h-0.5 bg-surface-container-highest flex-1 mt-3 -mx-3"></div>
+<!-- Step 4: 审核 (Upcoming) -->
+<div class="flex flex-col items-center text-center flex-1 z-10">
+<div class="w-6 h-6 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center">
+<span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+</div>
+<span class="mt-1.5 font-label-sm text-label-sm text-on-surface-variant">审核</span>
+</div>
+<!-- Connector 4-5 -->
+<div class="h-0.5 bg-surface-container-highest flex-1 mt-3 -mx-3"></div>
+<!-- Step 5: 完成 (Upcoming) -->
+<div class="flex flex-col items-center text-center flex-1 z-10">
+<div class="w-6 h-6 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center">
+<span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+</div>
+<span class="mt-1.5 font-label-sm text-label-sm text-on-surface-variant">完成</span>
+</div>
+</div>
+</section>
+</main>
+<!-- 6. Fixed Action Bottom Bar -->
+<footer class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-sm shadow-[0_-4px_16px_-2px_rgba(20,34,58,0.06)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
+<button class="min-h-[44px] flex-1 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low active:scale-98 transition-all" id="open-reject-btn" type="button">
+      申请驳回
+    </button>
+<button class="min-h-[44px] flex-1 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary active:scale-98 transition-all" type="button">
+      开始处理
+    </button>
+</footer>
+<!-- Reject Bottom-Sheet Modal -->
+<div aria-hidden="true" class="fixed inset-0 z-50 hidden" id="reject-modal">
+<div class="absolute inset-0 bg-on-surface/35 backdrop-blur-[2px] transition-opacity" id="reject-backdrop"></div>
+<div class="absolute bottom-0 left-0 right-0 bg-surface-container-lowest rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl space-y-4">
+<div class="w-10 h-1 bg-outline-variant/60 rounded-full mx-auto"></div>
+<div class="flex items-center justify-between">
+<h4 class="font-headline-sm text-headline-sm text-on-surface">申请驳回</h4>
+<button aria-label="关闭" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low" id="close-reject-btn" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<!-- Quick Reason Chips -->
+<div class="space-y-2">
+<div class="font-label-sm text-label-sm text-on-surface-variant">快捷原因</div>
+<div class="flex flex-wrap gap-2">
+<button class="quick-reason-chip min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline-variant/60 font-body-sm text-body-sm text-on-surface hover:bg-primary-fixed/40" type="button">客户信息有误</button>
+<button class="quick-reason-chip min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline-variant/60 font-body-sm text-body-sm text-on-surface hover:bg-primary-fixed/40" type="button">非本人跟进客户</button>
+<button class="quick-reason-chip min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline-variant/60 font-body-sm text-body-sm text-on-surface hover:bg-primary-fixed/40" type="button">需跨部门协同</button>
+<button class="quick-reason-chip min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline-variant/60 font-body-sm text-body-sm text-on-surface hover:bg-primary-fixed/40" type="button">重复工单</button>
+</div>
+</div>
+<!-- Mandatory Reason Textarea -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="reject-reason">
+          驳回原因（必填）<span class="text-error">*</span>
+</label>
+<textarea class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-2 focus:ring-primary-container/20" id="reject-reason" placeholder="请详细说明驳回原因，以便流转至对应负责人..." rows="3"></textarea>
+</div>
+<!-- Modal Actions -->
+<div class="flex items-center gap-3 pt-1">
+<button class="min-h-[44px] flex-1 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low" id="cancel-reject-btn" type="button">
+          取消
+        </button>
+<button class="min-h-[44px] flex-1 rounded-lg bg-error text-on-error font-label-md text-label-md hover:opacity-90" id="confirm-reject-btn" type="button">
+          确认驳回
+        </button>
+</div>
+</div>
+</div>
+<script>
+    const rejectModal = document.getElementById('reject-modal');
+    const openRejectBtn = document.getElementById('open-reject-btn');
+    const closeRejectBtn = document.getElementById('close-reject-btn');
+    const cancelRejectBtn = document.getElementById('cancel-reject-btn');
+    const rejectBackdrop = document.getElementById('reject-backdrop');
+    const rejectTextarea = document.getElementById('reject-reason');
+    const quickChips = document.querySelectorAll('.quick-reason-chip');
+
+    function toggleRejectModal(show) {
+      rejectModal.classList.toggle('hidden', !show);
+      rejectModal.setAttribute('aria-hidden', String(!show));
+    }
+
+    openRejectBtn.addEventListener('click', () => toggleRejectModal(true));
+    closeRejectBtn.addEventListener('click', () => toggleRejectModal(false));
+    cancelRejectBtn.addEventListener('click', () => toggleRejectModal(false));
+    rejectBackdrop.addEventListener('click', () => toggleRejectModal(false));
+
+    quickChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const text = chip.textContent.trim();
+        rejectTextarea.value = rejectTextarea.value ? `${rejectTextarea.value}；${text}` : text;
+        rejectTextarea.focus();
+      });
+    });
+  </script>
+</body></html>

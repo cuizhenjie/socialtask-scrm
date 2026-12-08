@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>跟进记录 - 企微SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "outline": "#747686",
+            "on-secondary-container": "#54617c",
+            "surface-container": "#ebeef3",
+            "error": "#ba1a1a",
+            "tertiary-fixed": "#b9eaff",
+            "secondary": "#515f7a",
+            "on-primary": "#ffffff",
+            "on-primary-container": "#d2daff",
+            "on-secondary-fixed-variant": "#3a4761",
+            "tertiary-container": "#006983",
+            "primary": "#003db0",
+            "surface-container-low": "#f1f4f9",
+            "secondary-container": "#cfddfd",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#dce1ff",
+            "on-tertiary": "#ffffff",
+            "on-primary-fixed": "#00164d",
+            "surface-bright": "#f7f9fe",
+            "inverse-primary": "#b5c4ff",
+            "surface-variant": "#dfe3e8",
+            "on-surface": "#181c20",
+            "on-error": "#ffffff",
+            "tertiary": "#004f64",
+            "on-tertiary-fixed": "#001f29",
+            "surface-container-highest": "#dfe3e8",
+            "surface-container-high": "#e5e8ed",
+            "on-background": "#181c20",
+            "tertiary-fixed-dim": "#81d1f0",
+            "surface": "#f7f9fe",
+            "on-secondary-fixed": "#0d1b33",
+            "on-primary-fixed-variant": "#003cad",
+            "inverse-surface": "#2d3135",
+            "background": "#f7f9fe",
+            "surface-container-lowest": "#ffffff",
+            "error-container": "#ffdad6",
+            "secondary-fixed-dim": "#b9c7e6",
+            "surface-dim": "#d7dadf",
+            "primary-fixed-dim": "#b5c4ff",
+            "inverse-on-surface": "#eef1f6",
+            "outline-variant": "#c3c5d7",
+            "surface-tint": "#1d53d4",
+            "on-surface-variant": "#434654",
+            "primary-container": "#2055d6",
+            "on-tertiary-container": "#a5e5ff",
+            "secondary-fixed": "#d7e2ff",
+            "on-tertiary-fixed-variant": "#004d62"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin-desktop": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1rem",
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "gutter-desktop": "1.5rem",
+            "gutter": "1rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "code-md": ["JetBrains Mono"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "body-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    /* Custom subtle scrollbar for high-density enterprise workspace */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c3c5d7;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #747686;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex h-screen w-full overflow-hidden">
+<!-- Left Dark Sidebar (SideNavBar) -->
+<aside class="hidden md:flex flex-col justify-between h-screen w-60 shrink-0 bg-inverse-surface px-space-md py-space-lg select-none">
+<div class="flex flex-col gap-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm pt-space-xs">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary font-headline-sm text-headline-sm shrink-0">
+            企
+          </div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm text-inverse-on-surface tracking-tight truncate">企微SCRM</span>
+<span class="font-body-sm text-body-sm text-outline-variant truncate">企业内部工作区</span>
+</div>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="主导航" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-r-lg text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-on-surface/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span class="font-label-md text-label-md">客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-lg text-outline-variant pl-3 hover:bg-surface-variant/10 hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">assignment</span>
+<span class="font-label-md text-label-md">工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-lg text-outline-variant pl-3 hover:bg-surface-variant/10 hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">database</span>
+<span class="font-label-md text-label-md">内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-lg text-outline-variant pl-3 hover:bg-surface-variant/10 hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="font-label-md text-label-md">系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Info -->
+<div class="pt-space-md border-t border-outline/30 px-space-sm">
+<div class="flex items-center gap-space-md py-space-xs">
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">
+            陈静
+          </div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-inverse-on-surface truncate">陈静 · 客户成功</span>
+<span class="font-body-sm text-body-sm text-outline-variant truncate">华东大区一组</span>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+<!-- TopNavBar -->
+<header class="h-14 shrink-0 bg-surface-container-lowest flex items-center justify-between px-margin-desktop shadow-[0_1px_2px_rgba(24,28,32,0.04)] z-20">
+<!-- Breadcrumb -->
+<div class="flex items-center gap-space-sm">
+<span class="font-body-md text-body-md text-on-surface-variant">客户运营</span>
+<span class="text-outline-variant">/</span>
+<span class="font-label-md text-label-md text-on-surface font-semibold">跟进记录</span>
+</div>
+<!-- Right Workspace Indicator & Logout -->
+<div class="flex items-center gap-space-lg">
+<div class="hidden sm:flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span class="font-label-sm text-label-sm">企业内部工作区</span>
+</div>
+<button class="flex items-center gap-space-xs px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined text-[18px]">logout</span>
+<span class="font-label-md text-label-md hidden sm:inline">退出</span>
+</button>
+</div>
+</header>
+<!-- Scrollable Workspace Canvas -->
+<main class="flex-1 overflow-y-auto px-margin-desktop py-space-xl">
+<div class="max-w-5xl mx-auto flex flex-col gap-space-lg">
+<!-- Page Heading -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+<div class="flex flex-col gap-space-xs">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">跟进记录</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">跨客户全渠道跟进动态时间线与记录沉淀</p>
+</div>
+<button class="inline-flex items-center justify-center gap-space-xs h-9 px-4 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary active:bg-on-primary-fixed-variant transition-colors duration-150 shrink-0 shadow-sm" id="openModalBtn" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>新增跟进</span>
+</button>
+</div>
+<!-- Filter Row -->
+<section class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg p-space-md flex flex-col lg:flex-row items-stretch lg:items-center gap-space-md">
+<!-- Customer Search -->
+<div class="relative flex-1 min-w-[220px]">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface placeholder:text-outline font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none transition-all" id="searchInput" placeholder="搜索客户名称、企业或备注..." type="text"/>
+</div>
+<!-- Dropdowns & Date -->
+<div class="flex flex-wrap items-center gap-space-sm">
+<select class="h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none" id="memberFilter">
+<option value="all">全部跟进成员</option>
+<option value="陈静">陈静</option>
+<option value="林志远">林志远</option>
+<option value="王海涛">王海涛</option>
+<option value="周敏">周敏</option>
+</select>
+<select class="h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none" id="sourceFilter">
+<option value="all">全部来源</option>
+<option value="工单">工单</option>
+<option value="客服会话">客服会话</option>
+<option value="手动记录">手动记录</option>
+</select>
+<button class="h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md inline-flex items-center gap-space-sm hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">calendar_today</span>
+<span>近 7 天 (2025-05-12 ~ 05-14)</span>
+</button>
+</div>
+</section>
+<!-- Unified Timeline -->
+<div class="flex flex-col gap-space-xl pb-space-xl" id="timelineContainer">
+<!-- Day groups rendered by JS for clean filtering & dynamic prepend -->
+</div>
+</div>
+</main>
+</div>
+</div>
+<!-- New Follow-up Modal (新增跟进弹窗) -->
+<div aria-labelledby="modalTitle" aria-modal="true" class="fixed inset-0 z-50 hidden items-center justify-center p-4" id="followUpModal" role="dialog">
+<!-- Backdrop -->
+<div class="fixed inset-0 bg-on-surface/35 backdrop-blur-[2px] transition-opacity" id="modalBackdrop"></div>
+<!-- Modal Panel -->
+<div class="relative w-full max-w-lg bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-[0_12px_32px_-4px_rgba(20,34,58,0.12)] overflow-hidden flex flex-col">
+<!-- Header -->
+<div class="flex items-center justify-between px-space-xl py-space-lg border-b border-outline-variant/50">
+<h2 class="font-headline-sm text-headline-sm text-on-surface" id="modalTitle">新增跟进记录</h2>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" id="closeModalBtn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Form Body -->
+<form class="p-space-xl flex flex-col gap-space-lg" id="followUpForm">
+<!-- Customer Picker -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-md text-label-md text-on-surface" for="customerSelect">关联客户 <span class="text-error">*</span></label>
+<select class="h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none" id="customerSelect">
+<option data-revoked="false" value="陈思远 · 上海华辰智能科技有限公司">陈思远 · 上海华辰智能科技有限公司</option>
+<option data-revoked="true" value="张伟明 · 杭州智联云科技有限公司">张伟明 · 杭州智联云科技有限公司 (联系许可已撤回)</option>
+<option data-revoked="false" value="李雪梅 · 深圳星河生物医药有限公司">李雪梅 · 深圳星河生物医药有限公司</option>
+<option data-revoked="false" value="赵建国 · 北京中科数智科技有限公司">赵建国 · 北京中科数智科技有限公司</option>
+</select>
+</div>
+<!-- Permission-aware Warning Banner -->
+<div class="hidden rounded-lg bg-error-container/60 border border-error/30 p-space-md flex items-start gap-space-sm" id="permissionWarning">
+<span class="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5">warning</span>
+<div class="flex flex-col gap-0.5">
+<span class="font-label-md text-label-md text-on-error-container font-semibold">外部联系许可受限</span>
+<p class="font-body-sm text-body-sm text-on-error-container">该客户已撤回外部联系许可，仅支持内部记录沉淀，无法通过企微发送消息触达。</p>
+</div>
+</div>
+<!-- Source Auto-fill -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-md text-label-md text-on-surface" for="sourceSelect">跟进来源</label>
+<select class="h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none" id="sourceSelect">
+<option value="手动记录">手动记录</option>
+<option value="工单">工单 #TK-2048</option>
+<option value="客服会话">客服会话</option>
+</select>
+</div>
+<!-- Note Textarea -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-md text-label-md text-on-surface" for="noteTextarea">跟进内容 <span class="text-error">*</span></label>
+<textarea class="p-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface placeholder:text-outline font-body-md text-body-md focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 focus:outline-none resize-none" id="noteTextarea" placeholder="请输入跟进详情、客户反馈或下一步计划..." required="" rows="4"></textarea>
+</div>
+<!-- Footer Actions -->
+<div class="flex items-center justify-end gap-space-sm pt-space-sm border-t border-outline-variant/50">
+<button class="h-9 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors" id="cancelModalBtn" type="button">
+            取消
+          </button>
+<button class="h-9 px-4 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors" type="submit">
+            保存跟进记录
+          </button>
+</div>
+</form>
+</div>
+</div>
+<script>
+    // 14 realistic entries across 3 days
+    const timelineData = [
+      // 今天 · 2025-05-14 (周三) — 5 entries
+      {
+        id: 1,
+        dayKey: '2025-05-14',
+        dayLabel: '今天 · 2025-05-14 (周三)',
+        member: '陈静',
+        initials: '陈',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: '16:45',
+        customer: '陈思远 · 上海华辰智能科技有限公司',
+        source: '手动记录',
+        note: '与客户采购总监电话确认年度企业版续约方案，客户已同意 150 席位续费报价，法务正在走最终用印流程，预计本周五前完成回款。',
+        attachments: 2
+      },
+      {
+        id: 2,
+        dayKey: '2025-05-14',
+        dayLabel: '今天 · 2025-05-14 (周三)',
+        member: '林志远',
+        initials: '林',
+        avatarBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
+        time: '15:18',
+        customer: '李雪梅 · 深圳星河生物医药有限公司',
+        source: '工单',
+        note: '针对工单 #TK-2048 反馈的企微会话存档延迟问题，已协助客户排查内网代理超时配置，目前同步延迟已恢复至 3 秒以内，客户确认关闭工单。',
+        attachments: 1
+      },
+      {
+        id: 3,
+        dayKey: '2025-05-14',
+        dayLabel: '今天 · 2025-05-14 (周三)',
+        member: '王海涛',
+        initials: '王',
+        avatarBg: 'bg-secondary-container text-on-secondary-fixed',
+        time: '14:02',
+        customer: '张伟明 · 杭州智联云科技有限公司',
+        source: '手动记录',
+        note: '系统检测到该客户已撤回外部联系许可，已同步至内部合规台账。后续跟进将通过客户方指定项目接口人邮件同步，不在企微侧发起触达。',
+        attachments: 0
+      },
+      {
+        id: 4,
+        dayKey: '2025-05-14',
+        dayLabel: '今天 · 2025-05-14 (周三)',
+        member: '周敏',
+        initials: '周',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: '11:30',
+        customer: '赵建国 · 北京中科数智科技有限公司',
+        source: '客服会话',
+        note: '客户在企微客服窗口咨询私有化部署的数据加密标准，已发送《企微SCRM 私有化安全白皮书 v3.2》及等保三级资质证明文件。',
+        attachments: 2
+      },
+      {
+        id: 5,
+        dayKey: '2025-05-14',
+        dayLabel: '今天 · 2025-05-14 (周三)',
+        member: '陈静',
+        initials: '陈',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: '09:45',
+        customer: '孙志强 · 苏州工业园区精密制造有限公司',
+        source: '工单',
+        note: '财务已开具 4 月份增购席位增值税专用发票，电子发票 PDF 及快递单号已通过工单系统同步给客户财务专员。',
+        attachments: 1
+      },
+
+      // 昨天 · 2025-05-13 (周二) — 5 entries
+      {
+        id: 6,
+        dayKey: '2025-05-13',
+        dayLabel: '昨天 · 2025-05-13 (周二)',
+        member: '林志远',
+        initials: '林',
+        avatarBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
+        time: '18:10',
+        customer: '吴敏 · 广州越秀金融控股集团有限公司',
+        source: '工单',
+        note: '完成 SLA 响应时效季度复盘报告初稿，针对客户关注的敏感词拦截准确率提升至 99.4% 进行了数据说明，约定了周四上午线上汇报。',
+        attachments: 1
+      },
+      {
+        id: 7,
+        dayKey: '2025-05-13',
+        dayLabel: '昨天 · 2025-05-13 (周二)',
+        member: '周敏',
+        initials: '周',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: '16:22',
+        customer: '陈思远 · 上海华辰智能科技有限公司',
+        source: '客服会话',
+        note: '客户运营团队询问如何批量配置新员工欢迎语模板，已远程演示企微侧边栏话术库导入功能，客户表示操作顺畅。',
+        attachments: 0
+      },
+      {
+        id: 8,
+        dayKey: '2025-05-13',
+        dayLabel: '昨天 · 2025-05-13 (周二)',
+        member: '王海涛',
+        initials: '王',
+        avatarBg: 'bg-secondary-container text-on-secondary-fixed',
+        time: '14:50',
+        customer: '刘洋 · 成都天府新经济研究院',
+        source: '手动记录',
+        note: '拜访客户信息中心主任，确认二期项目新增 API 对接需求（与内部 ERP 客户主数据双向同步），预计下周输出技术评估工时。',
+        attachments: 0
+      },
+      {
+        id: 9,
+        dayKey: '2025-05-13',
+        dayLabel: '昨天 · 2025-05-13 (周二)',
+        member: '陈静',
+        initials: '陈',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: '11:15',
+        customer: '李雪梅 · 深圳星河生物医药有限公司',
+        source: '手动记录',
+        note: '跟进客户内部培训计划，已协调客户成功讲师于 5 月 20 日下午为华南区 40 名销售代表开展企微合规获客实操培训。',
+        attachments: 1
+      },
+      {
+        id: 10,
+        dayKey: '2025-05-13',
+        dayLabel: '昨天 · 2025-05-13 (周二)',
+        member: '林志远',
+        initials: '林',
+        avatarBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
+        time: '09:30',
+        customer: '赵建国 · 北京中科数智科技有限公司',
+        source: '工单',
+        note: '客户提交私有化集群节点扩容工单，已核对当前 CPU/内存水位，建议将数据库只读副本由 1 台扩充至 2 台以应对大促并发。',
+        attachments: 0
+      },
+
+      // 2025-05-12 (周一) — 4 entries
+      {
+        id: 11,
+        dayKey: '2025-05-12',
+        dayLabel: '2025-05-12 (周一)',
+        member: '王海涛',
+        initials: '王',
+        avatarBg: 'bg-secondary-container text-on-secondary-fixed',
+        time: '17:40',
+        customer: '周晓东 · 南京金陵数字科技有限公司',
+        source: '手动记录',
+        note: '发送私有化部署年度维保续费报价单（含 7×24 小时专属技术支持服务），客户反馈预算已纳入 Q2 审批池。',
+        attachments: 1
+      },
+      {
+        id: 12,
+        dayKey: '2025-05-12',
+        dayLabel: '2025-05-12 (周一)',
+        member: '周敏',
+        initials: '周',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: '15:05',
+        customer: '孙志强 · 苏州工业园区精密制造有限公司',
+        source: '客服会话',
+        note: '协助客户管理员重置离职员工客户资产继承权限，确保 320 名高意向客户已无感分配至接替销售名下。',
+        attachments: 0
+      },
+      {
+        id: 13,
+        dayKey: '2025-05-12',
+        dayLabel: '2025-05-12 (周一)',
+        member: '陈静',
+        initials: '陈',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: '11:20',
+        customer: '吴敏 · 广州越秀金融控股集团有限公司',
+        source: '工单',
+        note: '核查客户上月合规审计日志导出请求，已完成全量脱敏数据包生成并上传至客户专属 SFTP 目录。',
+        attachments: 2
+      },
+      {
+        id: 14,
+        dayKey: '2025-05-12',
+        dayLabel: '2025-05-12 (周一)',
+        member: '林志远',
+        initials: '林',
+        avatarBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
+        time: '09:12',
+        customer: '刘洋 · 成都天府新经济研究院',
+        source: '客服会话',
+        note: '解答客户关于企微群聊自动打标规则的正则匹配语法问题，提供了 3 组常用行业标签配置示例。',
+        attachments: 0
+      }
+    ];
+
+    function getSourceBadgeClass(source) {
+      if (source === '工单') return 'bg-primary-fixed text-on-primary-fixed';
+      if (source === '客服会话') return 'bg-tertiary-fixed text-on-tertiary-fixed';
+      return 'bg-surface-container text-on-surface-variant';
+    }
+
+    function renderTimeline() {
+      const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
+      const memberVal = document.getElementById('memberFilter').value;
+      const sourceVal = document.getElementById('sourceFilter').value;
+
+      const filtered = timelineData.filter(item => {
+        const matchSearch = !searchVal ||
+          item.customer.toLowerCase().includes(searchVal) ||
+          item.note.toLowerCase().includes(searchVal) ||
+          item.member.toLowerCase().includes(searchVal);
+        const matchMember = memberVal === 'all' || item.member === memberVal;
+        const matchSource = sourceVal === 'all' || item.source === sourceVal;
+        return matchSearch && matchMember && matchSource;
+      });
+
+      const container = document.getElementById('timelineContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg p-12 text-center flex flex-col items-center gap-space-sm">
+            <span class="material-symbols-outlined text-[36px] text-outline">inbox</span>
+            <p class="font-headline-sm text-headline-sm text-on-surface">暂无匹配的跟进记录</p>
+            <p class="font-body-md text-body-md text-on-surface-variant">请尝试调整搜索关键词或筛选条件</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Group by dayKey
+      const groups = [];
+      const map = new Map();
+      filtered.forEach(item => {
+        if (!map.has(item.dayKey)) {
+          const group = { dayKey: item.dayKey, dayLabel: item.dayLabel, items: [] };
+          map.set(item.dayKey, group);
+          groups.push(group);
+        }
+        map.get(item.dayKey).items.push(item);
+      });
+
+      container.innerHTML = groups.map(group => `
+        <section class="flex flex-col gap-space-md">
+          <!-- Sticky Day Header -->
+          <div class="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm py-2 flex items-center justify-between">
+            <div class="flex items-center gap-space-sm">
+              <span class="w-2 h-2 rounded-full bg-primary-container"></span>
+              <h2 class="font-label-md text-label-md text-on-surface font-semibold">${group.dayLabel}</h2>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full">${group.items.length} 条记录</span>
+          </div>
+
+          <!-- Entries -->
+          <div class="flex flex-col gap-space-md">
+            ${group.items.map(item => `
+              <article class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg p-space-lg hover:border-primary-container/50 transition-colors duration-150 flex flex-col gap-space-md">
+                <!-- Card Header -->
+                <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                  <div class="flex items-center gap-space-md">
+                    <div class="w-7 h-7 rounded-full ${item.avatarBg} flex items-center justify-center font-label-sm text-label-sm font-semibold shrink-0">
+                      ${item.initials}
+                    </div>
+                    <div class="flex items-center gap-space-sm">
+                      <span class="font-label-md text-label-md text-on-surface font-semibold">${item.member}</span>
+                      <span class="font-code-md text-code-md text-outline">${item.time}</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-space-sm">
+                    <span class="inline-flex items-center h-6 px-2 rounded text-label-sm font-label-sm ${getSourceBadgeClass(item.source)}">
+                      ${item.source}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Customer Chip -->
+                <div>
+                  <a href="#" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors">
+                    <span class="material-symbols-outlined text-[15px] text-primary">business</span>
+                    <span>${item.customer}</span>
+                    <span class="material-symbols-outlined text-[14px] text-outline">arrow_outward</span>
+                  </a>
+                </div>
+
+                <!-- Note Body -->
+                <p class="font-body-md text-body-md text-on-surface leading-relaxed">
+                  ${item.note}
+                </p>
+
+                <!-- Card Footer -->
+                <div class="flex items-center justify-between pt-space-xs border-t border-outline-variant/30">
+                  <div class="flex items-center gap-space-sm">
+                    ${item.attachments > 0 ? `
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-body-sm text-body-sm">
+                        <span class="material-symbols-outlined text-[14px]">attach_file</span>
+                        <span>${item.attachments} 个附件</span>
+                      </span>
+                    ` : ''}
+                  </div>
+                  <div class="flex items-center gap-space-md">
+                    <button type="button" class="font-label-sm text-label-sm text-on-surface-variant hover:text-primary transition-colors">查看详情</button>
+                    <button type="button" class="font-label-sm text-label-sm text-on-surface-variant hover:text-primary transition-colors">关联工单</button>
+                  </div>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        </section>
+      `).join('');
+    }
+
+    // Filter listeners
+    document.getElementById('searchInput').addEventListener('input', renderTimeline);
+    document.getElementById('memberFilter').addEventListener('change', renderTimeline);
+    document.getElementById('sourceFilter').addEventListener('change', renderTimeline);
+
+    // Modal logic
+    const modal = document.getElementById('followUpModal');
+    const openModalBtn = document.getElementById('openModalBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const cancelModalBtn = document.getElementById('cancelModalBtn');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const customerSelect = document.getElementById('customerSelect');
+    const permissionWarning = document.getElementById('permissionWarning');
+    const followUpForm = document.getElementById('followUpForm');
+
+    function openModal() {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      checkPermission();
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function checkPermission() {
+      const selectedOption = customerSelect.options[customerSelect.selectedIndex];
+      const isRevoked = selectedOption.getAttribute('data-revoked') === 'true';
+      if (isRevoked) {
+        permissionWarning.classList.remove('hidden');
+      } else {
+        permissionWarning.classList.add('hidden');
+      }
+    }
+
+    openModalBtn.addEventListener('click', openModal);
+    closeModalBtn.addEventListener('click', closeModal);
+    cancelModalBtn.addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', closeModal);
+    customerSelect.addEventListener('change', checkPermission);
+
+    followUpForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const note = document.getElementById('noteTextarea').value.trim();
+      if (!note) return;
+
+      const customer = customerSelect.value;
+      const source = document.getElementById('sourceSelect').value;
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      timelineData.unshift({
+        id: Date.now(),
+        dayKey: '2025-05-14',
+        dayLabel: '今天 · 2025-05-14 (周三)',
+        member: '陈静',
+        initials: '陈',
+        avatarBg: 'bg-primary-fixed text-on-primary-fixed',
+        time: timeStr,
+        customer: customer,
+        source: source,
+        note: note,
+        attachments: 0
+      });
+
+      document.getElementById('noteTextarea').value = '';
+      closeModal();
+      renderTimeline();
+    });
+
+    // Initial render
+    renderTimeline();
+  </script>
+</body></html>

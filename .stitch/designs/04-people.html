@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>企微组织架构 - 企微SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#006983",
+            "surface-container-lowest": "#ffffff",
+            "secondary-container": "#cfddfd",
+            "on-primary-container": "#d2daff",
+            "inverse-primary": "#b5c4ff",
+            "on-background": "#181c20",
+            "on-tertiary-fixed-variant": "#004d62",
+            "surface": "#f7f9fe",
+            "outline": "#747686",
+            "on-surface": "#181c20",
+            "inverse-surface": "#2d3135",
+            "error": "#ba1a1a",
+            "surface-container-highest": "#dfe3e8",
+            "surface-bright": "#f7f9fe",
+            "primary-fixed": "#dce1ff",
+            "tertiary-fixed-dim": "#81d1f0",
+            "secondary-fixed": "#d7e2ff",
+            "on-secondary-fixed": "#0d1b33",
+            "on-primary-fixed": "#00164d",
+            "on-tertiary-fixed": "#001f29",
+            "outline-variant": "#c3c5d7",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#b5c4ff",
+            "on-secondary": "#ffffff",
+            "background": "#f7f9fe",
+            "secondary": "#515f7a",
+            "primary": "#003db0",
+            "surface-container-low": "#f1f4f9",
+            "primary-container": "#2055d6",
+            "surface-dim": "#d7dadf",
+            "on-primary": "#ffffff",
+            "surface-variant": "#dfe3e8",
+            "on-secondary-container": "#54617c",
+            "inverse-on-surface": "#eef1f6",
+            "on-surface-variant": "#434654",
+            "surface-tint": "#1d53d4",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#b9eaff",
+            "on-primary-fixed-variant": "#003cad",
+            "tertiary": "#004f64",
+            "surface-container-high": "#e5e8ed",
+            "surface-container": "#ebeef3",
+            "error-container": "#ffdad6",
+            "on-tertiary-container": "#a5e5ff",
+            "secondary-fixed-dim": "#b9c7e6",
+            "on-secondary-fixed-variant": "#3a4761"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "margin": "1rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "gutter-desktop": "1.5rem",
+            "margin-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "code-md": ["JetBrains Mono"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "body-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .material-symbols-outlined.filled {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom subtle scrollbars for enterprise density */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c3c5d7;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #747686;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+<!-- SideNavBar (Shared Component) -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen px-space-md py-space-lg select-none">
+<div class="flex flex-col gap-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm py-space-xs">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shrink-0">
+<span class="material-symbols-outlined text-[20px]">hub</span>
+</div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">企业内部工作区</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-lg text-label-md font-label-md text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-surface-container-high/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span>客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">assignment</span>
+<span>工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">database</span>
+<span>内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 pr-space-md rounded-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Info -->
+<div class="pt-space-md border-t border-outline/30 px-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">
+            管
+          </div>
+<div class="min-w-0 flex-1">
+<div class="text-label-md font-label-md text-inverse-on-surface truncate">系统管理员</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">华东大区 · 授权管理员</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Column -->
+<div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+<!-- TopNavBar (Shared Component) -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14 shrink-0">
+<!-- Breadcrumb -->
+<div class="flex items-center gap-space-sm">
+<span class="text-label-md font-label-md text-on-surface-variant">客户运营</span>
+<span class="text-outline-variant">/</span>
+<span class="text-headline-sm font-headline-sm text-on-surface">企微组织架构</span>
+</div>
+<!-- Trailing Actions -->
+<div class="flex items-center gap-space-md">
+<div class="hidden sm:flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">企微自建应用已连接</span>
+</div>
+<button class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-label-md font-label-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined text-[18px]">logout</span>
+<span>退出</span>
+</button>
+</div>
+</header>
+<!-- Workspace Body -->
+<main class="flex-1 flex flex-col min-h-0 overflow-y-auto px-margin-desktop pt-space-xl pb-space-lg gap-space-lg">
+<!-- Page Heading & Primary CTA -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md shrink-0">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">企微组织架构</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">同步企业微信授权范围内的部门与成员通讯录，查看同步范围与进度</p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-2" id="sync-btn" type="button">
+<span class="material-symbols-outlined text-[18px]" id="sync-icon">sync</span>
+<span id="sync-btn-text">同步通讯录</span>
+</button>
+</div>
+</div>
+<!-- Inline Sync-Status Banner -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-space-lg py-space-md flex flex-wrap items-center justify-between gap-y-2 gap-x-6 shrink-0">
+<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">schedule</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">最近同步时间：</span>
+<span class="font-code-md text-code-md text-on-surface font-medium" id="last-sync-time">2025-05-14 14:20</span>
+</div>
+<div class="h-3.5 w-px bg-outline-variant hidden md:block"></div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">person</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">成员总数：</span>
+<span class="font-label-md text-label-md text-on-surface font-semibold">128 人</span>
+</div>
+<div class="h-3.5 w-px bg-outline-variant hidden md:block"></div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">account_tree</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">部门总数：</span>
+<span class="font-label-md text-label-md text-on-surface font-semibold">14 个部门</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/70">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">visibility</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">可见范围：仅限企微自建应用授权部门（华东大区、客户运营中心）</span>
+</div>
+</div>
+<!-- Split Layout: Left Department Tree + Right Member Table -->
+<div class="flex-1 flex flex-col lg:flex-row gap-gutter-desktop min-h-[460px]">
+<!-- Left Fixed-Width Panel: Searchable Department Tree -->
+<section class="w-full lg:w-[280px] shrink-0 bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col overflow-hidden">
+<div class="p-space-md border-b border-outline-variant bg-surface-container-low/50">
+<div class="relative">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-8 pr-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-body-md font-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 transition-colors" id="dept-search" placeholder="搜索部门名称..." type="text"/>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-space-sm space-y-0.5 select-none" id="dept-tree">
+<!-- Root Node -->
+<div class="dept-node" data-count="128" data-name="全部授权部门">
+<button class="dept-row w-full flex items-center justify-between px-2 py-2 rounded-lg text-left bg-primary-fixed/40 text-primary font-semibold border-l-2 border-primary-container transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-primary toggle-chevron" data-expanded="true">expand_more</span>
+<span class="material-symbols-outlined text-[18px] text-primary">account_tree</span>
+<span class="text-label-md font-label-md truncate">全部授权部门</span>
+</div>
+<span class="text-label-sm font-label-sm px-1.5 py-0.5 rounded bg-surface-container-lowest text-primary border border-primary-fixed">128</span>
+</button>
+<!-- Level 1 Children -->
+<div class="dept-children pl-4 mt-0.5 space-y-0.5">
+<!-- Node: 华东大区 -->
+<div class="dept-node" data-count="64" data-name="华东大区">
+<button class="dept-row w-full flex items-center justify-between px-2 py-2 rounded-lg text-left text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant toggle-chevron" data-expanded="true">expand_more</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">folder</span>
+<span class="text-body-md font-body-md truncate">华东大区</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">64</span>
+</button>
+<!-- Level 2 Children -->
+<div class="dept-children pl-5 mt-0.5 space-y-0.5">
+<div class="dept-node" data-count="38" data-name="客户运营中心">
+<button class="dept-row w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-[18px] shrink-0"></span>
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">folder_open</span>
+<span class="text-body-md font-body-md truncate">客户运营中心</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">38</span>
+</button>
+</div>
+<div class="dept-node" data-count="24" data-name="企业微信服务组">
+<button class="dept-row w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-[18px] shrink-0"></span>
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">folder_open</span>
+<span class="text-body-md font-body-md truncate">企业微信服务组</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">24</span>
+</button>
+</div>
+<div class="dept-node" data-count="14" data-name="渠道合规组">
+<button class="dept-row w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-[18px] shrink-0"></span>
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">folder_open</span>
+<span class="text-body-md font-body-md truncate">渠道合规组</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">14</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Node: 华南大区 -->
+<div class="dept-node" data-count="26" data-name="华南大区">
+<button class="dept-row w-full flex items-center justify-between px-2 py-2 rounded-lg text-left text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant toggle-chevron" data-expanded="false">chevron_right</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">folder</span>
+<span class="text-body-md font-body-md truncate">华南大区</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">26</span>
+</button>
+<div class="dept-children pl-5 mt-0.5 space-y-0.5 hidden">
+<div class="dept-node" data-count="16" data-name="深圳大客户组">
+<button class="dept-row w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-[18px] shrink-0"></span>
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">folder_open</span>
+<span class="text-body-md font-body-md truncate">深圳大客户组</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">16</span>
+</button>
+</div>
+<div class="dept-node" data-count="10" data-name="广州运营支持组">
+<button class="dept-row w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-[18px] shrink-0"></span>
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">folder_open</span>
+<span class="text-body-md font-body-md truncate">广州运营支持组</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">10</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Panel: Member Table Card + Scope Notice -->
+<section class="flex-1 min-w-0 flex flex-col gap-space-md">
+<div class="flex-1 bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col overflow-hidden">
+<!-- Table Header Bar -->
+<div class="px-space-lg py-space-md border-b border-outline-variant flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface" id="selected-dept-title">全部授权部门</h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-label-sm font-label-sm text-on-surface-variant border border-outline-variant" id="selected-dept-count">128 名成员</span>
+</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">
+                  显示第 1–6 条，共 128 条
+                </div>
+</div>
+<!-- Data Table -->
+<div class="flex-1 overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low/70 border-b border-outline-variant text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-2.5 px-space-lg font-semibold">成员</th>
+<th class="py-2.5 px-space-md font-semibold">账号</th>
+<th class="py-2.5 px-space-md font-semibold">部门归属</th>
+<th class="py-2.5 px-space-md font-semibold">状态</th>
+<th class="py-2.5 px-space-md font-semibold">最近同步时间</th>
+<th class="py-2.5 px-space-lg font-semibold text-right">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/70 text-body-md font-body-md">
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-space-lg">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">陈</div>
+<span class="font-medium text-on-surface">陈思远</span>
+</div>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">chen.siyuan</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">华东大区</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">客户运营中心</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                          已激活
+                        </span>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">2025-05-14 14:20</td>
+<td class="py-3 px-space-lg text-right">
+<button class="text-primary hover:text-primary-container font-label-md text-label-md transition-colors" type="button">查看归属</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-space-lg">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">林</div>
+<span class="font-medium text-on-surface">林婉清</span>
+</div>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">lin.wanqing</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">华东大区</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">企业微信服务组</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                          已激活
+                        </span>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">2025-05-14 14:20</td>
+<td class="py-3 px-space-lg text-right">
+<button class="text-primary hover:text-primary-container font-label-md text-label-md transition-colors" type="button">查看归属</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-space-lg">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">张</div>
+<span class="font-medium text-on-surface">张伟明</span>
+</div>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">zhang.weiming</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">渠道合规组</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                          已激活
+                        </span>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">2025-05-14 14:20</td>
+<td class="py-3 px-space-lg text-right">
+<button class="text-primary hover:text-primary-container font-label-md text-label-md transition-colors" type="button">查看归属</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-space-lg">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">王</div>
+<span class="font-medium text-on-surface">王雅婷</span>
+</div>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">wang.yating</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">客户运营中心</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                          未激活
+                        </span>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">2025-05-14 14:20</td>
+<td class="py-3 px-space-lg text-right">
+<button class="text-primary hover:text-primary-container font-label-md text-label-md transition-colors" type="button">查看归属</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-space-lg">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">李</div>
+<span class="font-medium text-on-surface">李浩然</span>
+</div>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">li.haoran</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">华南大区</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">深圳大客户组</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                          已激活
+                        </span>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">2025-05-14 14:20</td>
+<td class="py-3 px-space-lg text-right">
+<button class="text-primary hover:text-primary-container font-label-md text-label-md transition-colors" type="button">查看归属</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-space-lg">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center font-label-sm text-label-sm shrink-0">赵</div>
+<span class="font-medium text-on-surface">赵雪琪</span>
+</div>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">zhao.xueqi</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-label-sm font-label-sm text-on-surface-variant">企业微信服务组</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                          已激活
+                        </span>
+</td>
+<td class="py-3 px-space-md font-code-md text-code-md text-on-surface-variant">2025-05-14 14:20</td>
+<td class="py-3 px-space-lg text-right">
+<button class="text-primary hover:text-primary-container font-label-md text-label-md transition-colors" type="button">查看归属</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Scope-Limited Authorization Notice -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl px-space-lg py-space-md flex items-start gap-space-sm shrink-0">
+<span class="material-symbols-outlined text-[18px] text-secondary mt-0.5 shrink-0">info</span>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
+<span class="font-semibold text-on-surface">权限受限提示：</span>部分未授权部门（如财务部、法务部）因企微通讯录授权范围限制无法同步，请联系企业微信管理员调整可见范围。
+              </p>
+</div>
+</section>
+</div>
+</main>
+<!-- Bottom Collapsible Sync Progress Drawer -->
+<footer class="bg-surface-container-lowest border-t border-outline-variant px-margin-desktop shrink-0">
+<div class="h-11 flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-lg min-w-0">
+<div class="flex items-center gap-2 shrink-0">
+<span class="material-symbols-outlined text-[18px] text-primary">check_circle</span>
+<span class="text-label-md font-label-md text-on-surface">100% · 14/14 部门已同步</span>
+</div>
+<div class="hidden sm:block w-36 h-1.5 bg-surface-container-high rounded-full overflow-hidden shrink-0">
+<div class="h-full bg-primary-container rounded-full w-full"></div>
+</div>
+<span class="hidden md:inline-block text-body-sm font-body-sm text-on-surface-variant truncate">
+              最近日志：华东大区 (64人)、客户运营中心 (38人)、华南大区 (26人) 通讯录校验完成
+            </span>
+</div>
+<button class="inline-flex items-center gap-1 text-label-md font-label-md text-primary hover:text-primary-container shrink-0 transition-colors" id="toggle-drawer-btn" type="button">
+<span>查看同步明细</span>
+<span class="material-symbols-outlined text-[18px] transition-transform duration-150" id="drawer-chevron">expand_less</span>
+</button>
+</div>
+<!-- Collapsible Log Details -->
+<div class="hidden border-t border-outline-variant/70 py-space-md" id="sync-drawer-details">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md text-body-sm font-body-sm">
+<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/70 flex items-center justify-between">
+<span class="text-on-surface font-medium">华东大区</span>
+<span class="font-code-md text-code-md text-primary">64/64 已同步 · 14:20:08</span>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/70 flex items-center justify-between">
+<span class="text-on-surface font-medium">客户运营中心</span>
+<span class="font-code-md text-code-md text-primary">38/38 已同步 · 14:20:11</span>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/70 flex items-center justify-between">
+<span class="text-on-surface font-medium">华南大区</span>
+<span class="font-code-md text-code-md text-primary">26/26 已同步 · 14:20:15</span>
+</div>
+</div>
+</div>
+</footer>
+</div>
+</div>
+<script>
+    // Department tree selection & expand/collapse
+    document.querySelectorAll('.dept-row').forEach(row => {
+      row.addEventListener('click', (e) => {
+        const chevron = e.target.closest('.toggle-chevron');
+        const node = row.closest('.dept-node');
+        const children = node.querySelector(':scope > .dept-children');
+
+        if (chevron && children) {
+          e.stopPropagation();
+          const isExpanded = chevron.getAttribute('data-expanded') === 'true';
+          chevron.setAttribute('data-expanded', String(!isExpanded));
+          chevron.textContent = isExpanded ? 'chevron_right' : 'expand_more';
+          children.classList.toggle('hidden', isExpanded);
+          return;
+        }
+
+        // Highlight active department
+        document.querySelectorAll('.dept-row').forEach(r => {
+          r.classList.remove('bg-primary-fixed/40', 'text-primary', 'font-semibold', 'border-l-2', 'border-primary-container');
+          r.classList.add('text-on-surface');
+        });
+        row.classList.add('bg-primary-fixed/40', 'text-primary', 'font-semibold', 'border-l-2', 'border-primary-container');
+        row.classList.remove('text-on-surface');
+
+        const name = node.getAttribute('data-name');
+        const count = node.getAttribute('data-count');
+        document.getElementById('selected-dept-title').textContent = name;
+        document.getElementById('selected-dept-count').textContent = `${count} 名成员`;
+      });
+    });
+
+    // Department search filter
+    document.getElementById('dept-search').addEventListener('input', (e) => {
+      const query = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.dept-node').forEach(node => {
+        const name = node.getAttribute('data-name').toLowerCase();
+        if (!query || name.includes(query)) {
+          node.classList.remove('hidden');
+        } else {
+          // Keep visible if any descendant matches
+          const hasMatchingChild = Array.from(node.querySelectorAll('.dept-node')).some(child =>
+            child.getAttribute('data-name').toLowerCase().includes(query)
+          );
+          node.classList.toggle('hidden', !hasMatchingChild);
+        }
+      });
+    });
+
+    // Bottom sync progress drawer toggle
+    const toggleDrawerBtn = document.getElementById('toggle-drawer-btn');
+    const drawerDetails = document.getElementById('sync-drawer-details');
+    const drawerChevron = document.getElementById('drawer-chevron');
+
+    toggleDrawerBtn.addEventListener('click', () => {
+      const isHidden = drawerDetails.classList.toggle('hidden');
+      drawerChevron.textContent = isHidden ? 'expand_less' : 'expand_more';
+    });
+
+    // Sync button micro-interaction
+    const syncBtn = document.getElementById('sync-btn');
+    const syncIcon = document.getElementById('sync-icon');
+    const syncBtnText = document.getElementById('sync-btn-text');
+
+    syncBtn.addEventListener('click', () => {
+      if (syncBtn.disabled) return;
+      syncBtn.disabled = true;
+      syncIcon.classList.add('animate-spin');
+      syncBtnText.textContent = '同步中...';
+
+      setTimeout(() => {
+        syncBtn.disabled = false;
+        syncIcon.classList.remove('animate-spin');
+        syncBtnText.textContent = '同步通讯录';
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        document.getElementById('last-sync-time').textContent =
+          `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      }, 900);
+    });
+  </script>
+</body></html>

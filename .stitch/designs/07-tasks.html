@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>工单中心 - 企微SCRM 企业内部工作区</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#003db0",
+            "tertiary-fixed-dim": "#81d1f0",
+            "on-secondary-fixed": "#0d1b33",
+            "on-error": "#ffffff",
+            "outline": "#747686",
+            "tertiary-container": "#006983",
+            "on-primary": "#ffffff",
+            "on-tertiary-container": "#a5e5ff",
+            "primary-container": "#2055d6",
+            "on-secondary-container": "#54617c",
+            "on-primary-fixed": "#00164d",
+            "secondary": "#515f7a",
+            "tertiary-fixed": "#b9eaff",
+            "tertiary": "#004f64",
+            "on-background": "#181c20",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#cfddfd",
+            "on-tertiary-fixed-variant": "#004d62",
+            "outline-variant": "#c3c5d7",
+            "background": "#f7f9fe",
+            "on-primary-container": "#d2daff",
+            "on-primary-fixed-variant": "#003cad",
+            "surface-container": "#ebeef3",
+            "surface-container-highest": "#dfe3e8",
+            "on-tertiary-fixed": "#001f29",
+            "inverse-primary": "#b5c4ff",
+            "surface-tint": "#1d53d4",
+            "surface-bright": "#f7f9fe",
+            "surface": "#f7f9fe",
+            "surface-variant": "#dfe3e8",
+            "on-surface-variant": "#434654",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#2d3135",
+            "error": "#ba1a1a",
+            "surface-container-high": "#e5e8ed",
+            "primary-fixed-dim": "#b5c4ff",
+            "on-error-container": "#93000a",
+            "surface-container-low": "#f1f4f9",
+            "on-tertiary": "#ffffff",
+            "inverse-on-surface": "#eef1f6",
+            "secondary-fixed": "#d7e2ff",
+            "on-surface": "#181c20",
+            "surface-container-lowest": "#ffffff",
+            "surface-dim": "#d7dadf",
+            "primary-fixed": "#dce1ff",
+            "secondary-fixed-dim": "#b9c7e6",
+            "on-secondary-fixed-variant": "#3a4761"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "gutter": "1rem",
+            "margin-desktop": "1.5rem",
+            "gutter-desktop": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1rem",
+            "margin": "1rem"
+          },
+          "fontFamily": {
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background antialiased">
+<div class="flex min-h-screen w-full">
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-0 bottom-0 w-60 bg-inverse-surface border-r border-outline-variant flex flex-col justify-between h-screen px-space-md py-space-lg z-30">
+<div>
+<!-- Workspace Header -->
+<div class="flex items-center gap-3 px-2 pb-6 border-b border-outline/30">
+<div aria-label="Enterprise workspace avatar" class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary font-headline-sm text-headline-sm shrink-0">
+            企
+          </div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-inverse-on-surface truncate">企微SCRM</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">企业内部工作区</div>
+</div>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="主导航" class="mt-6 flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-label-md font-label-md text-outline-variant pl-3 hover:bg-surface-variant hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span>客户运营</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-r-lg text-label-md font-label-md text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-on-surface/20 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">assignment</span>
+<span>工单管理</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-label-md font-label-md text-outline-variant pl-3 hover:bg-surface-variant hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">database</span>
+<span>内部数据治理</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-label-md font-label-md text-outline-variant pl-3 hover:bg-surface-variant hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Card -->
+<div class="pt-4 border-t border-outline/30 px-2">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center text-label-sm font-label-sm">
+            陈
+          </div>
+<div class="min-w-0 flex-1">
+<div class="text-label-md font-label-md text-inverse-on-surface truncate">陈静</div>
+<div class="text-body-sm font-body-sm text-outline-variant truncate">华东大客户组 · 主管</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 ml-60 flex flex-col min-w-0">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-20 bg-surface-container-lowest border-b border-outline-variant flex justify-between items-center w-full px-margin-desktop h-14">
+<div class="flex items-center gap-3">
+<span class="text-headline-sm font-headline-sm text-on-surface">企业内部工作区</span>
+<span class="text-outline-variant">/</span>
+<nav aria-label="面包屑" class="flex items-center gap-1.5 text-body-md font-body-md">
+<span class="text-on-surface-variant">工单管理</span>
+<span class="text-outline-variant">/</span>
+<span class="text-primary font-semibold">工单中心</span>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+            企微同步正常
+          </span>
+<button class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Canvas -->
+<main class="flex-1 p-margin-desktop space-y-6 max-w-[1600px] w-full mx-auto">
+<!-- 1. Page Heading & Primary Actions -->
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div>
+<h1 class="text-headline-lg font-headline-lg text-on-surface">工单中心</h1>
+<p class="text-body-md font-body-md text-on-surface-variant mt-0.5">
+              统一调度企微客户服务工单、SLA 时效监控与群发回执追踪
+            </p>
+</div>
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md font-label-md hover:bg-surface-container-low transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">forum</span>
+<span>从会话创建</span>
+</button>
+<button class="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>新建工单</span>
+</button>
+</div>
+</div>
+<!-- 2. Status Tab Bar -->
+<div class="flex flex-wrap items-center gap-2 border-b border-outline-variant pb-3" id="status-tabs">
+<button class="status-tab inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-primary-container text-on-primary transition-colors duration-150" data-status="all" type="button">
+<span>全部工单</span>
+<span class="px-1.5 py-0.5 rounded-full text-label-sm font-label-sm bg-on-primary/20 text-on-primary">48</span>
+</button>
+<button class="status-tab inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container-low transition-colors duration-150" data-status="待处理" type="button">
+<span>待处理</span>
+<span class="px-1.5 py-0.5 rounded-full text-label-sm font-label-sm bg-surface-container text-on-surface-variant">14</span>
+</button>
+<button class="status-tab inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container-low transition-colors duration-150" data-status="待审核" type="button">
+<span>待审核</span>
+<span class="px-1.5 py-0.5 rounded-full text-label-sm font-label-sm bg-primary-fixed text-primary">9</span>
+</button>
+<button class="status-tab inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container-low transition-colors duration-150" data-status="需返工" type="button">
+<span>需返工</span>
+<span class="px-1.5 py-0.5 rounded-full text-label-sm font-label-sm bg-error-container text-on-error-container">5</span>
+</button>
+<button class="status-tab inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-label-md font-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container-low transition-colors duration-150" data-status="已完成" type="button">
+<span>已完成</span>
+<span class="px-1.5 py-0.5 rounded-full text-label-sm font-label-sm bg-surface-container text-on-surface-variant">20</span>
+</button>
+</div>
+<!-- 3. Filter Row -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4">
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3">
+<!-- 工单类型 -->
+<div>
+<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1">工单类型</label>
+<select class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15">
+<option value="">全部类型</option>
+<option>客诉处理</option>
+<option>续费跟进</option>
+<option>合规巡检</option>
+<option>交付实施</option>
+</select>
+</div>
+<!-- 优先级 -->
+<div>
+<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1">优先级</label>
+<select class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15">
+<option value="">全部优先级</option>
+<option>P0 紧急</option>
+<option>P1 高</option>
+<option>P2 中</option>
+<option>P3 低</option>
+</select>
+</div>
+<!-- 执行成员 -->
+<div>
+<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1">执行成员</label>
+<select class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15">
+<option value="">全部成员</option>
+<option>陈静</option>
+<option>林宇航</option>
+<option>周思琪</option>
+<option>王振华</option>
+</select>
+</div>
+<!-- 客户分组 -->
+<div>
+<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1">客户分组</label>
+<select class="w-full h-9 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15">
+<option value="">全部分组</option>
+<option>华东大客户组</option>
+<option>华南战略客户</option>
+<option>华北政企专线</option>
+</select>
+</div>
+<!-- 搜索框 -->
+<div>
+<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1">关键词检索</label>
+<div class="relative">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-2.5 top-2">search</span>
+<input class="w-full h-9 pl-8 pr-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" placeholder="例如 本周客诉巡检工单" type="text"/>
+</div>
+</div>
+<!-- 日期范围 -->
+<div>
+<label class="block text-label-sm font-label-sm text-on-surface-variant mb-1">创建日期范围</label>
+<div class="relative">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-2.5 top-2">calendar_today</span>
+<input class="w-full h-9 pl-8 pr-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface cursor-pointer focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" readonly="" type="text" value="2025-05-01 至 2025-05-18"/>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Ticket Table (12 Realistic Enterprise SCRM Rows) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-3 px-4">工单标题</th>
+<th class="py-3 px-3 whitespace-nowrap">客户</th>
+<th class="py-3 px-3 whitespace-nowrap">类型</th>
+<th class="py-3 px-3 whitespace-nowrap">优先级</th>
+<th class="py-3 px-3 whitespace-nowrap">执行成员</th>
+<th class="py-3 px-3 whitespace-nowrap">SLA 剩余</th>
+<th class="py-3 px-3 whitespace-nowrap">状态</th>
+<th class="py-3 px-3 whitespace-nowrap">群发回执</th>
+<th class="py-3 px-3 whitespace-nowrap">审核记录</th>
+<th class="py-3 px-4 text-right whitespace-nowrap">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60 text-body-md font-body-md" id="ticket-tbody">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="待处理">
+<td class="py-3 px-4 font-medium text-on-surface">华东区年度续费对公转账核对</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      12 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline" title="包含杭州星河数智等12家企业">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">续费跟进</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-error-container text-on-error-container">P0 紧急</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center">陈</span>
+<span>陈静</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-error font-semibold">已超时 01:18</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>待处理
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 8/12</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 66%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>3</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="待审核">
+<td class="py-3 px-4 font-medium text-on-surface">企微主体变更后历史会话同步排查</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      5 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">交付实施</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-tertiary-fixed text-on-tertiary-fixed-variant">P1 高</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center justify-center">林</span>
+<span>林宇航</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-tertiary font-semibold">剩余 02:45</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>待审核
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 5/5</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 100%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>2</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="需返工">
+<td class="py-3 px-4 font-medium text-on-surface">金融行业客户敏感词拦截规则复核</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      18 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">合规巡检</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-error-container text-on-error-container">P0 紧急</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-label-sm font-label-sm flex items-center justify-center">周</span>
+<span>周思琪</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">已暂停</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-error-container text-on-error-container text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>需返工
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 12/18</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 67%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>4</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="已完成">
+<td class="py-3 px-4 font-medium text-on-surface">Q2 重点客户企微群发欢迎语更新</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      32 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">续费跟进</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">P2 中</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center justify-center">王</span>
+<span>王振华</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">已完成</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>已完成
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 32/32</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 100%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>2</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-outline cursor-not-allowed text-label-md font-label-md" disabled="" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="待处理">
+<td class="py-3 px-4 font-medium text-on-surface">上海元拓信息 API 回调超时异常排查</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      1 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">客诉处理</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-error-container text-on-error-container">P0 紧急</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center">陈</span>
+<span>陈静</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-tertiary font-semibold">剩余 00:42</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>待处理
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 0/1</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 0%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>1</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 6 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="待审核">
+<td class="py-3 px-4 font-medium text-on-surface">华南大区离职成员客户资产继承核验</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      24 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">合规巡检</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-tertiary-fixed text-on-tertiary-fixed-variant">P1 高</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-label-sm font-label-sm flex items-center justify-center">周</span>
+<span>周思琪</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-on-surface">剩余 06:15</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>待审核
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 24/24</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 100%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>5</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 7 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="需返工">
+<td class="py-3 px-4 font-medium text-on-surface">苏州智联云网络企微侧边栏权限配置</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      3 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">交付实施</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">P2 中</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center justify-center">林</span>
+<span>林宇航</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">已暂停</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-error-container text-on-error-container text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>需返工
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 2/3</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 66%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>2</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 8 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="已完成">
+<td class="py-3 px-4 font-medium text-on-surface">华北政企客户 2025 年度电子签章补发</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      9 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">续费跟进</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">P3 低</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center justify-center">王</span>
+<span>王振华</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">已完成</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>已完成
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 9/9</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 100%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>1</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-outline cursor-not-allowed text-label-md font-label-md" disabled="" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 9 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="待处理">
+<td class="py-3 px-4 font-medium text-on-surface">杭州星河数智群发素材合规性预审</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      6 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">合规巡检</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-tertiary-fixed text-on-tertiary-fixed-variant">P1 高</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center">陈</span>
+<span>陈静</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-on-surface">剩余 04:10</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>待处理
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 4/6</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 66%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>2</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 10 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="待审核">
+<td class="py-3 px-4 font-medium text-on-surface">客户群自动拉群二维码失效替换</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      15 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">客诉处理</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">P2 中</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center justify-center">林</span>
+<span>林宇航</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-on-surface">剩余 08:30</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary-fixed text-primary text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>待审核
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 15/15</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 100%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>3</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 11 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="已完成">
+<td class="py-3 px-4 font-medium text-on-surface">企微会话存档数据归档周期调整通知</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      40 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">合规巡检</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">P3 低</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-label-sm font-label-sm flex items-center justify-center">周</span>
+<span>周思琪</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">已完成</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>已完成
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 40/40</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 100%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>2</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-outline cursor-not-allowed text-label-md font-label-md" disabled="" type="button">催办</button>
+</td>
+</tr>
+<!-- Row 12 -->
+<tr class="hover:bg-surface-container-low transition-colors duration-150" data-status="待处理">
+<td class="py-3 px-4 font-medium text-on-surface">新接入零售客户企微标签体系初始化</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-body-sm font-body-sm">
+                      7 位客户
+                      <span class="material-symbols-outlined text-[14px] text-outline">info</span>
+</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">交付实施</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">P2 中</span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center justify-center">王</span>
+<span>王振华</span>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap font-code-md text-code-md text-on-surface">剩余 11:20</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>待处理
+                    </span>
+</td>
+<td class="py-3 px-3 whitespace-nowrap">
+<div class="w-28">
+<div class="text-body-sm font-body-sm text-on-surface-variant mb-1">已发送 3/7</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 43%"></div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 whitespace-nowrap text-on-surface-variant">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-outline">description</span>1</span>
+</td>
+<td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+<button class="text-primary hover:underline text-label-md font-label-md" type="button">查看</button>
+<button class="text-on-surface-variant hover:text-on-surface text-label-md font-label-md" type="button">催办</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- 5. Structured Inset Design Showcase Section (Two Side-by-Side Inset Panels) -->
+<section class="pt-2">
+<div class="flex items-center justify-between mb-3">
+<h2 class="text-headline-md font-headline-md text-on-surface">核心交互弹窗规范预览</h2>
+<span class="text-body-sm font-body-sm text-on-surface-variant">并行展示：新建工单下发与驳回流转状态</span>
+</div>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+<!-- Left Inset Panel: 新建工单弹窗 (Create-Ticket Modal) -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-5">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<!-- Modal Header -->
+<div class="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
+<div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">新建工单弹窗</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">批量选择客户并配置企微触达模板</p>
+</div>
+<button class="text-outline hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Modal Body -->
+<div class="p-5 space-y-4">
+<!-- Customer Multi-Select -->
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1.5">选择关联客户（已选 3 家）</label>
+<div class="border border-outline-variant rounded-lg divide-y divide-outline-variant/60 bg-surface-container-lowest">
+<label class="flex items-center gap-2.5 px-3 py-2 text-body-md font-body-md text-on-surface cursor-pointer hover:bg-surface-container-low">
+<input checked="" class="rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span>杭州星河数智科技有限公司</span>
+</label>
+<label class="flex items-center gap-2.5 px-3 py-2 text-body-md font-body-md text-on-surface cursor-pointer hover:bg-surface-container-low">
+<input checked="" class="rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span>上海元拓信息服务有限公司</span>
+</label>
+<label class="flex items-center gap-2.5 px-3 py-2 text-body-md font-body-md text-on-surface cursor-pointer hover:bg-surface-container-low">
+<input checked="" class="rounded border-outline-variant text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span>苏州智联云网络</span>
+</label>
+</div>
+</div>
+<!-- Follow-up Member -->
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1.5">执行成员（自动匹配，支持修改）</label>
+<input class="w-full h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" type="text" value="陈静 (华东大客户组)"/>
+</div>
+<!-- Customer-visible body -->
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1.5">客户可见正文</label>
+<textarea class="w-full p-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" rows="2">您好，贵司本年度企微SCRM服务即将到期，附件为最新续费报价单及官方授权书，请查收并核对对公付款信息。</textarea>
+</div>
+<!-- Versioned Template Selector & Approved Materials -->
+<div class="bg-surface-container-low border border-outline-variant rounded-lg p-3 space-y-2.5">
+<div class="flex items-center justify-between">
+<span class="text-label-sm font-label-sm text-on-surface-variant">可选版本化模板</span>
+<select class="h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface px-2.5">
+<option>v2.4 · 续费通知模板</option>
+<option>v2.1 · 合规巡检通知</option>
+</select>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container-lowest border border-outline-variant text-body-sm font-body-sm text-on-surface">
+<span class="material-symbols-outlined text-[15px] text-primary">picture_as_pdf</span>
+                        2025续费报价单.pdf
+                      </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container-lowest border border-outline-variant text-body-sm font-body-sm text-on-surface">
+<span class="material-symbols-outlined text-[15px] text-primary">image</span>
+                        企微官方授权书.png
+                      </span>
+</div>
+</div>
+<!-- Helper Text -->
+<div class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-primary">info</span>
+<span>每位选中客户将独立生成一条工单并单独追踪回执</span>
+</div>
+</div>
+<!-- Confirmation Summary Bar -->
+<div class="px-5 py-3.5 bg-surface-container-low border-t border-outline-variant flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface">共选中 3 位客户 · 预计耗时 &lt; 2s</span>
+<button class="h-9 px-4 rounded-lg bg-primary-container text-on-primary text-label-md font-label-md hover:bg-primary transition-colors duration-150" type="button">
+                    确认下发 3 条独立工单
+                  </button>
+</div>
+</div>
+</div>
+<!-- Right Inset Panel: 驳回工单弹窗 (Reject Dialog) -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-5">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<!-- Modal Header -->
+<div class="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
+<div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">驳回工单弹窗</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant">工单编号：WO-20250518-019 · 金融行业客户敏感词拦截规则复核</p>
+</div>
+<button class="text-outline hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Modal Body -->
+<div class="p-5 space-y-4">
+<!-- Mandatory Reason Field -->
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1.5">
+                      驳回原因（驳回时必填）<span class="text-error ml-0.5">*</span>
+</label>
+<textarea class="w-full p-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" placeholder="等待必要资料" rows="4"></textarea>
+</div>
+<!-- Paused-State Note Callout -->
+<div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-error-container/60 border border-error/30 text-on-error-container">
+<span class="material-symbols-outlined text-[18px] text-error">pause_circle</span>
+<span class="text-label-md font-label-md">状态将变更为：需返工（已暂停 SLA 计时）</span>
+</div>
+</div>
+<!-- Dialog Footer -->
+<div class="px-5 py-3.5 bg-surface-container-low border-t border-outline-variant flex items-center justify-end gap-3">
+<button class="h-9 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md font-label-md hover:bg-surface-container transition-colors duration-150" type="button">
+                    取消
+                  </button>
+<button class="h-9 px-4 rounded-lg bg-error text-on-error text-label-md font-label-md hover:bg-on-error-container transition-colors duration-150" type="button">
+                    确认驳回
+                  </button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+<script>
+    // Lightweight tab filtering for the ticket table
+    document.querySelectorAll('.status-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const targetStatus = tab.getAttribute('data-status');
+
+        // Update active tab styling
+        document.querySelectorAll('.status-tab').forEach(t => {
+          t.classList.remove('bg-primary-container', 'text-on-primary');
+          t.classList.add('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        });
+        tab.classList.remove('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        tab.classList.add('bg-primary-container', 'text-on-primary');
+
+        // Filter table rows
+        document.querySelectorAll('#ticket-tbody tr').forEach(row => {
+          const rowStatus = row.getAttribute('data-status');
+          if (targetStatus === 'all' || rowStatus === targetStatus) {
+            row.classList.remove('hidden');
+          } else {
+            row.classList.add('hidden');
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

@@ -1,0 +1,132 @@
+{
+  "projectId": "9247393789685747796",
+  "designSystem": "assets/22c3c7d761e94f1d8f19d4dd28b2c727",
+  "screens": [
+    {
+      "slug": "01-dashboard",
+      "device": "DESKTOP",
+      "title": "客户与工单看板",
+      "prompt": "Operations dashboard for an enterprise WeCom SCRM workbench, the daily home for operations staff. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. **App shell:** persistent dark left sidebar with grouped navigation (客户运营 / 工单管理 / 内部数据治理 / 系统管理), collapsible rail; top bar with workspace label '企业内部工作区' and logout icon button. 2. **Page heading:** '客户与工单看板' with subtitle and a date-range segmented control. 3. **KPI card row:** four summary cards with label, large number and trend hint — 客户总数, 今日新增客户, 进行中工单, 今日待处理提醒; each card links to its module. 4. **Primary content two-column split:** left '工单进展' panel with task progress rows (task title, progress bar, linked customer count, status chip) sourced from real tasks only; right '待办提醒' panel listing SLA reminder items with severity chip (normal / warning / overdue) and a deep link per row. 5. **Secondary panel:** '渠道同步状态' list showing WeCom directory sync, customer contact sync, KF session sync each with last-sync time and configured/error status chip (configuration state only, not connectivity). 6. Footer-less, content bounded to max-width with generous whitespace."
+    },
+    {
+      "slug": "02-customers",
+      "device": "DESKTOP",
+      "title": "客户档案",
+      "prompt": "Customer archive list page for external WeCom contacts, used to find customers by group or tag and manage contact permission. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell, breadcrumb '客户运营 / 客户档案'. 2. **Page heading:** '客户档案' with subtitle and primary button '同步客户' plus secondary button '导出筛选结果'. 3. **Filter bar:** search input (昵称/备注/渠道ID), group dropdown, tag multi-select chips, permission-status dropdown (许可正常 / 已撤回), follow-up-member dropdown, and a '重置' ghost button; below it a result count line '筛选结果 128 位客户'. 4. **Data table:** columns 客户 (avatar + nickname), 渠道身份 (channel chip like 抖音/企微 with external id), 跟进成员, 标签 (colored tag chips), 联系许可 (status chip), 最近互动时间, row action '查看' plus row selection checkboxes; 12 rows of realistic Chinese customer entries. 5. **Batch action bar** appearing above table when rows selected: 打标签 / 移动分组 / 派发工单 / 取消. 6. **Pagination:** page numbers with per-page selector and total count."
+    },
+    {
+      "slug": "03-customer-detail",
+      "device": "DESKTOP",
+      "title": "客户详情",
+      "prompt": "Customer profile detail page opened from the customer archive, consolidating identity, permission, follow-ups and tickets for one external contact. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '客户档案 / 林晓萌' with back button. 2. **Profile header card:** avatar, nickname '林晓萌', remark, channel identity chips (企业微信外部联系人 + 抖音昵称@xiaomeng with homepage link), follow-up member with avatar, group name, tag chips editable inline, and a contact-permission status chip '许可正常' with revoke history note. 3. **Two-column body:** left column tabbed panels — '跟进记录' vertical timeline entries (time, member, note, source), then '相关工单' compact table (工单标题, 类型, 状态 chip, SLA 剩余); right column '基础资料' card with structured key-value fields (外部联系人ID, 跟进成员, 加入时间, 最近互动), '渠道 ID 档案' card listing per-channel identifiers with copy buttons, and '操作' card with primary button '发起工单' and secondary '调整分组'. 4. All edits surfaced as inline editable fields with visible save states, not dialogs."
+    },
+    {
+      "slug": "04-people",
+      "device": "DESKTOP",
+      "title": "企微组织架构",
+      "prompt": "WeCom organization directory page: sync departments and members from the authorized corporate directory, inspect sync scope and progress. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '客户运营 / 企微组织架构'. 2. **Page heading:** '企微组织架构' with subtitle, primary button '同步通讯录' and a sync-status inline banner showing last sync time, member count, department count and visible-scope note. 3. **Split layout:** left fixed-width panel with a searchable department tree (expandable nodes, member counts per node, selected department highlighted); right panel a member table — columns 成员 (avatar + name), 账号, 部门归属 (chips for multiple departments), 状态 (已激活 / 未激活 chip), 最近同步时间, row action '查看归属'. 4. **Sync progress drawer** collapsed at bottom: progress bar with per-department sync log lines and a collapsible '查看同步明细' expander. 5. Empty and error states designed for scope-limited authorization."
+    },
+    {
+      "slug": "05-kf-inbox",
+      "device": "DESKTOP",
+      "title": "微信客服会话",
+      "prompt": "WeChat customer-service inbox, the most complex page: three-pane layout to reply to customer messages inside the platform-allowed session window. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '客户运营 / 微信客服会话'. 2. **Three-column split view:** left session list (320px) — authorized account selector on top, search, session rows with avatar, customer name, last message preview, unread dot and relative time, active row highlighted; middle conversation pane — header with customer name and a 48-hour reply-window countdown chip plus per-round quota indicator '本轮 3/5 条', scrollable message history with bubbles (customer left, operator right), system event lines (发送失败原因, 平台受理状态) rendered as centered muted captions, and a message composer at bottom with multiline input, '企微内部消息' mode toggle for internal member/app/bot messages, and send button, composer always visible; right context rail (360px) — member card (person_name, peer_userid, group_name, last_message_at), linked customer profile link, '关联工单' list (latest tickets with status chips), and a quick-action card '基于此消息创建工单' with the source message quoted in a muted blockquote. 3. Narrow-layout note: below 1180px the right rail drops below the conversation; below 620px list and conversation become separate view states with a visible back control."
+    },
+    {
+      "slug": "06-messages",
+      "device": "DESKTOP",
+      "title": "企微内部消息",
+      "prompt": "Internal WeCom message log page listing internal member, app and bot messages, distinct from customer conversations. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '客户运营 / 企微内部消息'. 2. **Page heading:** '企微内部消息' with subtitle '内部成员、应用与机器人消息' and a filter row: sender-type dropdown (成员 / 应用 / 机器人), date range, search input. 3. **Message table:** columns 发送方 (avatar + name with sender-type chip), 接收对象, 消息内容摘要 (truncated with expand), 发送时间, 平台受理状态 (成功 / 失败 / 待受理 status chips), row action '查看回执'. 4. **Detail drawer** design: right-side slide-over with full message content, delivery receipt timeline (提交 → 平台受理 → 成员确认) and failure reason callout when present. 5. 10 rows of realistic internal-message entries."
+    },
+    {
+      "slug": "07-tasks",
+      "device": "DESKTOP",
+      "title": "工单中心",
+      "prompt": "Ticket center page: dispatch outbound tickets to selected customers, track delivery receipts and review records per customer. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '工单管理 / 工单中心'. 2. **Page heading:** '工单中心' with primary button '新建工单' and secondary '从会话创建'. 3. **Status tab bar with counts:** 全部工单 / 待处理 / 待审核 / 需返工 / 已完成 as pill tabs with count badges. 4. **Filter row:** ticket type dropdown, priority dropdown, executor dropdown, customer group dropdown, search input '例如 本周客诉巡检工单', date range. 5. **Ticket table:** columns 工单标题, 客户 (count with popover hint), 类型, 优先级 (chip), 执行成员, SLA 剩余 (countdown text turning warning/overdue styles), 状态 chip, 群发回执 (已发送 n/m with mini progress), 审核记录 (icon + count), row actions 查看 / 催办; 12 realistic rows covering every status. 6. **Create-ticket modal design** shown as an inset panel: customer multi-select with checked list, follow-up member auto-filled and editable, customer-visible body textarea, optional versioned template selector with approved materials preview chips, and a confirmation summary before dispatch; each customer gets an independent ticket noted in the helper text. 7. **Reject dialog design:** rejection requires a mandatory reason field '驳回时必填' with a paused-state note '等待必要资料' placeholder."
+    },
+    {
+      "slug": "08-sla",
+      "device": "DESKTOP",
+      "title": "SLA 提醒策略",
+      "prompt": "SLA reminder policy configuration page: first-response and resolution time limits with pre-alert thresholds per ticket type and priority. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '工单管理 / SLA 提醒策略'. 2. **Page heading:** 'SLA 提醒策略' with subtitle and primary button '新建策略'. 3. **Policy matrix table:** rows grouped by 工单类型, columns 优先级 (P0-P3 chips), 首响时限 (hours input inline), 解决时限 (hours input inline), 预警阈值 (percentage slider inline), 提醒渠道 (chips), 启用 toggle switch; inline editing with dirty-state save bar appearing when modified. 4. **Reminder preview card:** a sample countdown visualization showing 首响倒计时 and 超时预警 states with warning and overdue severity chips. 5. **Notification channel panel:** member notification channel configuration list with tested/未配置 status and a test-send button."
+    },
+    {
+      "slug": "09-reports",
+      "prompt": "Ticket statistics page: delivery and completion statistics by group, executor and customer, built only from existing data. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '工单管理 / 工单统计'. 2. **Page heading:** '工单统计' with date-range segmented control and '导出' secondary button. 3. **Summary tiles row:** 总工单数, 按时完成率, 平均首响时长, 超时工单数 — each tile with comparison hint to previous period. 4. **Stats grid:** '按工单类型' horizontal bar breakdown, '按执行成员' table (成员, 处理中, 已完成, 超时, 按时率 with inline bars), '按客户分组' table with the same structure. 5. **Delivery panel:** '客户投递统计' table listing batch dispatch deliveries — 批次, 客户数, 已确认发送, 发送失败, 待确认 with status chips; clicking a row drills into the batch. 6. All numbers presented as static values from APIs with a footnote '统计口径见 API 文档', no fabricated time-series charts.",
+      "device": "DESKTOP",
+      "title": "工单统计"
+    },
+    {
+      "slug": "10-ticket-templates",
+      "device": "DESKTOP",
+      "title": "工单模板",
+      "prompt": "Ticket template management page: versioned reusable ticket bodies with approved material attachments. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '工单管理 / 工单模板'. 2. **Page heading:** '工单模板' with primary button '新建模板'. 3. **Template list:** card grid, each card showing template name, applicable ticket type chip, current version badge 'v3', last updated time, usage count, and row actions 使用 / 编辑 / 历史版本; 8 realistic template cards like '客诉安抚-标准话术', '资料收集-证件补传'. 4. **Template editor panel** shown as an inset half-screen: name field, type dropdown, version note field '说明变更原因', customer-visible body rich textarea with variable chips (客户昵称, 跟进成员, 门店名), approved-materials picker section reusing the content archive with selected material chips, and version history side list with diff hint. 5. Draft/published state chips on each card."
+    },
+    {
+      "slug": "11-works",
+      "device": "DESKTOP",
+      "title": "作品库",
+      "prompt": "Content works archive page: search imported short-video works by title, author, source ID or link. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '内部数据治理 / 作品库'. 2. **Page heading:** '作品库' with subtitle and primary button '导入作品', secondary '接入采集服务'. 3. **Search bar:** large search input placeholder '标题、作者、来源 ID 或链接', source dropdown, date range, view toggle (卡片/表格). 4. **Works card grid:** each card with cover thumbnail, title, author with avatar, source platform chip (抖音/快手/视频号), publish time, engagement stats row (播放/点赞/评论 counts), and a comment-count shortcut linking to the comments archive filtered by this work; 12 realistic cards. 5. **Table view variant** designed below the grid as the alternate: columns 封面缩略, 标题, 作者, 来源, 发布时间, 评论数, 操作(查看/关联客户). 6. **Work detail drawer:** cover, metadata key-value list, comment list preview with customer-match status chips and a '核对客户并发起回复工单' primary action."
+    },
+    {
+      "slug": "12-comments",
+      "device": "DESKTOP",
+      "title": "评论库",
+      "prompt": "Comment archive page: triage imported comments, verify which customer each comment belongs to, then launch a reply ticket directly. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '内部数据治理 / 评论库'. 2. **Page heading:** '评论库' with subtitle '核对评论对应客户后可直接发起回复工单' and import button. 3. **Multi-filter bar:** input '输入编号、昵称或 ID', work input '标题或来源 ID', content search '原文、昵称、作品或评论 ID', category filter '按完整分类名筛选', customer-match dropdown (已匹配 / 未匹配), date range. 4. **Comment triage list:** each row a compact card — comment text with quoted context, author nickname and channel chip, source work link, match status chip (已匹配客户 林晓萌 / 未匹配), classification tag, time; row actions '核对客户' and primary '发起回复工单' enabled only when matched; 10 realistic Chinese comment rows. 5. **Match drawer design:** slide-over showing candidate customer cards with match confidence hints and a confirm-association action."
+    },
+    {
+      "slug": "13-audit",
+      "device": "DESKTOP",
+      "title": "审计日志",
+      "prompt": "Audit log page for governance review of sensitive operations. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '系统管理 / 审计日志'. 2. **Page heading:** '审计日志' with subtitle. 3. **Filter row:** operator dropdown, action-type dropdown (登录 / 工单操作 / 权限变更 / 数据导出 / 配置修改), date range picker, keyword search. 4. **Log table:** columns 时间, 操作人 (avatar + name), 动作 (action chip), 对象 (module + resource link), 详情摘要 (truncated), 来源 IP; 12 realistic entries covering ticket approval, permission change, export and config edits. 5. **Detail expansion:** clicking a row expands an inline detail panel with full JSON-ish change diff rendered as key-value before/after pairs. 6. **Export button** with permission-gated hint."
+    },
+    {
+      "slug": "14-settings",
+      "device": "DESKTOP",
+      "title": "全局设置",
+      "prompt": "Global settings page grouping WeCom app configuration, sync scope, notification channels and scheduler switches. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '系统管理 / 全局设置'. 2. **Page heading:** '全局设置'. 3. **Settings sections as stacked cards with left icon headings:** '企业微信应用' card — corp id, agent id, secret masked with reveal toggle, visible-scope summary chip and '重新授权' button; '同步配置' card — directory sync toggle, customer sync toggle, KF session sync toggle, sync frequency dropdown, last-run result line; '通知渠道' card — channel rows each with type icon, target member, test-send button and 已配置/未配置 status chip; '调度与提醒' card — SLA reminder master switch WECOM_SLA_REMINDERS_ENABLED style labeled '工单超时提醒', scheduler standalone-mode note; '安全' card — session timeout input, admin password change link. 4. Each card ends with its own save button; unsaved-changes indicator dot on modified cards."
+    },
+    {
+      "slug": "15-login",
+      "device": "DESKTOP",
+      "title": "登录页",
+      "prompt": "Login page for the internal workbench, desktop. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. **Centered auth card** on a quiet workspace background: brand mark with wordmark 'SocialTask SCRM' and tagline '3COOL · 企业私域协同'. 2. **Password form:** username input, password input with visibility toggle, inline error message area for failed login (visible error state example shown: '账号或密码不正确'), primary button '登录', and a remember-session checkbox. 3. **WeCom OAuth card** beneath the form: outlined panel '企业微信自动登录' with explanation that members inside the corporate network are redirected automatically, a QR-free status line '检测中…', and a manual fallback link '使用密码登录'. 4. **Footer:** muted copyright and internal-use-only notice '仅限企业内部工作区使用'. 5. No decorative split-screen photography; quiet, professional, focused."
+    },
+    {
+      "slug": "16-accounts",
+      "device": "DESKTOP",
+      "title": "接入账号",
+      "prompt": "WeCom authorized accounts page: manage the authorized service accounts and their granted visible scopes. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '系统管理 / 接入账号'. 2. **Page heading:** '接入账号' with primary button '新增授权'. 3. **Account cards list:** each card with account avatar, account name, account type chip (微信客服 / 通讯录 / 客户联系), corp name, granted-scope summary (可见范围: 12 部门 / 340 成员), authorized-at time, credential expiry countdown, status chip (授权正常 / 即将过期 / 已失效), actions 重新授权 / 查看范围 / 停用; 5 realistic account cards. 4. **Scope detail drawer:** department tree and member count per scope, with diff view against last authorization. 5. Failure-state banner example for a revoked authorization with remediation steps."
+    },
+    {
+      "slug": "17-batches",
+      "device": "DESKTOP",
+      "title": "群发批次",
+      "prompt": "Mass-messaging batch page: each dispatch creates per-customer delivery receipts tracked to tickets. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '工单管理 / 群发批次'. 2. **Page heading:** '群发批次' with primary button '从工单发起群发'. 3. **Batch table:** columns 批次标题, 关联工单数, 客户数, 已确认 n/m (mini progress bar), 发送中 / 已完成 / 已停止 status chip, 发起人, 创建时间, row action '查看明细'. 4. **Batch detail view** designed as an inset panel: header with batch title and stop action '申请停止群发' with confirm copy about stopping the whole group and per-customer verification; below a per-customer receipt table — 客户, 跟进成员, 成员确认状态, 发送结果 chip (已发送 / 失败 / 已停止), 回执时间, 关联工单 link; rows where the customer revoked permission show a paused-SLA warning chip. 5. 8 realistic batch rows."
+    },
+    {
+      "slug": "18-followups",
+      "device": "DESKTOP",
+      "title": "跟进记录",
+      "prompt": "Follow-up records page: cross-customer timeline of follow-up entries with filtering. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '客户运营 / 跟进记录'. 2. **Page heading:** '跟进记录' with primary button '新增跟进'. 3. **Filter row:** customer search, follow-up member dropdown, source dropdown (工单 / 客服会话 / 手动记录), date range. 4. **Unified timeline:** grouped by day with sticky day headers, each entry card showing customer chip linking to profile, member avatar, follow-up note body, source badge, attachments count, and quick actions; 14 realistic entries across three days. 5. **New follow-up modal design:** customer picker, note textarea, source auto-fill from context, and a permission-aware warning when the customer has revoked contact permission."
+    },
+    {
+      "slug": "19-content",
+      "device": "DESKTOP",
+      "title": "内容采集接入",
+      "prompt": "Content-archive ingestion page: connect an existing collection service or import source data with pagination contract. **PLATFORM:** Web, Desktop-first. **PAGE STRUCTURE:** 1. Same dark grouped sidebar shell; breadcrumb '内部数据治理 / 内容采集接入'. 2. **Page heading:** '内容采集接入' with subtitle referencing 采集数据格式与分页接入. 3. **Source cards:** two ingestion paths as selectable cards — '接入采集服务' (endpoint URL input, token masked field, connectivity test button with success/failure result line) and '批量导入' (file dropzone accepting JSON/CSV, format checklist against the documented schema, and a dry-run validate button). 4. **Pagination contract panel:** fields for cursor/page-token parameter name, page-size parameter, and a schema preview table listing expected fields (作品ID, 标题, 作者, 发布时间, 评论数组, 来源标识) with required/optional chips. 5. **Recent ingestion runs table:** run time, source, items imported, works created, comments created, duplicate-skipped count, status chip (成功 / 部分失败 / 失败), row action '查看日志'."
+    },
+    {
+      "slug": "20-mobile-tasks",
+      "device": "MOBILE",
+      "title": "移动端任务列表",
+      "prompt": "Mobile H5 task list for field operators on the WeCom built-in browser. **PLATFORM:** Web, Mobile-first. **PAGE STRUCTURE:** 1. **Compact mobile header:** brand mark 'SocialTask', page title '我的工单', and a user avatar button. 2. **Task-state filter chips row** horizontally scrollable: 全部 / 待处理 / 待审核 / 需返工 / 已完成 with count badges, active chip filled. 3. **Task card list:** each card with ticket title, type chip, priority chip, customer count line, SLA countdown text with warning color when near due, and status chip; tap target full-card; 8 realistic cards. 4. **Bottom navigation bar** safe-area-aware with three items: 工单 (active), 客户, 我的; icons with labels, home-indicator spacing. 5. Pull-to-refresh hint area and empty state design '今日暂无待办工单' with an illustration placeholder. 6. Touch-friendly 44px minimum action heights."
+    },
+    {
+      "slug": "21-mobile-task-detail",
+      "device": "MOBILE",
+      "title": "移动端任务详情",
+      "prompt": "Mobile H5 ticket detail page for field operators. **PLATFORM:** Web, Mobile-first. **PAGE STRUCTURE:** 1. **Header with back control:** back button, title '工单详情', more-menu icon. 2. **Ticket summary card:** title '客诉安抚-林晓萌', type chip, priority chip, status chip '待处理', SLA countdown line with warning emphasis, creator and create time. 3. **Customer section card:** customer avatar, nickname, follow-up member, group, quick-call and profile-link icon buttons. 4. **Content card:** customer-visible body text, attached approved materials as thumbnail chips, source message quoted in a muted block when created from a conversation. 5. **Progress card:** step indicator with stages 派发 → 成员确认 → 已发送 → 审核 → 完成, current stage highlighted, receipt timestamps under each completed step. 6. **Action bottom bar** fixed above safe area: primary button '开始处理' and secondary '申请驳回', with the reject action opening a mandatory-reason bottom sheet design. 7. 44px touch targets throughout."
+    }
+  ]
+}

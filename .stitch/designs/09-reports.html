@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>企业微信 SCRM · 工单统计</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-variant": "#dfe3e8",
+            "surface": "#f7f9fe",
+            "surface-container-lowest": "#ffffff",
+            "primary-fixed": "#dce1ff",
+            "secondary-fixed": "#d7e2ff",
+            "on-surface": "#181c20",
+            "on-surface-variant": "#434654",
+            "secondary-container": "#cfddfd",
+            "inverse-surface": "#2d3135",
+            "on-primary-fixed-variant": "#003cad",
+            "on-tertiary-fixed": "#001f29",
+            "surface-container-highest": "#dfe3e8",
+            "surface-container-high": "#e5e8ed",
+            "background": "#f7f9fe",
+            "surface-container": "#ebeef3",
+            "primary-fixed-dim": "#b5c4ff",
+            "surface-container-low": "#f1f4f9",
+            "tertiary": "#004f64",
+            "surface-tint": "#1d53d4",
+            "error-container": "#ffdad6",
+            "outline": "#747686",
+            "on-primary": "#ffffff",
+            "primary-container": "#2055d6",
+            "on-tertiary-container": "#a5e5ff",
+            "on-primary-container": "#d2daff",
+            "on-primary-fixed": "#00164d",
+            "outline-variant": "#c3c5d7",
+            "surface-dim": "#d7dadf",
+            "on-secondary-fixed": "#0d1b33",
+            "secondary": "#515f7a",
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a",
+            "tertiary-container": "#006983",
+            "on-tertiary-fixed-variant": "#004d62",
+            "surface-bright": "#f7f9fe",
+            "tertiary-fixed": "#b9eaff",
+            "on-error": "#ffffff",
+            "on-secondary-fixed-variant": "#3a4761",
+            "on-tertiary": "#ffffff",
+            "tertiary-fixed-dim": "#81d1f0",
+            "on-secondary": "#ffffff",
+            "on-background": "#181c20",
+            "primary": "#003db0",
+            "inverse-on-surface": "#eef1f6",
+            "on-secondary-container": "#54617c",
+            "secondary-fixed-dim": "#b9c7e6",
+            "inverse-primary": "#b5c4ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "gutter-desktop": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin-desktop": "1.5rem",
+            "space-md": "0.75rem",
+            "space-xs": "0.25rem",
+            "margin": "1rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex min-h-screen w-full">
+<!-- Left Sidebar (SideNavBar) -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen sticky top-0 px-space-md py-space-lg">
+<div class="flex flex-col gap-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm pt-space-xs">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shrink-0">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">hub</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</span>
+<span class="text-body-sm font-body-sm text-outline-variant truncate">企业内部工作区</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>客户运营</span>
+</a>
+<a aria-current="page" class="flex items-center gap-space-md py-2.5 rounded-r-lg text-label-md font-label-md text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-surface-container-high/10 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">assignment</span>
+<span>工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">database</span>
+<span>内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-label-md font-label-md text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Info -->
+<div class="border-t border-outline/30 pt-space-md px-space-sm flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-surface-container-high/20 text-inverse-on-surface flex items-center justify-center font-label-sm text-label-sm shrink-0">
+          运营
+        </div>
+<div class="flex flex-col min-w-0">
+<span class="text-label-md font-label-md text-inverse-on-surface truncate">林志远</span>
+<span class="text-body-sm font-body-sm text-outline-variant truncate">企业管理员</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Column -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14 sticky z-20">
+<!-- Breadcrumb -->
+<div class="flex items-center gap-space-sm text-label-md font-label-md">
+<span class="text-on-surface-variant">工单管理</span>
+<span class="text-outline-variant">/</span>
+<span class="text-on-surface font-semibold">工单统计</span>
+</div>
+<!-- Right Controls -->
+<div class="flex items-center gap-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/60 text-label-sm font-label-sm text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+            企业内部工作区
+          </span>
+<button class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" title="退出登录" type="button">
+<span class="material-symbols-outlined">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Canvas -->
+<main class="flex-1 px-margin-desktop py-space-xl max-w-[1440px] w-full mx-auto flex flex-col gap-space-xl">
+<!-- Page Heading -->
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-lg">
+<div class="flex flex-col gap-space-xs">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">工单统计</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">基于现有工单与群发批次数据统计履约与投递表现</p>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<!-- Date-range segmented control -->
+<div aria-label="统计时间范围" class="inline-flex items-center bg-surface-container-low p-1 rounded-lg border border-outline-variant/70" role="group">
+<button class="range-btn px-3 py-1.5 rounded text-label-md font-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" data-range="today" type="button">今日</button>
+<button class="range-btn px-3 py-1.5 rounded text-label-md font-label-md bg-surface-container-lowest text-primary font-semibold border border-outline-variant/50 transition-colors duration-150" data-range="7d" type="button">近7天</button>
+<button class="range-btn px-3 py-1.5 rounded text-label-md font-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" data-range="30d" type="button">近30天</button>
+</div>
+<!-- Secondary Export Button -->
+<button class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container-low transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container" type="button">
+<span class="material-symbols-outlined">download</span>
+<span>导出</span>
+</button>
+</div>
+</div>
+<!-- Summary Tiles Row (4-column KPI cards) -->
+<section aria-label="核心指标概览" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-desktop">
+<!-- Tile 1: 总工单数 -->
+<div class="bg-surface-container-lowest border border-outline-variant/80 rounded-xl p-5 flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">总工单数</span>
+<span class="material-symbols-outlined text-outline">assignment</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-xl text-headline-xl text-on-surface tabular-nums">1,284</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-primary-fixed/60 text-primary font-label-sm text-label-sm tabular-nums">较上期 +8.4%</span>
+</div>
+</div>
+<!-- Tile 2: 按时完成率 -->
+<div class="bg-surface-container-lowest border border-outline-variant/80 rounded-xl p-5 flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">按时完成率</span>
+<span class="material-symbols-outlined text-outline">verified</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-xl text-headline-xl text-on-surface tabular-nums">94.2%</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-primary-fixed/60 text-primary font-label-sm text-label-sm tabular-nums">较上期 +1.5%</span>
+</div>
+</div>
+<!-- Tile 3: 平均首响时长 -->
+<div class="bg-surface-container-lowest border border-outline-variant/80 rounded-xl p-5 flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">平均首响时长</span>
+<span class="material-symbols-outlined text-outline">schedule</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-xl text-headline-xl text-on-surface tabular-nums">18 分钟</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm tabular-nums">较上期 -3 分钟</span>
+</div>
+</div>
+<!-- Tile 4: 超时工单数 -->
+<div class="bg-surface-container-lowest border border-outline-variant/80 rounded-xl p-5 flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">超时工单数</span>
+<span class="material-symbols-outlined text-error">error</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-xl text-headline-xl text-error tabular-nums">24</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-error-container/60 text-on-error-container font-label-sm text-label-sm tabular-nums">较上期 -4 单</span>
+</div>
+</div>
+</section>
+<!-- Stats Grid -->
+<section aria-label="多维度履约统计" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-desktop">
+<!-- Card 1: 按工单类型 (4 cols) -->
+<div class="lg:col-span-4 bg-surface-container-lowest border border-outline-variant/80 rounded-xl p-5 flex flex-col gap-space-lg">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">按工单类型</h2>
+<span class="font-label-sm text-label-sm text-outline">共 1,284 单</span>
+</div>
+<div class="flex flex-col gap-space-lg">
+<!-- Type 1 -->
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between text-body-md font-body-md">
+<span class="text-on-surface font-medium">续费跟进</span>
+<span class="text-on-surface-variant tabular-nums">492 <span class="text-outline ml-1">38.3%</span></span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 38.3%"></div>
+</div>
+</div>
+<!-- Type 2 -->
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between text-body-md font-body-md">
+<span class="text-on-surface font-medium">客诉处理</span>
+<span class="text-on-surface-variant tabular-nums">346 <span class="text-outline ml-1">26.9%</span></span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 26.9%"></div>
+</div>
+</div>
+<!-- Type 3 -->
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between text-body-md font-body-md">
+<span class="text-on-surface font-medium">交付实施</span>
+<span class="text-on-surface-variant tabular-nums">284 <span class="text-outline ml-1">22.1%</span></span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 22.1%"></div>
+</div>
+</div>
+<!-- Type 4 -->
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between text-body-md font-body-md">
+<span class="text-on-surface font-medium">合规巡检</span>
+<span class="text-on-surface-variant tabular-nums">162 <span class="text-outline ml-1">12.6%</span></span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 12.6%"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 2: 按执行成员 (8 cols) -->
+<div class="lg:col-span-8 bg-surface-container-lowest border border-outline-variant/80 rounded-xl overflow-hidden flex flex-col">
+<div class="px-5 py-4 border-b border-outline-variant/60 flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">按执行成员</h2>
+<span class="font-label-sm text-label-sm text-outline">活跃执行人 4 名</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low/70 border-b border-outline-variant/60 text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-2.5 px-5 font-semibold">成员</th>
+<th class="py-2.5 px-4 font-semibold text-right">处理中</th>
+<th class="py-2.5 px-4 font-semibold text-right">已完成</th>
+<th class="py-2.5 px-4 font-semibold text-right">超时</th>
+<th class="py-2.5 px-5 font-semibold w-48">按时率</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/50 text-body-md font-body-md">
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">陈静</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">18</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">312</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">4</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 96.4%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">96.4%</span>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">林志远</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">24</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">286</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">6</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 94.8%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">94.8%</span>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">周思琪</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">15</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">248</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">5</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 93.5%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">93.5%</span>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">王海涛</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">21</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">224</td>
+<td class="py-3 px-4 text-right tabular-nums text-error font-medium">9</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 91.2%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">91.2%</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Card 3: 按客户分组 (12 cols) -->
+<div class="lg:col-span-12 bg-surface-container-lowest border border-outline-variant/80 rounded-xl overflow-hidden flex flex-col">
+<div class="px-5 py-4 border-b border-outline-variant/60 flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">按客户分组</h2>
+<span class="font-label-sm text-label-sm text-outline">核心服务分组</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low/70 border-b border-outline-variant/60 text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-2.5 px-5 font-semibold">客户分组</th>
+<th class="py-2.5 px-4 font-semibold text-right">处理中</th>
+<th class="py-2.5 px-4 font-semibold text-right">已完成</th>
+<th class="py-2.5 px-4 font-semibold text-right">超时</th>
+<th class="py-2.5 px-5 font-semibold w-56">按时率</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/50 text-body-md font-body-md">
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">华东高净值客户组</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">22</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">384</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">5</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 96.1%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">96.1%</span>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">华南政企客户组</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">19</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">296</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">7</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 93.8%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">93.8%</span>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">核心KA续费组</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">16</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">242</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">4</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 95.2%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">95.2%</span>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-3 px-5 font-medium text-on-surface">新客交付组</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface-variant">21</td>
+<td class="py-3 px-4 text-right tabular-nums text-on-surface">148</td>
+<td class="py-3 px-4 text-right tabular-nums text-error font-medium">8</td>
+<td class="py-3 px-5">
+<div class="flex items-center gap-2.5">
+<div class="flex-1 h-1.5 rounded-full bg-surface-container-low overflow-hidden">
+<div class="h-full rounded-full bg-primary-container" style="width: 90.5%"></div>
+</div>
+<span class="tabular-nums text-label-md font-label-md text-on-surface w-12 text-right">90.5%</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- Delivery Panel: 客户投递统计 -->
+<section aria-label="客户投递统计" class="bg-surface-container-lowest border border-outline-variant/80 rounded-xl overflow-hidden flex flex-col">
+<div class="px-5 py-4 border-b border-outline-variant/60 flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">客户投递统计</h2>
+<span class="font-body-sm text-body-sm text-on-surface-variant">点击批次行可查看投递明细</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">最近群发批次</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low/70 border-b border-outline-variant/60 text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-2.5 px-5 font-semibold">批次</th>
+<th class="py-2.5 px-4 font-semibold text-right">客户数</th>
+<th class="py-2.5 px-4 font-semibold text-right">已确认发送</th>
+<th class="py-2.5 px-4 font-semibold text-right">发送失败</th>
+<th class="py-2.5 px-4 font-semibold text-right">待确认</th>
+<th class="py-2.5 px-5 font-semibold text-right">状态</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/50 text-body-md font-body-md">
+<tr class="group hover:bg-surface-container-low/80 cursor-pointer transition-colors">
+<td class="py-3.5 px-5">
+<div class="flex items-center gap-2">
+<span class="font-medium text-primary group-hover:underline">Q2 续费提醒专项触达 · #BATCH-20250418-01</span>
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">chevron_right</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface">1,420</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface">1,180</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-error">12</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface-variant">228</td>
+<td class="py-3.5 px-5 text-right">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary-fixed text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      发送中
+                    </span>
+</td>
+</tr>
+<tr class="group hover:bg-surface-container-low/80 cursor-pointer transition-colors">
+<td class="py-3.5 px-5">
+<div class="flex items-center gap-2">
+<span class="font-medium text-primary group-hover:underline">华东高净值客户合规回访 · #BATCH-20250416-04</span>
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">chevron_right</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface">860</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface">846</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface-variant">14</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface-variant">0</td>
+<td class="py-3.5 px-5 text-right">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      已完成
+                    </span>
+</td>
+</tr>
+<tr class="group hover:bg-surface-container-low/80 cursor-pointer transition-colors">
+<td class="py-3.5 px-5">
+<div class="flex items-center gap-2">
+<span class="font-medium text-primary group-hover:underline">新客交付满意度问卷 · #BATCH-20250414-02</span>
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">chevron_right</span>
+</div>
+</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface">540</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface">312</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-error">28</td>
+<td class="py-3.5 px-4 text-right tabular-nums text-on-surface-variant">200</td>
+<td class="py-3.5 px-5 text-right">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-error-container/70 text-on-error-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                      已停止
+                    </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- Footnote -->
+<footer class="pt-space-xs pb-space-lg flex items-center justify-between text-body-sm font-body-sm text-outline">
+<span>统计口径见 API 文档</span>
+</footer>
+</main>
+</div>
+</div>
+<script>
+    // Interactive segmented control state toggle
+    document.querySelectorAll('.range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.range-btn').forEach(b => {
+          b.classList.remove('bg-surface-container-lowest', 'text-primary', 'font-semibold', 'border', 'border-outline-variant/50');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.classList.remove('text-on-surface-variant');
+        btn.classList.add('bg-surface-container-lowest', 'text-primary', 'font-semibold', 'border', 'border-outline-variant/50');
+      });
+    });
+  </script>
+</body></html>

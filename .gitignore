@@ -28,3 +28,7 @@ qa-evidence-socialtask/
 # 本地备份与离线布局验收产物
 out/
 ui-layout-evidence/
+
+# Stitch 设计稿截图（可从 .stitch/designs/*.html 重新生成）
+.stitch/designs/*.png
+.stitch/gen/*.err

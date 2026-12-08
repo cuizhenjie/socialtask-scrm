@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>登录 - SocialTask SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-container": "#54617c",
+            "surface": "#f7f9fe",
+            "on-tertiary-container": "#a5e5ff",
+            "inverse-surface": "#2d3135",
+            "on-primary-fixed": "#00164d",
+            "on-surface": "#181c20",
+            "on-error": "#ffffff",
+            "surface-container": "#ebeef3",
+            "on-tertiary-fixed-variant": "#004d62",
+            "outline": "#747686",
+            "error-container": "#ffdad6",
+            "surface-variant": "#dfe3e8",
+            "secondary": "#515f7a",
+            "on-primary": "#ffffff",
+            "surface-bright": "#f7f9fe",
+            "primary-container": "#2055d6",
+            "surface-dim": "#d7dadf",
+            "inverse-primary": "#b5c4ff",
+            "inverse-on-surface": "#eef1f6",
+            "on-primary-fixed-variant": "#003cad",
+            "on-secondary": "#ffffff",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed": "#0d1b33",
+            "on-background": "#181c20",
+            "secondary-container": "#cfddfd",
+            "outline-variant": "#c3c5d7",
+            "surface-container-high": "#e5e8ed",
+            "primary-fixed": "#dce1ff",
+            "on-tertiary-fixed": "#001f29",
+            "tertiary-container": "#006983",
+            "secondary-fixed": "#d7e2ff",
+            "tertiary-fixed-dim": "#81d1f0",
+            "error": "#ba1a1a",
+            "on-primary-container": "#d2daff",
+            "primary-fixed-dim": "#b5c4ff",
+            "primary": "#003db0",
+            "on-surface-variant": "#434654",
+            "tertiary": "#004f64",
+            "surface-tint": "#1d53d4",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-highest": "#dfe3e8",
+            "on-secondary-fixed-variant": "#3a4761",
+            "tertiary-fixed": "#b9eaff",
+            "surface-container-low": "#f1f4f9",
+            "on-tertiary": "#ffffff",
+            "background": "#f7f9fe",
+            "secondary-fixed-dim": "#b9c7e6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "gutter-desktop": "1.5rem",
+            "space-sm": "0.5rem",
+            "margin-desktop": "1.5rem",
+            "space-md": "0.75rem",
+            "margin": "1rem",
+            "gutter": "1rem",
+            "space-lg": "1rem"
+          },
+          "fontFamily": {
+            "label-sm": [
+              "Inter"
+            ],
+            "headline-lg": [
+              "Plus Jakarta Sans"
+            ],
+            "body-md": [
+              "Inter"
+            ],
+            "body-sm": [
+              "Inter"
+            ],
+            "headline-md": [
+              "Plus Jakarta Sans"
+            ],
+            "body-lg": [
+              "Inter"
+            ],
+            "label-md": [
+              "Inter"
+            ],
+            "code-md": [
+              "JetBrains Mono"
+            ],
+            "headline-sm": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-xl": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-xl-mobile": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.03em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.015em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "letterSpacing": "0em",
+                "fontWeight": "400"
+              }
+            ],
+            "body-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.005em",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "20px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-lg": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "letterSpacing": "0em",
+                "fontWeight": "400"
+              }
+            ],
+            "label-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "letterSpacing": "0.01em",
+                "fontWeight": "500"
+              }
+            ],
+            "code-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0em",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-sm": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "letterSpacing": "-0.005em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-xl": [
+              "32px",
+              {
+                "lineHeight": "40px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "headline-xl-mobile": [
+              "26px",
+              {
+                "lineHeight": "34px",
+                "letterSpacing": "-0.015em",
+                "fontWeight": "700"
+              }
+            ]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md min-h-screen flex flex-col justify-between antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Main Centered Auth Container -->
+<main class="flex-1 flex flex-col items-center justify-center px-margin-desktop py-space-xl">
+<div class="w-full max-w-md flex flex-col gap-space-lg">
+<!-- Centered Auth Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-xl">
+<!-- Brand Header -->
+<header class="flex flex-col items-center text-center pb-space-xl border-b border-outline-variant/60">
+<div class="w-11 h-11 rounded-lg bg-primary-container flex items-center justify-center mb-space-md">
+<span class="material-symbols-outlined text-on-primary text-[24px]" data-icon="hub">hub</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">SocialTask SCRM</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">3COOL · 企业私域协同</p>
+</header>
+<!-- Password Form -->
+<form class="mt-space-xl flex flex-col gap-space-lg" id="login-form" novalidate="">
+<!-- Inline Error Message Area -->
+<div class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg bg-error-container border border-error/30 text-on-error-container" id="login-error" role="alert">
+<span class="material-symbols-outlined text-[18px] shrink-0" data-icon="error">error</span>
+<span class="font-label-md text-label-md">账号或密码不正确</span>
+</div>
+<!-- Username Input -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface" for="username">账号</label>
+<input autocomplete="username" class="w-full h-10 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 transition-colors duration-150" id="username" name="username" placeholder="请输入企业账号或邮箱" required="" type="text" value="zhangwei@3cool.com"/>
+</div>
+<!-- Password Input -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface" for="password">密码</label>
+<div class="relative">
+<input autocomplete="current-password" class="w-full h-10 pl-space-md pr-10 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 transition-colors duration-150" id="password" name="password" placeholder="请输入登录密码" required="" type="password" value="••••••••••••"/>
+<button aria-label="切换密码可见性" class="absolute inset-y-0 right-0 px-space-md flex items-center text-on-surface-variant hover:text-on-surface focus:outline-none focus:text-primary-container transition-colors duration-150" id="toggle-password" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="visibility" id="toggle-password-icon">visibility</span>
+</button>
+</div>
+</div>
+<!-- Remember Session Checkbox -->
+<div class="flex items-center justify-between">
+<label class="inline-flex items-center gap-space-sm cursor-pointer select-none" for="remember-session">
+<input checked="" class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-2 focus:ring-primary-container/25 focus:ring-offset-0" id="remember-session" name="remember" type="checkbox"/>
+<span class="font-body-md text-body-md text-on-surface-variant">记住登录状态</span>
+</label>
+</div>
+<!-- Primary Submit Button -->
+<button class="w-full h-9 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary active:bg-on-primary-fixed-variant focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-2 focus:ring-offset-surface-container-lowest transition-colors duration-150 flex items-center justify-center" type="submit">
+            登录
+          </button>
+</form>
+</section>
+<!-- WeCom OAuth Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-md">
+<div class="w-8 h-8 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-primary-container text-[18px]" data-icon="verified_user">verified_user</span>
+</div>
+<div class="flex flex-col gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">企业微信自动登录</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">企业内网成员将自动跳转完成身份认证</p>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-md border-t border-outline-variant/60 flex items-center justify-between">
+<div class="inline-flex items-center gap-space-sm px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/70">
+<span aria-hidden="true" class="w-3.5 h-3.5 rounded-full border-2 border-primary-container border-t-transparent animate-spin"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">检测中…</span>
+</div>
+<button class="font-label-md text-label-md text-primary-container hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-primary-container/25 rounded px-1 py-0.5 transition-colors duration-150" id="manual-password-btn" type="button">
+            使用密码登录
+          </button>
+</div>
+</section>
+</div>
+</main>
+<!-- Footer -->
+<footer class="w-full py-space-lg px-margin-desktop text-center">
+<p class="font-body-sm text-body-sm text-outline">
+      © 2025 3COOL SocialTask SCRM · 仅限企业内部工作区使用
+    </p>
+</footer>
+<script>
+    (function () {
+      const passwordInput = document.getElementById('password');
+      const toggleBtn = document.getElementById('toggle-password');
+      const toggleIcon = document.getElementById('toggle-password-icon');
+      const manualBtn = document.getElementById('manual-password-btn');
+      const usernameInput = document.getElementById('username');
+      const loginForm = document.getElementById('login-form');
+      const loginError = document.getElementById('login-error');
+
+      if (toggleBtn && passwordInput && toggleIcon) {
+        toggleBtn.addEventListener('click', function () {
+          const isPassword = passwordInput.type === 'password';
+          passwordInput.type = isPassword ? 'text' : 'password';
+          toggleIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
+        });
+      }
+
+      if (manualBtn && usernameInput) {
+        manualBtn.addEventListener('click', function () {
+          usernameInput.focus();
+        });
+      }
+
+      if (loginForm && loginError) {
+        loginForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          loginError.classList.remove('hidden');
+        });
+      }
+    })();
+  </script>
+</body></html>

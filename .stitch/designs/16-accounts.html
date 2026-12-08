@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>接入账号 - 企业微信 SCRM</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-lowest": "#ffffff",
+            "inverse-surface": "#2d3135",
+            "primary-container": "#2055d6",
+            "on-primary-fixed": "#00164d",
+            "on-secondary-container": "#54617c",
+            "surface-variant": "#dfe3e8",
+            "on-secondary-fixed-variant": "#3a4761",
+            "tertiary-fixed-dim": "#81d1f0",
+            "surface-dim": "#d7dadf",
+            "primary-fixed-dim": "#b5c4ff",
+            "surface-tint": "#1d53d4",
+            "on-tertiary-container": "#a5e5ff",
+            "on-primary-container": "#d2daff",
+            "surface-container-high": "#e5e8ed",
+            "surface-container-low": "#f1f4f9",
+            "secondary-container": "#cfddfd",
+            "surface-bright": "#f7f9fe",
+            "surface": "#f7f9fe",
+            "outline-variant": "#c3c5d7",
+            "on-tertiary-fixed-variant": "#004d62",
+            "on-secondary-fixed": "#0d1b33",
+            "secondary": "#515f7a",
+            "on-surface": "#181c20",
+            "on-tertiary-fixed": "#001f29",
+            "secondary-fixed": "#d7e2ff",
+            "tertiary-fixed": "#b9eaff",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "tertiary-container": "#006983",
+            "on-error-container": "#93000a",
+            "on-surface-variant": "#434654",
+            "surface-container": "#ebeef3",
+            "on-background": "#181c20",
+            "background": "#f7f9fe",
+            "on-primary-fixed-variant": "#003cad",
+            "primary": "#003db0",
+            "primary-fixed": "#dce1ff",
+            "outline": "#747686",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#b5c4ff",
+            "secondary-fixed-dim": "#b9c7e6",
+            "tertiary": "#004f64",
+            "error-container": "#ffdad6",
+            "inverse-on-surface": "#eef1f6",
+            "on-secondary": "#ffffff",
+            "surface-container-highest": "#dfe3e8",
+            "on-error": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "margin": "1rem",
+            "gutter-desktop": "1.5rem",
+            "margin-desktop": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "code-md": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .material-symbols-outlined.icon-sm {
+      font-size: 16px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c3c5d7;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #747686;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+<!-- SideNavBar -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen px-space-md py-space-lg">
+<div class="flex flex-col gap-6">
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-2">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shrink-0">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">hub</span>
+</div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface truncate">企微SCRM</div>
+<div class="font-body-sm text-body-sm text-outline-variant truncate">企业内部工作区</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>客户运营</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">assignment</span>
+<span>工单管理</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">database</span>
+<span>内部数据治理</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2.5 rounded-r-lg text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-inverse-primary" style="font-variation-settings: 'FILL' 1;">settings</span>
+<span>系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Workspace Status -->
+<div class="px-2 pt-4 border-t border-outline/30">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center font-label-sm text-label-sm shrink-0">
+            管
+          </div>
+<div class="min-w-0 flex-1">
+<div class="font-label-md text-label-md text-inverse-on-surface truncate">系统管理员</div>
+<div class="font-body-sm text-body-sm text-outline-variant truncate">admin@sanku.tech</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden bg-surface">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14 shrink-0">
+<div class="flex items-center gap-3">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-inverse-on-surface">企业内部工作区</span>
+<span class="text-outline-variant">/</span>
+<nav aria-label="面包屑导航" class="flex items-center gap-1.5 font-label-md text-label-md">
+<a class="text-on-surface-variant hover:text-on-surface transition-colors" href="#">系统管理</a>
+<span class="text-outline-variant">/</span>
+<span class="text-primary dark:text-inverse-primary font-semibold">接入账号</span>
+</nav>
+</div>
+<div class="flex items-center gap-2">
+<button class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 flex items-center gap-1.5 font-label-md text-label-md" title="退出登录" type="button">
+<span class="material-symbols-outlined">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Body: Left Main Canvas + Right Scope Detail Drawer -->
+<div class="flex-1 flex min-h-0 overflow-hidden">
+<!-- Left Main Canvas -->
+<main class="flex-1 overflow-y-auto px-margin-desktop py-space-xl">
+<div class="max-w-5xl mx-auto flex flex-col gap-space-xl">
+<!-- Page Header -->
+<div class="flex flex-wrap items-start justify-between gap-4">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">接入账号</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">管理已授权的企业微信服务账号、凭证有效期与可见范围</p>
+</div>
+<button class="bg-primary-container text-on-primary hover:bg-primary transition-colors duration-150 rounded-lg px-4 h-9 font-label-md text-label-md flex items-center gap-2 shrink-0" onclick="openAuthModal('新增企业微信授权')" type="button">
+<span class="material-symbols-outlined icon-sm">add</span>
+<span>新增授权</span>
+</button>
+</div>
+<!-- Failure-state Banner -->
+<section aria-label="授权异常告警" class="bg-error-container/50 border border-error/30 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div class="flex items-start gap-3">
+<div class="w-8 h-8 rounded-lg bg-error text-on-error flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined icon-sm">error</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-sm text-headline-sm text-on-error-container">授权失效告警：「华南售后支持号」授权已被企业微信后台撤销</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-error text-on-error font-label-sm text-label-sm">
+                      已失效
+                    </span>
+</div>
+<p class="font-body-md text-body-md text-on-error-container">
+                    该账号凭证已失效，客户消息收发与工单自动同步已暂停。请按以下步骤排查并修复：
+                  </p>
+<ol class="font-body-sm text-body-sm text-on-error-container/90 flex flex-col sm:flex-row sm:flex-wrap gap-x-5 gap-y-1 mt-0.5 list-decimal list-inside">
+<li>登录企业微信管理后台检查应用授权状态；</li>
+<li>确认通讯录/客户联系权限未变更；</li>
+<li>点击“重新授权”完成扫码验证。</li>
+</ol>
+</div>
+</div>
+<div class="shrink-0 flex items-center">
+<button class="bg-error text-on-error hover:bg-on-error-container transition-colors duration-150 rounded-lg px-4 h-9 font-label-md text-label-md flex items-center gap-1.5 whitespace-nowrap" onclick="openAuthModal('重新授权：华南售后支持号')" type="button">
+<span class="material-symbols-outlined icon-sm">qr_code_scanner</span>
+<span>立即重新授权</span>
+</button>
+</div>
+</section>
+<!-- Filter & Summary Bar -->
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-on-surface-variant">已接入账号 (5)</span>
+<span class="text-outline-variant">|</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">正常 2 · 即将过期 2 · 已失效 1</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md flex items-center gap-1.5" onclick="toggleDrawer(true)" type="button">
+<span class="material-symbols-outlined icon-sm">account_tree</span>
+<span>展开范围详情</span>
+</button>
+</div>
+</div>
+<!-- Authorized Account Cards List (5 Cards) -->
+<div class="flex flex-col gap-3">
+<!-- Card 1: Active (Selected) -->
+<article class="account-card bg-surface-container-lowest border border-primary-container rounded-xl p-4 transition-colors duration-150 relative overflow-hidden" data-account-id="acc-1">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-primary-container"></div>
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pl-2">
+<div class="flex items-start gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-lg bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-headline-sm text-headline-sm shrink-0">
+                      客
+                    </div>
+<div class="min-w-0 flex flex-col gap-1">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">华东客户运营中心</h2>
+<span class="px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">客户联系</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                          授权正常
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">business</span>
+                          三酷网络科技有限公司
+                        </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">account_tree</span>
+                          可见范围: 12 部门 / 340 成员
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span>授权时间: <span class="font-code-md text-code-md text-on-surface">2025-02-18 10:30</span></span>
+<span>凭证有效期: <span class="font-label-sm text-label-sm text-primary">剩余 142 天</span></span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0 self-end xl:self-center">
+<button class="bg-primary-fixed/60 text-primary hover:bg-primary-fixed transition-colors rounded-lg px-3 h-8 font-label-md text-label-md flex items-center gap-1" onclick="selectAccount('华东客户运营中心', '客户联系', '340')" type="button">
+<span class="material-symbols-outlined icon-sm">visibility</span>
+<span>查看范围</span>
+</button>
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md" onclick="openAuthModal('重新授权：华东客户运营中心')" type="button">
+                      重新授权
+                    </button>
+<button class="text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors rounded-lg px-2.5 h-8 font-label-md text-label-md" type="button">
+                      停用
+                    </button>
+</div>
+</div>
+</article>
+<!-- Card 2: Active -->
+<article class="account-card bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low/50 rounded-xl p-4 transition-colors duration-150" data-account-id="acc-2">
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+<div class="flex items-start gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center font-headline-sm text-headline-sm shrink-0">
+                      微
+                    </div>
+<div class="min-w-0 flex flex-col gap-1">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">官方微信客服总台</h2>
+<span class="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">微信客服</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                          授权正常
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">business</span>
+                          三酷网络科技有限公司
+                        </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">account_tree</span>
+                          可见范围: 6 部门 / 128 成员
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span>授权时间: <span class="font-code-md text-code-md text-on-surface">2025-01-09 14:15</span></span>
+<span>凭证有效期: <span class="font-label-sm text-label-sm text-primary">剩余 98 天</span></span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0 self-end xl:self-center">
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md flex items-center gap-1" onclick="selectAccount('官方微信客服总台', '微信客服', '128')" type="button">
+<span class="material-symbols-outlined icon-sm">visibility</span>
+<span>查看范围</span>
+</button>
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md" onclick="openAuthModal('重新授权：官方微信客服总台')" type="button">
+                      重新授权
+                    </button>
+<button class="text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors rounded-lg px-2.5 h-8 font-label-md text-label-md" type="button">
+                      停用
+                    </button>
+</div>
+</div>
+</article>
+<!-- Card 3: Expiring Soon -->
+<article class="account-card bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low/50 rounded-xl p-4 transition-colors duration-150" data-account-id="acc-3">
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+<div class="flex items-start gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-lg bg-surface-container-high text-on-surface flex items-center justify-center font-headline-sm text-headline-sm shrink-0">
+                      通
+                    </div>
+<div class="min-w-0 flex flex-col gap-1">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">集团组织架构同步</h2>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">通讯录</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                          即将过期
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">business</span>
+                          三酷华东运营中心
+                        </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">account_tree</span>
+                          可见范围: 18 部门 / 512 成员
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span>授权时间: <span class="font-code-md text-code-md text-on-surface">2024-09-12 09:00</span></span>
+<span>凭证有效期: <span class="font-label-sm text-label-sm text-secondary">剩余 5 天</span></span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0 self-end xl:self-center">
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md flex items-center gap-1" onclick="selectAccount('集团组织架构同步', '通讯录', '512')" type="button">
+<span class="material-symbols-outlined icon-sm">visibility</span>
+<span>查看范围</span>
+</button>
+<button class="bg-primary-container text-on-primary hover:bg-primary transition-colors rounded-lg px-3 h-8 font-label-md text-label-md" onclick="openAuthModal('重新授权：集团组织架构同步')" type="button">
+                      重新授权
+                    </button>
+<button class="text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors rounded-lg px-2.5 h-8 font-label-md text-label-md" type="button">
+                      停用
+                    </button>
+</div>
+</div>
+</article>
+<!-- Card 4: Expiring Soon -->
+<article class="account-card bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low/50 rounded-xl p-4 transition-colors duration-150" data-account-id="acc-4">
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+<div class="flex items-start gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-lg bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-headline-sm text-headline-sm shrink-0">
+                      大
+                    </div>
+<div class="min-w-0 flex flex-col gap-1">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">华北政企大客户部</h2>
+<span class="px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">客户联系</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                          即将过期
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">business</span>
+                          三酷北京分公司
+                        </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">account_tree</span>
+                          可见范围: 5 部门 / 76 成员
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span>授权时间: <span class="font-code-md text-code-md text-on-surface">2024-09-20 16:42</span></span>
+<span>凭证有效期: <span class="font-label-sm text-label-sm text-secondary">剩余 12 天</span></span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0 self-end xl:self-center">
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md flex items-center gap-1" onclick="selectAccount('华北政企大客户部', '客户联系', '76')" type="button">
+<span class="material-symbols-outlined icon-sm">visibility</span>
+<span>查看范围</span>
+</button>
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md" onclick="openAuthModal('重新授权：华北政企大客户部')" type="button">
+                      重新授权
+                    </button>
+<button class="text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors rounded-lg px-2.5 h-8 font-label-md text-label-md" type="button">
+                      停用
+                    </button>
+</div>
+</div>
+</article>
+<!-- Card 5: Revoked / Failed -->
+<article class="account-card bg-surface-container-lowest border border-error/40 rounded-xl p-4 transition-colors duration-150" data-account-id="acc-5">
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+<div class="flex items-start gap-3.5 min-w-0">
+<div class="w-11 h-11 rounded-lg bg-error-container text-on-error-container flex items-center justify-center font-headline-sm text-headline-sm shrink-0">
+                      售
+                    </div>
+<div class="min-w-0 flex flex-col gap-1">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">华南售后支持号</h2>
+<span class="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">微信客服</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                          已失效
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">business</span>
+                          三酷深圳服务有限公司
+                        </span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined icon-sm">account_tree</span>
+                          可见范围: 4 部门 / 42 成员
+                        </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span>授权时间: <span class="font-code-md text-code-md text-on-surface">2024-08-05 11:20</span></span>
+<span>凭证有效期: <span class="font-label-sm text-label-sm text-error">已过期</span></span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0 self-end xl:self-center">
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low transition-colors rounded-lg px-3 h-8 font-label-md text-label-md flex items-center gap-1" onclick="selectAccount('华南售后支持号', '微信客服', '42')" type="button">
+<span class="material-symbols-outlined icon-sm">visibility</span>
+<span>查看范围</span>
+</button>
+<button class="bg-error text-on-error hover:bg-on-error-container transition-colors rounded-lg px-3 h-8 font-label-md text-label-md" onclick="openAuthModal('重新授权：华南售后支持号')" type="button">
+                      重新授权
+                    </button>
+<button class="text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors rounded-lg px-2.5 h-8 font-label-md text-label-md" type="button">
+                      停用
+                    </button>
+</div>
+</div>
+</article>
+</div>
+</div>
+</main>
+<!-- Right Scope Detail Drawer -->
+<aside class="w-96 shrink-0 bg-surface-container-lowest border-l border-outline-variant flex flex-col h-full overflow-hidden" id="scopeDrawer">
+<!-- Drawer Header -->
+<div class="px-5 py-4 border-b border-outline-variant flex items-start justify-between gap-3 shrink-0">
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-primary uppercase">可见范围详情</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface truncate mt-0.5" id="drawerAccountName">华东客户运营中心</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5" id="drawerAccountMeta">类型：客户联系 · 共 340 名成员</p>
+</div>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" onclick="toggleDrawer(false)" title="收起抽屉" type="button">
+<span class="material-symbols-outlined icon-sm">close</span>
+</button>
+</div>
+<!-- Drawer Tabs: 部门树 / 与上次授权对比 (Diff) -->
+<div class="px-5 pt-3 border-b border-outline-variant flex items-center gap-5 shrink-0">
+<button class="pb-2.5 border-b-2 border-primary-container text-primary font-label-md text-label-md transition-colors" id="tabTree" onclick="switchDrawerTab('tree')" type="button">
+              部门树与人数
+            </button>
+<button class="pb-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5" id="tabDiff" onclick="switchDrawerTab('diff')" type="button">
+<span>与上次授权对比 (Diff)</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-fixed text-primary font-label-sm text-label-sm">3</span>
+</button>
+</div>
+<!-- Drawer Body -->
+<div class="flex-1 overflow-y-auto p-5">
+<!-- View 1: Department Tree -->
+<div class="flex flex-col gap-4" id="viewTree">
+<!-- Summary Stat -->
+<div class="bg-surface-container-low rounded-lg p-3 flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface">全公司授权覆盖</span>
+<span class="font-headline-sm text-headline-sm text-primary" id="drawerTotalCount">340 人</span>
+</div>
+<!-- Tree List -->
+<div class="flex flex-col gap-1.5">
+<!-- Root Node -->
+<div class="flex items-center justify-between py-2 px-2.5 rounded-lg bg-surface-container-low/60 font-label-md text-label-md text-on-surface">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined icon-sm text-primary">corporate_fare</span>
+<span>全公司</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">340 人</span>
+</div>
+<!-- Level 1 -->
+<div class="pl-4 flex flex-col gap-1 border-l border-outline-variant ml-3">
+<div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-2 text-on-surface">
+<span class="material-symbols-outlined icon-sm text-on-surface-variant">folder</span>
+<span class="font-body-md text-body-md font-medium">华东大区</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">145 人</span>
+</div>
+<!-- Level 2 -->
+<div class="pl-4 flex flex-col gap-1 border-l border-outline-variant ml-3">
+<div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-2 text-on-surface">
+<span class="material-symbols-outlined icon-sm text-on-surface-variant">group</span>
+<span class="font-body-md text-body-md">客户运营中心</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">82 人</span>
+</div>
+<div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-2 text-on-surface">
+<span class="material-symbols-outlined icon-sm text-on-surface-variant">support_agent</span>
+<span class="font-body-md text-body-md">技术支持部</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">56 人</span>
+</div>
+<div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-2 text-on-surface">
+<span class="material-symbols-outlined icon-sm text-on-surface-variant">badge</span>
+<span class="font-body-md text-body-md">大客户交付组</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">7 人</span>
+</div>
+</div>
+<div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg hover:bg-surface-container-low transition-colors mt-1">
+<div class="flex items-center gap-2 text-on-surface">
+<span class="material-symbols-outlined icon-sm text-on-surface-variant">folder</span>
+<span class="font-body-md text-body-md font-medium">华南大区</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">112 人</span>
+</div>
+<div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-2 text-on-surface">
+<span class="material-symbols-outlined icon-sm text-on-surface-variant">folder</span>
+<span class="font-body-md text-body-md font-medium">职能与合规部</span>
+</div>
+<span class="font-code-md text-code-md text-on-surface-variant">83 人</span>
+</div>
+</div>
+</div>
+</div>
+<!-- View 2: Diff View -->
+<div class="hidden flex-col gap-4" id="viewDiff">
+<div class="bg-surface-container-low rounded-lg p-3 flex flex-col gap-1">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface">授权范围变更对比</span>
+<span class="font-code-md text-code-md text-on-surface-variant">v2025.02 vs v2024.11</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">本次授权共新增 2 个部门/成员组，移除 1 个部门。</p>
+</div>
+<!-- Added Items (+) -->
+<div class="flex flex-col gap-2">
+<div class="font-label-sm text-label-sm text-primary">本次新增 (+)</div>
+<div class="bg-primary-fixed/40 border border-primary/20 rounded-lg p-3 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-5 h-5 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-md text-code-md font-semibold">+</span>
+<div>
+<div class="font-label-md text-label-md text-on-surface">技术支持部 · 二线专家组</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">新增部门 · 14 名成员</div>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-primary">+14</span>
+</div>
+<div class="bg-primary-fixed/40 border border-primary/20 rounded-lg p-3 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-5 h-5 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-md text-code-md font-semibold">+</span>
+<div>
+<div class="font-label-md text-label-md text-on-surface">林晓峰 (运营总监)</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">单独授权成员</div>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-primary">+1</span>
+</div>
+</div>
+<!-- Removed Items (-) -->
+<div class="flex flex-col gap-2 mt-1">
+<div class="font-label-sm text-label-sm text-error">本次移除 (-)</div>
+<div class="bg-error-container/40 border border-error/20 rounded-lg p-3 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-5 h-5 rounded bg-error text-on-error flex items-center justify-center font-code-md text-code-md font-semibold">-</span>
+<div>
+<div class="font-label-md text-label-md text-on-surface line-through">外包电销测试组</div>
+<div class="font-body-sm text-body-sm text-on-error-container">已从可见范围移除 · 9 名成员</div>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-error">-9</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Drawer Footer -->
+<div class="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/40 flex items-center justify-between shrink-0">
+<span class="font-body-sm text-body-sm text-on-surface-variant">上次同步: 10 分钟前</span>
+<button class="text-primary hover:underline font-label-md text-label-md" onclick="openAuthModal('更新授权范围')" type="button">
+              去企微后台修改范围
+            </button>
+</div>
+</aside>
+</div>
+</div>
+</div>
+<!-- Lightweight Authorization Modal -->
+<div class="hidden fixed inset-0 z-50 bg-inverse-surface/40 backdrop-blur-[2px] flex items-center justify-center p-4" id="authModal">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl w-full max-w-md p-6 flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h3 class="font-headline-sm text-headline-sm text-on-surface" id="modalTitle">新增企业微信授权</h3>
+<button class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-low" onclick="closeAuthModal()" type="button">
+<span class="material-symbols-outlined icon-sm">close</span>
+</button>
+</div>
+<div class="bg-surface-container-low rounded-xl p-6 flex flex-col items-center justify-center gap-3 text-center">
+<div class="w-32 h-32 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined" style="font-size: 64px;">qr_code_2</span>
+</div>
+<div class="font-label-md text-label-md text-on-surface">请使用企业微信管理员扫码确认</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">扫码后将自动同步最新应用凭证与可见范围配置</p>
+</div>
+<div class="flex justify-end gap-2">
+<button class="bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low rounded-lg px-4 h-9 font-label-md text-label-md" onclick="closeAuthModal()" type="button">
+          取消
+        </button>
+<button class="bg-primary-container text-on-primary hover:bg-primary rounded-lg px-4 h-9 font-label-md text-label-md" onclick="closeAuthModal()" type="button">
+          已完成扫码
+        </button>
+</div>
+</div>
+</div>
+<script>
+    function toggleDrawer(show) {
+      const drawer = document.getElementById('scopeDrawer');
+      if (show) {
+        drawer.classList.remove('hidden');
+        drawer.classList.add('flex');
+      } else {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('flex');
+      }
+    }
+
+    function switchDrawerTab(tab) {
+      const tabTree = document.getElementById('tabTree');
+      const tabDiff = document.getElementById('tabDiff');
+      const viewTree = document.getElementById('viewTree');
+      const viewDiff = document.getElementById('viewDiff');
+
+      if (tab === 'tree') {
+        tabTree.classList.add('border-primary-container', 'text-primary');
+        tabTree.classList.remove('border-transparent', 'text-on-surface-variant');
+        tabDiff.classList.remove('border-primary-container', 'text-primary');
+        tabDiff.classList.add('border-transparent', 'text-on-surface-variant');
+        viewTree.classList.remove('hidden');
+        viewTree.classList.add('flex');
+        viewDiff.classList.add('hidden');
+        viewDiff.classList.remove('flex');
+      } else {
+        tabDiff.classList.add('border-primary-container', 'text-primary');
+        tabDiff.classList.remove('border-transparent', 'text-on-surface-variant');
+        tabTree.classList.remove('border-primary-container', 'text-primary');
+        tabTree.classList.add('border-transparent', 'text-on-surface-variant');
+        viewDiff.classList.remove('hidden');
+        viewDiff.classList.add('flex');
+        viewTree.classList.add('hidden');
+        viewTree.classList.remove('flex');
+      }
+    }
+
+    function selectAccount(name, type, count) {
+      document.getElementById('drawerAccountName').textContent = name;
+      document.getElementById('drawerAccountMeta').textContent = `类型：${type} · 共 ${count} 名成员`;
+      document.getElementById('drawerTotalCount').textContent = `${count} 人`;
+      toggleDrawer(true);
+    }
+
+    function openAuthModal(title) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('authModal').classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('authModal').classList.add('hidden');
+    }
+  </script>
+</body></html>

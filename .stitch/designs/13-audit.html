@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>审计日志 - 企微SCRM 企业内部工作区</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#003cad",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#b5c4ff",
+            "on-primary": "#ffffff",
+            "on-tertiary-container": "#a5e5ff",
+            "surface-dim": "#d7dadf",
+            "on-tertiary": "#ffffff",
+            "error": "#ba1a1a",
+            "tertiary-fixed": "#b9eaff",
+            "inverse-primary": "#b5c4ff",
+            "outline-variant": "#c3c5d7",
+            "surface-tint": "#1d53d4",
+            "surface-container-lowest": "#ffffff",
+            "secondary": "#515f7a",
+            "secondary-container": "#cfddfd",
+            "error-container": "#ffdad6",
+            "background": "#f7f9fe",
+            "on-secondary-fixed-variant": "#3a4761",
+            "on-secondary-container": "#54617c",
+            "primary-container": "#2055d6",
+            "secondary-fixed": "#d7e2ff",
+            "on-tertiary-fixed-variant": "#004d62",
+            "on-primary-fixed": "#00164d",
+            "inverse-on-surface": "#eef1f6",
+            "tertiary": "#004f64",
+            "surface-variant": "#dfe3e8",
+            "tertiary-container": "#006983",
+            "secondary-fixed-dim": "#b9c7e6",
+            "on-primary-container": "#d2daff",
+            "surface-container-high": "#e5e8ed",
+            "primary": "#003db0",
+            "primary-fixed": "#dce1ff",
+            "on-surface": "#181c20",
+            "on-error-container": "#93000a",
+            "inverse-surface": "#2d3135",
+            "surface-bright": "#f7f9fe",
+            "surface-container": "#ebeef3",
+            "tertiary-fixed-dim": "#81d1f0",
+            "surface": "#f7f9fe",
+            "on-secondary-fixed": "#0d1b33",
+            "surface-container-highest": "#dfe3e8",
+            "on-surface-variant": "#434654",
+            "outline": "#747686",
+            "on-tertiary-fixed": "#001f29",
+            "on-secondary": "#ffffff",
+            "surface-container-low": "#f1f4f9",
+            "on-background": "#181c20"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "0.75rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1rem",
+            "margin-desktop": "1.5rem",
+            "margin": "1rem",
+            "gutter-desktop": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "body-lg": ["Inter"],
+            "code-md": ["JetBrains Mono"],
+            "headline-xl-mobile": ["Plus Jakarta Sans"],
+            "body-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-xl-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "body-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.005em", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="flex min-h-screen w-full">
+<!-- SideNavBar -->
+<aside class="bg-inverse-surface dark:bg-inverse-surface docked full-height left-0 w-60 shrink-0 border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen sticky top-0 px-space-md py-space-lg">
+<div class="flex flex-col gap-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-primary" data-icon="hub">hub</span>
+</div>
+<div class="flex flex-col">
+<span class="text-headline-sm font-headline-sm text-inverse-on-surface dark:text-inverse-on-surface tracking-tight">企微SCRM</span>
+<span class="text-body-sm font-body-sm text-outline-variant">企业内部工作区</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span class="text-label-md font-label-md">客户运营</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="assignment">assignment</span>
+<span class="text-label-md font-label-md">工单管理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-lg text-outline-variant dark:text-outline pl-3 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="database">database</span>
+<span class="text-label-md font-label-md">内部数据治理</span>
+</a>
+<a class="flex items-center gap-space-md py-2.5 rounded-r-lg text-inverse-on-surface dark:text-inverse-on-surface font-semibold border-l-2 border-primary-container pl-3 bg-on-surface/20 hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-label-md font-label-md">系统管理</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Workspace Operator -->
+<div class="pt-space-md border-t border-outline/30 px-space-sm flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center text-label-sm font-label-sm shrink-0">
+          安
+        </div>
+<div class="flex flex-col min-w-0">
+<span class="text-label-md font-label-md text-inverse-on-surface truncate">张明远</span>
+<span class="text-body-sm font-body-sm text-outline-variant truncate">安全审计员</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Column -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 sticky z-20 border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-margin-desktop h-14">
+<div class="flex items-center gap-space-md">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-inverse-on-surface font-bold tracking-tight">企业内部工作区</span>
+<span class="text-outline-variant">/</span>
+<nav aria-label="面包屑" class="flex items-center gap-space-xs text-label-md font-label-md">
+<a class="text-on-surface-variant hover:text-primary transition-colors duration-150" href="#">系统管理</a>
+<span class="text-outline-variant">/</span>
+<span class="text-primary dark:text-inverse-primary font-semibold">审计日志</span>
+</nav>
+</div>
+<div class="flex items-center gap-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+            审计服务运行中
+          </span>
+<button class="p-2 rounded-lg text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150" title="退出登录" type="button">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+</button>
+</div>
+</header>
+<!-- Workspace Canvas -->
+<main class="flex-1 p-margin-desktop flex flex-col gap-space-xl max-w-[1440px] w-full mx-auto">
+<!-- Page Header -->
+<section class="flex flex-col md:flex-row md:items-start md:justify-between gap-space-lg">
+<div class="flex flex-col gap-space-xs">
+<h1 class="text-headline-lg font-headline-lg text-on-surface">审计日志</h1>
+<p class="text-body-md font-body-md text-on-surface-variant">
+              追踪并审计企业内部敏感操作、权限变更、数据导出与系统配置修改，支持变更前后对比
+            </p>
+</div>
+<div class="flex flex-col items-end gap-1.5 shrink-0">
+<button class="h-9 px-4 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-label-md font-label-md inline-flex items-center gap-2 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-2" onclick="alert('正在生成审计日志加密导出包 (CSV)...')" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="download">download</span>
+<span>导出日志</span>
+</button>
+<div class="flex items-center gap-1 text-body-sm font-body-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-outline" data-icon="lock">lock</span>
+<span>仅安全审计员/管理员可导出</span>
+</div>
+</div>
+</section>
+<!-- Filter Row -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-space-lg">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-space-md items-center">
+<!-- Operator Dropdown -->
+<div class="lg:col-span-3 relative">
+<select class="w-full h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/20" id="filter-operator">
+<option value="">全部操作人</option>
+<option value="张明远">张明远 (安全审计员)</option>
+<option value="林若溪">林若溪 (系统管理员)</option>
+<option value="陈浩宇">陈浩宇 (客户运营主管)</option>
+<option value="苏婉清">苏婉清 (合规专员)</option>
+<option value="周子昂">周子昂 (技术支持)</option>
+</select>
+</div>
+<!-- Action-type Dropdown -->
+<div class="lg:col-span-2 relative">
+<select class="w-full h-9 pl-3 pr-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-2 focus:ring-primary-container/20" id="filter-action">
+<option value="">全部动作</option>
+<option value="登录">登录</option>
+<option value="工单操作">工单操作</option>
+<option value="权限变更">权限变更</option>
+<option value="数据导出">数据导出</option>
+<option value="配置修改">配置修改</option>
+</select>
+</div>
+<!-- Date Range Picker -->
+<div class="lg:col-span-3 relative">
+<div class="flex items-center h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface">
+<span class="material-symbols-outlined text-[18px] text-outline mr-2" data-icon="calendar_today">calendar_today</span>
+<input class="w-full border-0 p-0 text-body-md font-body-md text-on-surface bg-transparent focus:ring-0 cursor-pointer" readonly="" type="text" value="2025-05-01 至 2025-05-14"/>
+</div>
+</div>
+<!-- Keyword Search Input -->
+<div class="lg:col-span-4 relative">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md font-body-md text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-2 focus:ring-primary-container/20" id="filter-keyword" placeholder="搜索对象、IP 或详情摘要..." type="text"/>
+</div>
+</div>
+</section>
+<!-- Audit Log Table Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-3 px-4 whitespace-nowrap">时间</th>
+<th class="py-3 px-4 whitespace-nowrap">操作人</th>
+<th class="py-3 px-4 whitespace-nowrap">动作</th>
+<th class="py-3 px-4 whitespace-nowrap">对象</th>
+<th class="py-3 px-4">详情摘要</th>
+<th class="py-3 px-4 whitespace-nowrap">来源 IP</th>
+<th class="py-3 px-4 w-10 text-center"></th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60 text-body-md font-body-md" id="audit-table-body">
+<!-- Row 1 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="配置修改" data-operator="林若溪" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-14 16:42:18</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center shrink-0">林</span>
+<span class="text-on-surface font-medium">林若溪</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-secondary-fixed text-on-secondary-fixed-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      配置修改
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">企微接口 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">Callback-Webhook-01</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">更新企业微信会话存档回调密钥与超时重试阈值</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.18.105</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50">
+<td class="p-0" colspan="7">
+<div class="px-6 py-4 border-l-2 border-primary-container">
+<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-body-sm font-body-sm text-on-surface-variant mb-3">
+<span><strong class="text-on-surface">Trace ID:</strong> <code class="font-code-md text-code-md">tr-9841a2c0-7f1e-4b22-a10d</code></span>
+<span><strong class="text-on-surface">User Agent:</strong> <code class="font-code-md text-code-md">Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/124.0.0.0</code></span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
+<div class="text-label-sm font-label-sm text-on-error-container mb-2">变更前</div>
+<div class="font-code-md text-code-md space-y-1">
+<div class="px-2 py-1 rounded bg-error-container/40 text-on-error-container">"retry_timeout_ms": 3000</div>
+<div class="px-2 py-1 rounded bg-error-container/40 text-on-error-container">"aes_key_version": "v2024_11"</div>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
+<div class="text-label-sm font-label-sm text-on-tertiary-fixed-variant mb-2">变更后</div>
+<div class="font-code-md text-code-md space-y-1">
+<div class="px-2 py-1 rounded bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">"retry_timeout_ms": 5000</div>
+<div class="px-2 py-1 rounded bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">"aes_key_version": "v2025_05"</div>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+<!-- Row 2 (Expanded by default) -->
+<tr class="log-row bg-surface-container-low/60 hover:bg-surface-container-low transition-colors cursor-pointer" data-action="权限变更" data-operator="张明远" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-14 15:18:04</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary text-label-sm font-label-sm flex items-center justify-center shrink-0">张</span>
+<span class="text-on-surface font-medium">张明远</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-error-container text-on-error-container text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                      权限变更
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">角色权限 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">华东区客户运营组</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">调整角色「高级运营专员」的客户手机号明文查看与批量导出权限</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.12.44</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-primary-container rotate-180 transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row bg-surface-container-low/50">
+<td class="p-0" colspan="7">
+<div class="px-6 py-4 border-l-2 border-primary-container">
+<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-body-sm font-body-sm text-on-surface-variant mb-3">
+<span><strong class="text-on-surface">Trace ID:</strong> <code class="font-code-md text-code-md">tr-7729f01b-3c9a-491e-8821</code></span>
+<span><strong class="text-on-surface">User Agent:</strong> <code class="font-code-md text-code-md">Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/124.0.2478.80</code></span>
+<span><strong class="text-on-surface">审批单号:</strong> <code class="font-code-md text-code-md">SEC-20250514-09</code></span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
+<div class="text-label-sm font-label-sm text-on-error-container mb-2">变更前</div>
+<div class="font-code-md text-code-md space-y-1">
+<div class="px-2 py-1 rounded bg-error-container/40 text-on-error-container">"customer.phone.unmask": true</div>
+<div class="px-2 py-1 rounded bg-error-container/40 text-on-error-container">"customer.export.max_rows": 5000</div>
+<div class="px-2 py-1 rounded bg-surface-container-low text-on-surface-variant">"scope.region": "east_china"</div>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
+<div class="text-label-sm font-label-sm text-on-tertiary-fixed-variant mb-2">变更后</div>
+<div class="font-code-md text-code-md space-y-1">
+<div class="px-2 py-1 rounded bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">"customer.phone.unmask": false</div>
+<div class="px-2 py-1 rounded bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">"customer.export.max_rows": 500</div>
+<div class="px-2 py-1 rounded bg-surface-container-low text-on-surface-variant">"scope.region": "east_china"</div>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="数据导出" data-operator="陈浩宇" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-14 14:05:39</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-label-sm flex items-center justify-center shrink-0">陈</span>
+<span class="text-on-surface font-medium">陈浩宇</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      数据导出
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">客户资产 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">高净值客户线索表.csv</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">导出 1,240 条已脱敏企业微信外部联系人明细</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">172.16.8.92</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50">
+<td class="p-0" colspan="7">
+<div class="px-6 py-4 border-l-2 border-primary-container text-body-sm font-body-sm text-on-surface-variant">
+<div class="flex flex-wrap gap-6">
+<span><strong class="text-on-surface">Trace ID:</strong> <code class="font-code-md text-code-md">tr-6102d4e1-9a81-4c22-b019</code></span>
+<span><strong class="text-on-surface">导出行数:</strong> 1,240 行</span>
+<span><strong class="text-on-surface">脱敏策略:</strong> 手机号掩码 / 身份证隐藏</span>
+</div>
+</div>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="工单操作" data-operator="苏婉清" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-14 11:32:51</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center shrink-0">苏</span>
+<span class="text-on-surface font-medium">苏婉清</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                      工单操作
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">工单管理 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">WO-20250514-0842</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">审批通过「VIP客户退费及客诉升级」加急工单</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.19.201</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50">
+<td class="p-0" colspan="7">
+<div class="px-6 py-4 border-l-2 border-primary-container text-body-sm font-body-sm text-on-surface-variant">
+<span><strong class="text-on-surface">Trace ID:</strong> <code class="font-code-md text-code-md">tr-5519a8c3-1120-4f88-9a01</code> · 状态由「待合规复核」变更为「已批准流转」</span>
+</div>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="登录" data-operator="周子昂" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-14 09:04:12</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface text-label-sm font-label-sm flex items-center justify-center shrink-0">周</span>
+<span class="text-on-surface font-medium">周子昂</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      登录
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">身份认证 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">企业微信 SSO</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">通过企业微信扫码完成 MFA 二次验证登录工作区</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.15.67</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-4012b7a9-8831-4d11-901a</code> · MFA 方式: 企微动态令牌</td></tr>
+<!-- Row 6 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="配置修改" data-operator="林若溪" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-13 18:27:45</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center shrink-0">林</span>
+<span class="text-on-surface font-medium">林若溪</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-secondary-fixed text-on-secondary-fixed-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      配置修改
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">SLA 规则 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">金牌客户响应策略</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">将工单首次响应超时告警阈值由 15 分钟缩短至 10 分钟</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.18.105</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-3910c4d2-7712-4a09-812f</code></td></tr>
+<!-- Row 7 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="工单操作" data-operator="苏婉清" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-13 16:11:09</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center shrink-0">苏</span>
+<span class="text-on-surface font-medium">苏婉清</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-surface-container text-on-surface-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                      工单操作
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">工单管理 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">WO-20250513-0791</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">驳回「未授权批量修改客户归属」申请并退回发起人</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.19.201</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-2841e9b0-6621-4e77-b204</code></td></tr>
+<!-- Row 8 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="数据导出" data-operator="张明远" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-13 11:48:22</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary text-label-sm font-label-sm flex items-center justify-center shrink-0">张</span>
+<span class="text-on-surface font-medium">张明远</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      数据导出
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">工单归档 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">Q2合规抽检工单集.csv</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">导出 450 条已完结敏感操作审批工单用于季度内审</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.12.44</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-1920f3a1-5510-4c99-a311</code></td></tr>
+<!-- Row 9 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="权限变更" data-operator="林若溪" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-12 17:30:15</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm flex items-center justify-center shrink-0">林</span>
+<span class="text-on-surface font-medium">林若溪</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-error-container text-on-error-container text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                      权限变更
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">成员账号 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">陈浩宇 (uid_10482)</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">授予「华南区企微客户群发审核」临时管理权限（7天）</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.18.105</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-0812a1b4-4401-4b22-8910</code></td></tr>
+<!-- Row 10 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="登录" data-operator="陈浩宇" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-12 08:55:03</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-label-sm flex items-center justify-center shrink-0">陈</span>
+<span class="text-on-surface font-medium">陈浩宇</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      登录
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">身份认证 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">企业微信 SSO</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">通过企业内网 VPN 接入并完成 SSO 单点登录</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">172.16.8.92</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-0711c2d9-3310-4a11-7701</code></td></tr>
+<!-- Row 11 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="配置修改" data-operator="周子昂" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-11 19:14:28</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-surface-container-high text-on-surface text-label-sm font-label-sm flex items-center justify-center shrink-0">周</span>
+<span class="text-on-surface font-medium">周子昂</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-secondary-fixed text-on-secondary-fixed-variant text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      配置修改
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">AI 自动化 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">智能质检敏感词库</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">新增 18 条金融合规风险拦截关键词并同步至企微侧边栏</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.15.67</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-0602b8e1-2209-4f01-6612</code></td></tr>
+<!-- Row 12 -->
+<tr class="log-row hover:bg-surface-container-low/70 transition-colors cursor-pointer" data-action="登录" data-operator="张明远" onclick="toggleDetail(this)">
+<td class="py-3 px-4 whitespace-nowrap text-on-surface-variant font-code-md text-code-md">2025-05-11 09:00:08</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary text-label-sm font-label-sm flex items-center justify-center shrink-0">张</span>
+<span class="text-on-surface font-medium">张明远</span>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 h-6 px-2 rounded bg-surface-container-low text-on-surface-variant text-label-sm font-label-sm border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      登录
+                    </span>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="text-on-surface-variant">身份认证 /</span>
+<a class="text-primary-container hover:underline font-medium" href="#" onclick="event.stopPropagation()">管理员控制台</a>
+</td>
+<td class="py-3 px-4 max-w-[280px] truncate text-on-surface">安全审计员账号例行登录，会话有效期 4 小时</td>
+<td class="py-3 px-4 whitespace-nowrap font-code-md text-code-md text-on-surface-variant">10.24.12.44</td>
+<td class="py-3 px-4 text-center">
+<span class="material-symbols-outlined chevron-icon text-outline transition-transform duration-150" data-icon="expand_more">expand_more</span>
+</td>
+</tr>
+<tr class="detail-row hidden bg-surface-container-low/50"><td class="px-6 py-3 text-body-sm font-body-sm text-on-surface-variant border-l-2 border-primary-container" colspan="7">Trace ID: <code class="font-code-md">tr-0501a4f7-1102-4e00-5501</code></td></tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination Footer -->
+<div class="px-4 py-3 bg-surface-container-low/60 border-t border-outline-variant flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>共 128 条审计记录，当前显示第 1 - 12 条</span>
+<div class="flex items-center gap-1">
+<button class="px-2.5 py-1 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50" disabled="" type="button">上一页</button>
+<button class="px-2.5 py-1 rounded bg-primary-container text-on-primary font-medium" type="button">1</button>
+<button class="px-2.5 py-1 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low" type="button">2</button>
+<button class="px-2.5 py-1 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low" type="button">3</button>
+<button class="px-2.5 py-1 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low" type="button">下一页</button>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+<script>
+    function toggleDetail(row) {
+      const detailRow = row.nextElementSibling;
+      const chevron = row.querySelector('.chevron-icon');
+      if (detailRow && detailRow.classList.contains('detail-row')) {
+        const isHidden = detailRow.classList.contains('hidden');
+        detailRow.classList.toggle('hidden');
+        if (chevron) {
+          chevron.classList.toggle('rotate-180', isHidden);
+          chevron.classList.toggle('text-primary-container', isHidden);
+          chevron.classList.toggle('text-outline', !isHidden);
+        }
+      }
+    }
+
+    const operatorSelect = document.getElementById('filter-operator');
+    const actionSelect = document.getElementById('filter-action');
+    const keywordInput = document.getElementById('filter-keyword');
+
+    function applyFilters() {
+      const op = operatorSelect.value;
+      const act = actionSelect.value;
+      const kw = keywordInput.value.trim().toLowerCase();
+
+      document.querySelectorAll('.log-row').forEach(row => {
+        const rowOp = row.getAttribute('data-operator');
+        const rowAct = row.getAttribute('data-action');
+        const rowText = row.innerText.toLowerCase();
+        const detailRow = row.nextElementSibling;
+
+        const matchOp = !op || rowOp === op;
+        const matchAct = !act || rowAct === act;
+        const matchKw = !kw || rowText.includes(kw);
+
+        if (matchOp && matchAct && matchKw) {
+          row.classList.remove('hidden');
+        } else {
+          row.classList.add('hidden');
+          if (detailRow && detailRow.classList.contains('detail-row')) {
+            detailRow.classList.add('hidden');
+          }
+        }
+      });
+    }
+
+    operatorSelect.addEventListener('change', applyFilters);
+    actionSelect.addEventListener('change', applyFilters);
+    keywordInput.addEventListener('input', applyFilters);
+  </script>
+</body></html>

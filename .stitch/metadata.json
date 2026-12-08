@@ -1,0 +1,36 @@
+{
+  "projectId": "projects/9247393789685747796",
+  "projectTitle": "SocialTask 3COOL · 全站组件系统 V2（验收草稿）",
+  "designSystem": {
+    "asset": "assets/22c3c7d761e94f1d8f19d4dd28b2c727",
+    "displayName": "Quiet Tech Enterprise",
+    "theme": "LIGHT / PLUS_JAKARTA_SANS+INTER / ROUND_EIGHT / primary #003db0"
+  },
+  "generatedAt": "2026-12-06",
+  "generator": "stitch::generate-design via curl MCP bridge (.stitch/stitch_call.py)",
+  "manifest": ".stitch/screens-manifest.json",
+  "assetsDir": ".stitch/designs",
+  "screens": [
+    { "slug": "01-dashboard", "title": "客户与工单看板", "route": "/admin", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/c2aab00c30c5450fa782bca56f1df85a" },
+    { "slug": "02-customers", "title": "客户档案", "route": "/admin/customers", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/3556bb9cfeba421bbd5c3f31ff316308" },
+    { "slug": "03-customer-detail", "title": "客户详情", "route": "/admin/customers/[id]", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/3bafb439d2734d2592c66466d1b687b4" },
+    { "slug": "04-people", "title": "企微组织架构", "route": "/admin/people", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/01239a6c5a9c4e20b7696d74e786a591" },
+    { "slug": "05-kf-inbox", "title": "微信客服会话", "route": "/admin/kf", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/4a19bd3f92e844b1a7764e6a757d8fef" },
+    { "slug": "06-messages", "title": "企微内部消息", "route": "/admin/messages", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/1ff78e906fb74b55ab7fdc2aef62b215" },
+    { "slug": "07-tasks", "title": "工单中心", "route": "/admin/tasks", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/c098d07a83ab4e02a75523afc1fd1c58" },
+    { "slug": "08-sla", "title": "SLA 提醒策略", "route": "/admin/sla", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/8448ecbffc894f929a48ce8de5db58ae" },
+    { "slug": "09-reports", "title": "工单统计", "route": "/admin/reports", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/70de3ec42ba44fd19155fb841ae9c4a7" },
+    { "slug": "10-ticket-templates", "title": "工单模板", "route": "/admin/ticket-templates", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/c7033dfd225045269971e6346f644ca4" },
+    { "slug": "11-works", "title": "作品库", "route": "/admin/works", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/2e028fb2e75749fc96cd078762d242cc" },
+    { "slug": "12-comments", "title": "评论库", "route": "/admin/comments", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/dace04527a0d4f1e846b85f07a8bd098" },
+    { "slug": "13-audit", "title": "审计日志", "route": "/admin/audit", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/7a4120ca14d347588301ab623f3dfc89" },
+    { "slug": "14-settings", "title": "全局设置", "route": "/admin/settings", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/0a6de9277f364e5ab0b00e7071dc9d7e" },
+    { "slug": "15-login", "title": "登录页", "route": "/login", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/441c7ec657d84baa9cdf6f4ab7702579" },
+    { "slug": "16-accounts", "title": "接入账号", "route": "/admin/accounts", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/0c0124e797f74c9286bd1d78f2a39c3b" },
+    { "slug": "17-batches", "title": "群发批次", "route": "/admin/batches", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/1174d37a78434e3c872d036bace9d433" },
+    { "slug": "18-followups", "title": "跟进记录", "route": "/admin/followups", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/35650f0e98104214b14b370780f52251" },
+    { "slug": "19-content", "title": "内容采集接入", "route": "/admin/content", "device": "DESKTOP", "screen": "projects/9247393789685747796/screens/e7da7600309647afa16ae9b29edd6a48" },
+    { "slug": "20-mobile-tasks", "title": "移动端任务列表", "route": "/m", "device": "MOBILE", "screen": "projects/9247393789685747796/screens/32e3f3df6d7d48d1848811ac35de79f5" },
+    { "slug": "21-mobile-task-detail", "title": "移动端任务详情", "route": "/m/tasks/[id]", "device": "MOBILE", "screen": "projects/9247393789685747796/screens/4ac2a934a86d429e9355207dd9e98218" }
+  ]
+}
