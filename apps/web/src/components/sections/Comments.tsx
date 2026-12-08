@@ -1,12 +1,15 @@
 "use client";
 import { useDeferredValue, useState, type FormEvent } from "react";
-import { Plus, RefreshCcw } from "lucide-react";
-import { jsonPost, type RecordRow } from "@/lib/api";
+import { MessageSquareText, Plus, RefreshCcw, UsersRound } from "lucide-react";
+import { formatDate, jsonPost, type RecordRow } from "@/lib/api";
 import { useAction, useRows } from "@/lib/hooks";
 import { PageFrame } from "@/components/DesignSystem";
-import { DateCell, Empty, Feedback, Field, Modal, PageHeading, SubmitButton, Table } from "@/components/Ui";
+import { DateCell, Drawer, Empty, Feedback, Field, Modal, PageHeading, SubmitButton, Table } from "@/components/Ui";
 import { ArchiveImport, ArchiveLink, ArchivePager, useArchiveRows } from "./ArchiveTools";
 
+const commentInitial=(comment:RecordRow)=>Array.from(String(comment.nickname||"评").trim())[0]??"?";
+/* 核对抽屉：左侧保留评论库列表，右侧展开评论原文、来源作品与候选客户的完整上下文，
+   选定客户后直接进入评论回复工单。抽屉与弹窗共用焦点陷阱，键盘可达性一致。 */
 function ReplyCustomer({ comment, filterCustomer, close }: { comment: RecordRow; filterCustomer: string; close: () => void }) {
   const [q,setQ] = useState("");
   const [customerId,setCustomerId] = useState(filterCustomer);
@@ -26,27 +29,54 @@ function ReplyCustomer({ comment, filterCustomer, close }: { comment: RecordRow;
     const confirmed = await action.run(() => jsonPost("comments/" + comment.id + "/customer", { customerId: Number(chosen.id) }), "");
     if (confirmed) window.location.assign("/admin/tasks?customerId=" + chosen.id + "&commentId=" + comment.id);
   }
-  return <Modal title="定位客户并创建评论回复工单" onClose={close}><form onSubmit={proceed}>
-    <p className="wrap-cell"><strong>{String(comment.nickname)}</strong> · {String(comment.content)}</p>
-    <Field label="搜索客户" tip="可用企微客户编号、昵称或公域 ID 查找。请核对所选客户。">
-      <input type="search" value={q} placeholder="输入编号、昵称或 ID" onChange={e => { setQ(e.target.value); setCustomerId(""); }}/>
-    </Field>
-    <Field label="回复工单的目标客户">
-      <select required value={chosen ? String(chosen.id) : ""} onChange={e => setCustomerId(e.target.value)}>
-        <option value="">请选择客户</option>
-        {Array.from(options.values()).map(row => <option key={String(row.id)} value={String(row.id)}>
-          {String(row.nickname)} · {String(row.customer_no)}{row.linked ? " · 已关联客户" : ""}
-          {row.comment_author ? " · 评论作者 UID" : ""}{row.work_author ? " · 作品作者 UID" : ""}
-        </option>)}
-      </select>
-    </Field>
-    {!matches.loading && !matches.error && !matches.rows.length && !q && <p className="small muted">暂无已关联或 UID 匹配的客户，请搜索客户。</p>}
-    {chosen && <a className="link-blue" href={"/admin/customers/" + chosen.id} target="_blank" rel="noreferrer">查看所选客户档案</a>}
-    <Feedback error={matches.error || search.error || action.error || (chosen?.do_not_contact ? "该客户已停止联系" : "")}/>
-    <div className="form-actions"><button type="button" className="btn" onClick={close}>取消</button>
-      <SubmitButton busy={action.busy} disabled={!chosen || Boolean(chosen.do_not_contact) || (Boolean(query) && (q.trim() !== query || search.loading))}>确认客户并填写工单</SubmitButton>
-    </div>
-  </form></Modal>;
+  const blocked=Boolean(query)&&(q.trim()!==query||search.loading);
+  return <Drawer title="核对客户并创建评论回复工单" onClose={close} footer={<>
+    <button type="button" className="btn" onClick={close}>取消</button>
+    <SubmitButton busy={action.busy} form="comment-reply-form"
+      disabled={!chosen || Boolean(chosen.do_not_contact) || blocked}>确认客户并填写工单</SubmitButton>
+  </>}>
+    <form id="comment-reply-form" onSubmit={proceed}>
+      <section className="context-card">
+        <h2><MessageSquareText size={17}/> 评论原文</h2>
+        <div className="context-member"><span className="inbox-avatar">{commentInitial(comment)}</span>
+          <div><b>{String(comment.nickname||"未署名用户")}</b>
+            <span className="context-binding">{String(comment.platform||"评论")}{comment.external_uid?" · UID "+String(comment.external_uid):""}</span></div>
+        </div>
+        <p className="wrap-cell">{String(comment.content)}</p>
+        <dl className="context-details">
+          <div><dt>评论编号</dt><dd>#{String(comment.id)}</dd></div>
+          <div><dt>来源作品</dt><dd>{String(comment.work_title||"作品 W"+String(comment.work_id||""))}</dd></div>
+          <div><dt>评论分类</dt><dd>{String(comment.category||"—")}</dd></div>
+          <div><dt>发布或登记时间</dt><dd>{formatDate(comment.published_at||comment.created_at)}</dd></div>
+        </dl>
+        <ArchiveLink row={comment}/>
+      </section>
+      <section className="context-card">
+        <h2><UsersRound size={17}/> 核对客户</h2>
+        <Field label="搜索客户" tip="可用企微客户编号、昵称或公域 ID 查找。请核对所选客户。">
+          <input type="search" value={q} placeholder="输入编号、昵称或 ID" onChange={e => { setQ(e.target.value); setCustomerId(""); }}/>
+        </Field>
+        <Field label="回复工单的目标客户">
+          <select required value={chosen ? String(chosen.id) : ""} onChange={e => setCustomerId(e.target.value)}>
+            <option value="">请选择客户</option>
+            {Array.from(options.values()).map(row => <option key={String(row.id)} value={String(row.id)}>
+              {String(row.nickname)} · {String(row.customer_no)}{row.linked ? " · 已关联客户" : ""}
+              {row.comment_author ? " · 评论作者 UID" : ""}{row.work_author ? " · 作品作者 UID" : ""}
+            </option>)}
+          </select>
+        </Field>
+        {!matches.loading && !matches.error && !matches.rows.length && !q && <p className="small muted">暂无已关联或 UID 匹配的客户，请搜索客户。</p>}
+        {chosen && <div className="context-source">
+          <span>{String(chosen.nickname)} · {String(chosen.customer_no)}</span>
+          <small>{chosen.company ? String(chosen.company) : String(chosen.segment_name||"未分组")}{chosen.external_userid ? " · WeCom "+String(chosen.external_userid) : ""}</small>
+          <p>{chosen.comment_author ? "命中评论作者 UID" : chosen.work_author ? "命中作品作者 UID" : chosen.linked ? "该评论已关联此客户" : "按名称或编号检索到的客户"}
+            {chosen.do_not_contact ? "；该客户已停止联系" : ""}</p>
+        </div>}
+        {chosen && <a className="link-blue" href={"/admin/customers/" + chosen.id} target="_blank" rel="noreferrer">查看所选客户档案</a>}
+        <Feedback error={matches.error || search.error || action.error || (chosen?.do_not_contact ? "该客户已停止联系" : "")}/>
+      </section>
+    </form>
+  </Drawer>;
 }
 
 function ManualComment({ initialWork, close, done }: { initialWork: string; close: () => void; done: () => void }) {

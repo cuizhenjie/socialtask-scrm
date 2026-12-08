@@ -16,8 +16,9 @@ export function PageHeading({eyebrow,title,description,actions}:{eyebrow?:string
 export function Empty({message="目前没有符合条件的数据"}:{message?:string}){
   return <div className="empty" role="status"><span className="empty-illustration"><Inbox size={28} strokeWidth={1.6}/></span><b>暂无记录</b><p>{message}</p></div>;
 }
-export function Modal({title,onClose,children}:{title:string,onClose:()=>void,children:ReactNode}){
-  const panel=useRef<HTMLDivElement>(null),close=useRef(onClose),titleId=useId();
+/* 弹窗与抽屉共用同一套焦点陷阱：Esc 关闭、Tab 在面板内循环、关闭后焦点回到触发元素。 */
+function useDialogFocus(panel:{current:HTMLDivElement|null},onClose:()=>void){
+  const close=useRef(onClose);
   close.current=onClose;
   useEffect(()=>{
     const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -35,9 +36,26 @@ export function Modal({title,onClose,children}:{title:string,onClose:()=>void,ch
     document.addEventListener("keydown",keydown);
     return()=>{document.removeEventListener("keydown",keydown);document.body.style.overflow=overflow;if(previous?.isConnected)previous.focus();};
   },[]);
+}
+export function Modal({title,onClose,children}:{title:string,onClose:()=>void,children:ReactNode}){
+  const panel=useRef<HTMLDivElement>(null),titleId=useId();
+  useDialogFocus(panel,onClose);
   return <div className="modal-shade" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div ref={panel} tabIndex={-1} className="modal-card" role="dialog" aria-modal="true" aria-labelledby={titleId}>
     <div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="关闭"><X size={19}/></button></div><div className="modal-content">{children}</div>
   </div></div>;
+}
+/* 右侧抽屉：核对类场景需要在保留列表上下文的同时展开完整上下文。 */
+export function Drawer({title,onClose,children,footer}:{title:string,onClose:()=>void,children:ReactNode,footer?:ReactNode}){
+  const panel=useRef<HTMLDivElement>(null),titleId=useId();
+  useDialogFocus(panel,onClose);
+  return <div className="drawer-shade" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+    <div ref={panel} tabIndex={-1} className="drawer" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div className="drawer-header"><div className="between"><h2 id={titleId} className="drawer-title">{title}</h2>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭"><X size={19}/></button></div></div>
+      <div className="drawer-content">{children}</div>
+      {footer&&<div className="drawer-bottom">{footer}</div>}
+    </div>
+  </div>;
 }
 export function Field({label,children,tip}:{label:string,children:ReactNode,tip?:string}){
   const id=useId(),labelId=`${id}-label`,tipId=`${id}-tip`;
@@ -64,7 +82,7 @@ export function Table({head,rows}:{head:string[],rows:ReactNode[][]}){
 export function Feedback({message,error}:{message?:string,error?:string}){
   return <>{error&&<div className="form-alert error" role="alert">{error}</div>}{message&&<div className="form-alert success" role="status">{message}</div>}</>;
 }
-export function SubmitButton({busy,disabled=false,children}:{busy:boolean,disabled?:boolean,children:ReactNode}){
-  return <button type="submit" className="btn btn-primary" disabled={busy||disabled} aria-busy={busy}>{busy?<><LoaderCircle size={14} className="spin"/>提交中</>:children}</button>;
+export function SubmitButton({busy,disabled=false,form,children}:{busy:boolean,disabled?:boolean,form?:string;children:ReactNode}){
+  return <button type="submit" form={form} className="btn btn-primary" disabled={busy||disabled} aria-busy={busy}>{busy?<><LoaderCircle size={14} className="spin"/>提交中</>:children}</button>;
 }
 export function DateCell({value}:{value:unknown}){return <span className="nowrap small">{formatDate(value)}</span>}

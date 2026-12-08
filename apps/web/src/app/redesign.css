@@ -287,6 +287,15 @@ button:disabled { opacity:.62; }
 @media(min-width:1181px) {
   .kf-workbench .inbox-list,.kf-workbench .inbox-conversation,.kf-workbench .inbox-context { height:clamp(440px,calc(100dvh - 300px),720px); }
 }
+/* 核对抽屉：右侧滑出，保留列表上下文；焦点陷阱与弹窗一致。 */
+.drawer{width:min(560px,100%);animation:drawer-in .16s ease-out;}
+/* 只做位移，不做透明度过渡，避免入场过程中底层表格透出。 */
+@keyframes drawer-in { from { transform:translateX(16px); } to { transform:none; } }
+.drawer-header{padding:18px 22px 14px;}
+.drawer-title{margin:0;font-size:18px;font-weight:730;color:#14223a;}
+.drawer-content{padding:16px 20px 20px;display:grid;gap:14px;}
+.drawer form{display:grid;gap:14px;}
+.drawer-bottom{background:#fff;padding:13px 20px;}
 
 /* SocialTask operations desk: a connected work surface, not three unrelated cards. */
 .channel-entry { text-decoration:none; color:#2956a5; background:#eef4ff; }
