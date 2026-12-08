@@ -168,3 +168,43 @@ test('bridge sends paired credentials only to the fixed internal endpoint and ca
   } });
   await assert.rejects(bridge('claim', {}), /exceeds size limit/);
 });
+
+test('a full batch gets another polling chance without waiting the normal idle delay', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let claims = 0;
+  const sent = [], acked = [];
+  const sdk = Object.assign(new EventEmitter(), {
+    connect() {}, disconnect() {},
+    async sendMessage(_target, message) { sent.push(message.markdown.content); return ok; },
+  });
+  const worker = createWorker({ client: sdk, botId: 'bot', pollMs: 5000, busyPollMs: 1000,
+    bridge: async (op, request) => {
+      if (op === 'claim') {
+        const id = ++claims;
+        return { delivery: id <= 11 ? { id: 'm:' + id, lease_token: 'lease', chat_id: 'staff', text: String(id) } : null };
+      }
+      assert.equal(op, 'ack');
+      acked.push(request.id);
+      return {};
+    },
+    log: name => assert.equal(name, 'authenticated'),
+  });
+  worker.start();
+  try {
+    sdk.emit('authenticated');
+    await worker.poll();
+    assert.equal(sent.length, 10);
+    t.mock.timers.tick(999);
+    assert.equal(claims, 10);
+    t.mock.timers.tick(1);
+    assert.equal(claims, 11);
+    await worker.poll();
+    assert.equal(claims, 12);
+    assert.deepEqual(sent, Array.from({ length: 11 }, (_, i) => String(i + 1)));
+    assert.deepEqual(acked, sent.map(id => 'm:' + id));
+    t.mock.timers.tick(4999);
+    assert.equal(claims, 12);
+  } finally {
+    await worker.stop();
+  }
+});

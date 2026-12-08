@@ -90,3 +90,24 @@ test('lost storage acknowledgement retries the same event slot with the original
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[1], attempts[0]);
 });
+
+test('busy optional archive is bounded without blocking newly received business messages', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const calls = [], logs = [];
+  const collector = media({
+    maxPending: 1,
+    fetchImpl: async () => { await gate; return new Response(encrypt(Buffer.from('fixture'))); },
+    bridge: async (_op, payload) => calls.push(payload.event_id),
+    log: name => logs.push(name),
+  });
+  const candidates = collector.sources({ msgtype: 'file', file: source });
+  const first = collector.retain('first', candidates);
+  await collector.retain('next-while-busy', candidates);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(logs, ['media_archive_overloaded']);
+  release();
+  await first;
+  await collector.retain('after-drain', candidates);
+  assert.deepEqual(calls, ['first', 'after-drain']);
+});

@@ -19,6 +19,9 @@ with tempfile.TemporaryDirectory() as temp:
     )
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("COMPOSE", "SOCIALTASK", "SCHEDULER_ENABLED", "MAKE"))}
+    compose_text = (root / "infra/compose.yaml").read_text()
+    web_definition = compose_text.split("\n  web:", 1)[1].split("\n  scheduler:", 1)[0]
+    assert "SCHEDULER_MODE: external" in web_definition
     if "--compose" in sys.argv:
         base = ["docker", "compose", "-f", "infra/compose.yaml"]
         prod = json.loads(subprocess.check_output(
@@ -36,6 +39,9 @@ with tempfile.TemporaryDirectory() as temp:
             assert "/api/v1/health" in probe and "/api/v1/ready" not in probe
             assert web["environment"]["SUPABASE_URL"] == f"https://{hostname}.invalid"
             assert web["environment"]["SCHEDULER_ENABLED"] == scheduler["environment"]["SCHEDULER_ENABLED"] == schedule
+            assert web["environment"]["SCHEDULER_MODE"] == "external"
+            assert scheduler["environment"]["SOCIALTASK_SCHEDULER_URL"] == "http://web:3000/api/internal/scheduler"
+            assert "SOCIALTASK_SCHEDULER_URL" not in web["environment"]
             binding, = web["ports"]
             assert binding["host_ip"] == "127.0.0.1" and str(binding["published"]) == port
             assert web["image"] == scheduler["image"]

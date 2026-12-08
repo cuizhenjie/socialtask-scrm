@@ -64,12 +64,13 @@ async function readMedia(source, fetchImpl) {
   return bytes;
 }
 
-export function createInboundMedia({ config = '', bridge, log, fetchImpl = fetch }) {
+export function createInboundMedia({ config = '', bridge, log, fetchImpl = fetch, maxPending = 24 }) {
   const hosts = parseHosts(config);
   if (!hosts.size) return null;
   // Serialize the memory-intensive download/decrypt/upload step across messages.
   // Waiting jobs retain just three short-lived URL/key pairs each.
   let tail = Promise.resolve();
+  let pending = 0;
   async function retainOne(eventId, source) {
     try {
       const bytes = await readMedia(source, fetchImpl);
@@ -101,7 +102,22 @@ export function createInboundMedia({ config = '', bridge, log, fetchImpl = fetch
       return candidates.map((item, index) => allowedSource(item, hosts, index)).filter(Boolean);
     },
     retain(eventId, sources) {
-      for (const source of sources) tail = tail.then(() => retainOne(eventId, source));
+      // Accept or skip the whole optional archive. Do not retain a partial mixed message
+      // just because the worker was saturated; the normal event is already recorded.
+      if (!sources.length) return Promise.resolve();
+      if (pending + sources.length > maxPending) {
+        log('media_archive_overloaded');
+        return Promise.resolve();
+      }
+      pending += sources.length;
+      const run = async () => {
+        try {
+          for (const source of sources) await retainOne(eventId, source);
+        } finally {
+          pending -= sources.length;
+        }
+      };
+      tail = tail.then(run, run);
       return tail;
     },
   };

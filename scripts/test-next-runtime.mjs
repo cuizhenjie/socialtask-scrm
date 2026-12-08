@@ -67,6 +67,8 @@ try {
   await execSql("migrations/20261127_next_runtime.sql"); // safe re-application
   await execSql("migrations/20261205_ticket_media_ownership.sql");
   await execSql("migrations/20261205_ticket_media_ownership.sql"); // CREATE OR REPLACE, safe re-application
+  await execSql("migrations/20261208_atomic_reminder_tick.sql");
+  await execSql("migrations/20261208_atomic_reminder_tick.sql"); // safe re-application
   assert.equal((await pg.query("SELECT has_function_privilege('anon','public.api_exec(text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   assert.equal((await pg.query("SELECT has_function_privilege('service_role','public.socialtask_bootstrap_admin(text,text)','EXECUTE') AS allowed")).rows[0].allowed, false);
   for (const role of ["anon","authenticated","service_role"])
@@ -169,6 +171,7 @@ try {
       method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers,
         ...(body && Object.getPrototypeOf(body) === Object.prototype ? { "Content-Type": "application/json" } : {}) },
       body: body && Object.getPrototypeOf(body) === Object.prototype ? JSON.stringify(body) : body,
+      ...(body instanceof ReadableStream ? { duplex: "half" } : {}),
       signal: AbortSignal.timeout(30_000),
     });
     assert.equal(response.status, expected, `${method} ${path}: ${response.status === expected ? "" : await response.clone().text()}`);
@@ -267,6 +270,14 @@ try {
   const [conversation] = await api("wecom/inbox/conversations", { token: admin });
   const messages = await api(`wecom/inbox/conversations/${conversation.id}/messages`, { token: admin });
   assert.equal(messages.length, 1);
+  const historyPath = `wecom/inbox/conversations/${conversation.id}/messages`;
+  const snapshot = (revision = "none", token = admin, expected = 200) =>
+    api(historyPath, { token, expected, headers: { "x-socialtask-history-revision": revision } });
+  const beforeSnapshot = await snapshot();
+  assert.match(beforeSnapshot.revision, /^[a-f0-9]{64}$/);
+  assert.deepEqual(beforeSnapshot.messages, messages, "legacy array and first conditional snapshot describe identical messages");
+  assert.deepEqual(await snapshot(beforeSnapshot.revision), { revision: beforeSnapshot.revision, messages: null }, "unchanged authorized snapshot returns no message rows");
+  await snapshot(beforeSnapshot.revision, "invalid-session", 401); // The token must not bypass session validation.
   // Replay protection: a callback whose signature timestamp is outside the freshness window is rejected,
   // and it must not create a new inbox row (a distinct MsgId keeps the msg_key unique constraint from masking the check).
   const staleTimestamp = String(Math.floor(Date.now() / 1000) - 3600);
@@ -390,6 +401,8 @@ try {
   await pg.exec("ALTER TABLE tasks ENABLE TRIGGER trg_tasks_updated_at");
   const tick = await post("ops/tick", admin, {});
   assert.ok(!tick.failed.includes("followups"), "回访调度不能失败");
+  assert.ok(!tick.failed.includes("reminders"), "原子催办调度不能失败");
+  assert.ok(!tick.failed.includes("sla"), "原子 SLA 调度不能失败");
   assert.ok(Number(tick.followups.created) >= 1, "应创建次日回访任务");
   const followups = await api("customers/followups", { token: admin });
   const followRow = followups.find((row) => Number(row.id) === Number(followCustomerId));
@@ -460,6 +473,7 @@ try {
   ]);
   await pg.query("UPDATE attachments SET retention_until=now()-interval '1 second' WHERE id=$1", [privateFile.id]);
   await pg.query("UPDATE wecom_messages SET message_at=now()-interval '100 days'");
+  const beforeRetention = await snapshot();
   const runCron = expected => call("/api/internal/scheduler", { method: "POST", token: cron, expected });
   await call("/api/internal/scheduler", { method: "POST", expected: 401 });
   await pg.query("INSERT INTO socialtask_job_leases VALUES('ops',gen_random_uuid(),now()+interval '5 minutes')");
@@ -482,6 +496,12 @@ try {
   const cleanedSource=(await api(`wecom/inbox/conversations/${conversation.id}/messages`, {token:admin})).find(m=>m.id===input.sourceMessageId);
   assert.equal(cleanedSource.card,null);
   assert.deepEqual(cleanedSource.linked_tickets,[]);
+  const afterRetention = await snapshot(beforeRetention.revision);
+  assert.notEqual(afterRetention.revision, beforeRetention.revision);
+  const cleanedFromSnapshot = afterRetention.messages.find(m => m.id === input.sourceMessageId);
+  assert.equal(cleanedFromSnapshot.content, null, "same-ID redaction invalidates a previously authorized snapshot");
+  assert.deepEqual(cleanedFromSnapshot.linked_tickets, []);
+  assert.deepEqual(await snapshot(afterRetention.revision), { revision: afterRetention.revision, messages: null });
   assert.equal((await pg.query("SELECT count(*)::int AS n FROM audit_logs WHERE action='RETENTION_PURGE'")).rows[0].n, 1);
   statusReport++;
   const retryKey = "ee92bd15-2e9f-4592-9eac-d1d84c645422";
@@ -726,7 +746,31 @@ try {
       SELECT 'QA-DELETE-'||state,$1,$2,'TASK_REMINDER',state FROM unnest(ARRAY['PENDING','SENDING','SENT']) state
       RETURNING id,state`, [target.id, worker.id]);
     const reportPath = "reports/tickets?type=SERVICE_TICKET";
-    const before = (await get(reportPath)).summary;
+    const reportRpcStart = gatewayRequests.length;
+    const report = await get(reportPath);
+    assert.equal(gatewayRequests.slice(reportRpcStart).filter(path => path === "/rest/v1/rpc/api_query").length, 3,
+      "ticket report must use one aggregate query plus configuration and authentication");
+    const before = report.summary;
+    assert.equal(report.by_type.length, 1);
+    assert.equal(report.by_type[0].dimension, "SERVICE_TICKET");
+    assert.equal(Number(report.by_type[0].total), Number(before.total));
+    assert.equal(report.by_status.reduce((total, row) => total + Number(row.total), 0), Number(before.total));
+    assert.equal(typeof report.crm_funnel.customers_total, "number");
+    assert.ok(Array.isArray(report.crm_funnel.by_customer_segment));
+    // Shanghai midnight includes the first instant, not the first of the following day.
+    const originalCreatedAt = (await pg.query("SELECT created_at FROM tasks WHERE id=$1", [target.id])).rows[0].created_at;
+    await pg.query("UPDATE tasks SET created_at='2024-12-30T16:00:00Z' WHERE id=$1", [target.id]);
+    try {
+      const filtered = await get(reportPath + "&from=2024-12-31&to=2024-12-31");
+      assert.equal(Number(filtered.summary.total), 1);
+      assert.deepEqual(filtered.daily.map(row => row.day), ["2024-12-31"]);
+      const empty = await get(reportPath + "&from=2024-12-30&to=2024-12-30");
+      assert.equal(Number(empty.summary.total), 0);
+      assert.deepEqual(empty.by_status, []);
+    } finally {
+      await pg.query("UPDATE tasks SET created_at=$2 WHERE id=$1", [target.id, originalCreatedAt]);
+    }
+    await api(reportPath, { token: workerToken, expected: 403 });
     await remove(target.id, null, 401);
     await remove(target.id, workerToken, 403);
     await remove(target.id, admin, 400, "invalid");

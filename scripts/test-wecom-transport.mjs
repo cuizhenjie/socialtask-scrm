@@ -181,6 +181,27 @@ export async function verifyWecomTransport({pg,api,post,admin,material,mock}) {
   console.log("PASS WeCom outbound: business deadline cards and opt-in SLA warning card, delivered once across two ticks");
   const [thread] = await api("wecom/inbox/conversations?q=fixture_transport_a",{token:admin});
   const folder = `wecom/inbox/conversations/${thread.id}`;
+  // Declared and streamed bodies both stop before parsing or claiming a provider send.
+  const mediaSendsBefore = mock.messages.length;
+  const oversized = Buffer.alloc(5 * 1024 * 1024 + 64 * 1024 + 1);
+  const rejectedOptions = {
+    token: admin, method: "POST", expected: 413,
+    headers: { "Content-Type": "multipart/form-data; boundary=oversized-fixture" },
+  };
+  const declared = await api(folder + "/reply-media", { ...rejectedOptions, body: new Blob([oversized]) });
+  assert.match(declared.error, /上传请求超过/);
+  const chunked = new ReadableStream({
+    start(controller) {
+      controller.enqueue(oversized.subarray(0, 4 * 1024 * 1024));
+      controller.enqueue(oversized.subarray(4 * 1024 * 1024));
+      controller.close();
+    },
+  });
+  const streamed = await api(folder + "/reply-media", { ...rejectedOptions, body: chunked });
+  assert.match(streamed.error, /上传请求超过/);
+  assert.equal(mock.messages.length, mediaSendsBefore);
+  console.log("PASS WeCom app media: oversized declared and streamed multipart bodies rejected before provider send");
+
   const samples = [
     ["image","reloaded.png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO0C/wAAAABJRU5ErkJggg==","base64")],
     ["voice","reloaded.amr",Buffer.concat([Buffer.from("#!AMR\n"),Buffer.alloc(13 * 5)])],

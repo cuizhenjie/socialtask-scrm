@@ -2,10 +2,10 @@ import { withWecomApp } from "../wecom-app-config";
 import { botCorpId } from "../wecom-client";
 import { wecomMemberSql } from "../wecom-member";
 import { randomUUID } from "node:crypto";
-import { execute, instant, list, num, one, str } from "../db";
+import { execute, list, num, one, str } from "../db";
 import { requireAdmin } from "../context";
 import type { Ctx } from "../dispatch";
-import { dispatchContactRound, notifyTask } from "./task";
+import { dispatchContactRound } from "./task";
 import { runSlaTick } from "./sla";
 import { dispatchNotifications } from "./notification";
 import { dispatchCustomerTickets } from "./customer-delivery";
@@ -13,68 +13,10 @@ import { purgeExpiredAttachments } from "./storage";
 
 const BUSINESS_ZONE = "Asia/Shanghai";
 
-function mayRemind(state: string | null, count: number, max: number): boolean {
-  return (state === "PENDING" || state === "REWORK") && count >= 0 && max > 0 && count < max;
-}
-
-/** 对应 SchedulerService.remindDue：超时标记 + 分级催办。 */
+/** Record due work and its outbox entries together; delivery runs separately. */
 export async function remindDue(): Promise<Record<string, number>> {
-  let reminded = 0;
-  let overdue = 0;
-  const waiting = await list(
-    "SELECT * FROM tasks WHERE status IN ('PENDING','REWORK') "
-      + "AND ((due_at<CURRENT_TIMESTAMP AND overdue_at IS NULL) "
-      + "OR (next_remind_at<=CURRENT_TIMESTAMP AND reminder_count>=0 AND reminder_count<reminder_max)) "
-      + "ORDER BY due_at,id LIMIT 100 FOR UPDATE SKIP LOCKED",
-  );
-  const now = new Date();
-  for (const task of waiting) {
-    const id = Number(task.id);
-    const state = str(task.status);
-    const count = num(task.reminder_count);
-    const max = num(task.reminder_max);
-    const dueAt = instant(task.due_at);
-    if (dueAt && dueAt < now && (task.overdue_at === null || task.overdue_at === undefined)) {
-      const marked = await execute("UPDATE tasks SET overdue_at=? WHERE id=?", now.toISOString(), id);
-      if (!marked) continue;
-      overdue++;
-      await notifyTask(id, Number(task.assignee_id), "TASK_OVERDUE", "任务已超时", `TASK:${id}:A${num(task.assignee_version)}:OVERDUE`);
-    }
-    const nextRemind = task.next_remind_at ? instant(task.next_remind_at) : null;
-    if (!nextRemind || nextRemind > now) continue;
-    if (!mayRemind(state, count, max)) continue;
-    const next = count + 1;
-    const atLimit = next >= max;
-    const interval = num(task.reminder_interval) || 60;
-    const updated = await execute(
-      "UPDATE tasks SET reminder_count=?,next_remind_at=? WHERE id=?",
-      next,
-      atLimit ? null : new Date(now.getTime() + interval * 60_000).toISOString(),
-      id,
-    );
-    if (!updated) continue;
-    await notifyTask(id, Number(task.assignee_id), "TASK_REMINDER", `第${next}次催办，请打开任务处理`, `TASK:${id}:A${num(task.assignee_version)}:REMIND:${next}`);
-    await execute(
-      "INSERT INTO reminder_history(task_id,assignee_id,assignee_version,reminder_no,event_key) " +
-        "SELECT id,?,?,?,? FROM tasks WHERE id=? FOR KEY SHARE ON CONFLICT (event_key) DO NOTHING",
-      Number(task.assignee_id),
-      num(task.assignee_version),
-      next,
-      `TASK:${id}:A${num(task.assignee_version)}:REMIND:${next}`,
-      id,
-    );
-    if (atLimit) {
-      await execute(
-        "INSERT INTO notifications(event_key,task_id,person_id,event_type,details,state) " +
-          "SELECT ?,id,NULL,'ADMIN_ESCALATION',?,'WORKBENCH' FROM tasks WHERE id=? FOR KEY SHARE ON CONFLICT (event_key) DO NOTHING",
-        `TASK:${id}:A${num(task.assignee_version)}:LIMIT`,
-        "任务已达到催办上限，需要管理员人工处理",
-        id,
-      );
-    }
-    reminded++;
-  }
-  return { reminded, new_overdue: overdue };
+  const row = await one("SELECT * FROM public.socialtask_remind_due()");
+  return { reminded: num(row.reminded), new_overdue: num(row.new_overdue) };
 }
 
 /** 对应 SchedulerService.createFollowups：次日授权客服回访。 */

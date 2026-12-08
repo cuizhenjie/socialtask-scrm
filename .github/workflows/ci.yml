@@ -18,6 +18,8 @@ jobs:
         working-directory: apps/web
       - name: Install the pinned worker SDK for the loopback test
         run: npm --prefix workers/wecom-bot ci --no-audit --no-fund
+      - name: Verify scheduler atomic outbox and rollback in isolated PostgreSQL
+        run: node scripts/test-atomic-reminder.mjs
       - name: Verify Next.js runtime against isolated PostgreSQL and HTTP fixtures
         env:
           SOCIALTASK_WORKBENCH_QA: "1"

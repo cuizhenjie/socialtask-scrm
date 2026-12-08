@@ -11,6 +11,7 @@ services:
     environment:
       WECOM_BOT_SECRET: ""  # Only the connection worker needs the provider credential.
       SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      SCHEDULER_MODE: external  # Compose scheduler is the sole periodic trigger.
     ports:
       - "127.0.0.1:${SOCIALTASK_WEB_PORT:-3000}:3000"
     healthcheck:

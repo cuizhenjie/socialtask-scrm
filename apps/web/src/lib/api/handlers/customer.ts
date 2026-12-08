@@ -115,12 +115,11 @@ export async function customerList(ctx: Ctx): Promise<Row[]> {
   const status = ctx.query.get("status");
   const segmentId = optionalLong(ctx.query.get("segmentId"));
   const tagId = optionalLong(ctx.query.get("tagId"));
-  let sql = "SELECT c.*,count(*) OVER() AS total_count,g.name AS segment_name,e.external_userid,e.name AS wecom_name,e.active AS wecom_active, "
-    + "(SELECT COUNT(*) FROM customer_sources s WHERE s.customer_id=c.id) AS source_count,"
-    + "(SELECT string_agg(t.name, ',' ORDER BY t.name) FROM customer_tag_links l JOIN customer_tags t ON t.id=l.tag_id WHERE l.customer_id=c.id) AS tag_names,"
-    + "(SELECT string_agg(l.tag_id::text, ',' ORDER BY l.tag_id) FROM customer_tag_links l WHERE l.customer_id=c.id) AS tag_ids,"
-    + "(SELECT string_agg(coalesce(p.name,f.userid),'、' ORDER BY f.userid) FROM wecom_customer_followers f LEFT JOIN people p ON p.wecom_userid=f.userid AND p.wecom_directory_corp=e.corp_id WHERE f.customer_id=e.customer_id AND f.active) AS follower_names "
-    + "FROM customers c LEFT JOIN customer_segments g ON g.id=c.segment_id LEFT JOIN wecom_external_contacts e ON e.customer_id=c.id AND e.corp_id=? WHERE 1=1";
+  // Select the page first; costly per-customer enrichment must not run over the
+  // full matching directory. Keep the exact-count/numbered-page API unchanged.
+  let sql = "SELECT c.id,c.segment_id,count(*) OVER() AS total_count,e.external_userid,e.name AS wecom_name,e.active AS wecom_active, "
+    + "e.customer_id AS contact_customer_id,e.corp_id AS contact_corp_id "
+    + "FROM customers c LEFT JOIN wecom_external_contacts e ON e.customer_id=c.id AND e.corp_id=? WHERE 1=1";
   const args: unknown[] = [wecomCorpId()];
   const source = ctx.query.get("source");
   if (source === "wecom") sql += " AND e.active=TRUE";
@@ -145,8 +144,17 @@ export async function customerList(ctx: Ctx): Promise<Row[]> {
     sql += " AND EXISTS(SELECT 1 FROM customer_tag_links l WHERE l.customer_id=c.id AND l.tag_id=?)";
     args.push(tagId);
   }
-  sql += " ORDER BY c.id DESC LIMIT ? OFFSET ?";
-  return list(sql, ...args, ...listPage(ctx.query));
+  const page = `WITH selected AS MATERIALIZED (${sql} ORDER BY c.id DESC LIMIT ? OFFSET ?)
+    SELECT detail.*,
+      c.total_count,g.name AS segment_name,c.external_userid,c.wecom_name,c.wecom_active,
+      (SELECT COUNT(*) FROM customer_sources s WHERE s.customer_id=c.id) AS source_count,
+      (SELECT string_agg(t.name, ',' ORDER BY t.name) FROM customer_tag_links l JOIN customer_tags t ON t.id=l.tag_id WHERE l.customer_id=c.id) AS tag_names,
+      (SELECT string_agg(l.tag_id::text, ',' ORDER BY l.tag_id) FROM customer_tag_links l WHERE l.customer_id=c.id) AS tag_ids,
+      (SELECT string_agg(coalesce(p.name,f.userid),'、' ORDER BY f.userid)
+        FROM wecom_customer_followers f LEFT JOIN people p ON p.wecom_userid=f.userid AND p.wecom_directory_corp=c.contact_corp_id
+        WHERE f.customer_id=c.contact_customer_id AND f.active) AS follower_names
+    FROM selected c JOIN customers detail ON detail.id=c.id LEFT JOIN customer_segments g ON g.id=c.segment_id ORDER BY c.id DESC`;
+  return list(page, ...args, ...listPage(ctx.query));
 }
 
 export async function customerSegments(ctx: Ctx): Promise<Row[]> {

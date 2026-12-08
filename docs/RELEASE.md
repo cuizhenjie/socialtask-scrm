@@ -24,7 +24,7 @@ make health
 docker compose --env-file infra/.env -f infra/compose.yaml logs --tail=100 web scheduler
 ```
 
-`make up` 先启动 Web，再请求一次 `/api/v1/ready`。检查通过后才启动独立的 `scheduler` 容器。检查失败时可通过 Web 日志诊断，修正配置后重新运行 `make up`。Web 默认也会启动内置调度。要让独立容器负责全部定时触发，可在 `infra/.env` 中为 Web 加上 `SCHEDULER_MODE=external` 再运行 `make up`。
+`make up` 先启动 Web，再请求一次 `/api/v1/ready`。检查通过后才启动独立的 `scheduler` 容器。检查失败时可通过 Web 日志诊断，修正配置后重新运行 `make up`。Compose 为 Web 固定设置 `SCHEDULER_MODE=external`，由该独立容器负责全部周期触发；不要另开同一工作区的进程内调度。此设置不影响未使用 Compose 的单进程托管。
 
 启用机器人时，先在 `infra/.env` 填好机器人配置并运行 `make up`，待就绪检查通过后再启动长连接 worker。
 

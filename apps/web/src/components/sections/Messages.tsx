@@ -88,6 +88,7 @@ export default function Messages(){
  const outbox=useRows("notifications"),action=useAction();
  const selection=useRef({id:"",version:0}),listRequest=useRef(0),stream=useRef<HTMLDivElement>(null),backButton=useRef<HTMLButtonElement>(null),previousItem=useRef<HTMLButtonElement|null>(null);
  const historyRequests=useRef(new Map<string,number>());
+ const historyRevision=useRef({id:"",value:""});
  const readThrough=useRef(new Map<string,string>());
  const followLatest=useRef(true);
  const unlistedReplies=useRef(new Map<string,Map<string,RecordRow>>());
@@ -126,11 +127,14 @@ export default function Messages(){
      const query=new URLSearchParams();
      if(q.trim())query.set("q",q.trim());
      if(filter)query.set("channel",filter);
-     const rows=await api<RecordRow[]>("wecom/inbox/conversations?"+query);
+     const [list,channelConfig]=await Promise.allSettled([
+       api<RecordRow[]>("wecom/inbox/conversations?"+query),api<RecordRow>("wecom/config")
+     ]);
      if(request!==listRequest.current)return;
-     setThreads(rows);
-     const nextConfig=await api<RecordRow>("wecom/config");
-     if(request===listRequest.current){setConfig(nextConfig);return rows;}
+     if(list.status==="rejected")throw list.reason;
+     setThreads(list.value);
+     if(channelConfig.status==="rejected")throw channelConfig.reason;
+     setConfig(channelConfig.value);return list.value;
    }catch(e){if(request===listRequest.current){
      if(accessLost(e)){
        if(selection.current.id)forgetThread(selection.current.id);
@@ -180,6 +184,7 @@ export default function Messages(){
    ++listRequest.current;setLoading(false);
    accessVersion.current.set(id,(accessVersion.current.get(id)??0)+1);
    historyRequests.current.set(id,(historyRequests.current.get(id)??0)+1);
+   if(historyRevision.current.id===id)historyRevision.current={id:"",value:""};
    unlistedReplies.current.delete(id);
    readThrough.current.delete(id);
    requests.current.delete(id);
@@ -193,35 +198,45 @@ export default function Messages(){
      setMobileThread(false);setDetailsOpen(false);setCreateTicket(false);setTicketConversation("");
    }
  }
- async function loadHistory(id:string,quiet=false){
+ async function loadHistory(id:string,quiet=false,signal?:AbortSignal){
    const request=(historyRequests.current.get(id)??0)+1;
    historyRequests.current.set(id,request);
    const latest=()=>historyRequests.current.get(id)===request;
    const current=()=>latest()&&selection.current.id===id;
    if(current()&&!quiet)setThreadLoading(true);
    try{
-     const page=await api<RecordRow[]>(`wecom/inbox/conversations/${id}/messages`);
-     if(!latest())return;
+     const previous=quiet&&historyRevision.current.id===id?historyRevision.current.value:"";
+     const result=await api<RecordRow[]|{revision:string;messages:RecordRow[]|null}>(`wecom/inbox/conversations/${id}/messages`,{signal,headers:{"x-socialtask-history-revision":previous||"none"}});
+     if(signal?.aborted||!latest())return false;
+     // Older servers ignore the opt-in header and return the original array.
+     const page=Array.isArray(result)?result:result.messages;
+     if(page===null)return false;
+     const revision=Array.isArray(result)?"":result.revision;
      for(const row of page)if(row.delivery_status==="REDACTED")mediaReceipts.current.delete(String(row.id));
      if(!current()){
        if(page[0])updatePreview(id,page[0],true);
-       return;
+       return false;
      }
      const rows=reconcileHistory(id,page);
      if(rows[0])updatePreview(id,rows[0]);
      const newestInbound=String(rows.find(row=>row.direction==="INBOUND")?.id??"");
      setMessages(rows.reverse());setThreadReady(true);
      // The user may have switched tabs or returned to the mobile list during the fetch.
-     if(document.hidden||!stream.current?.getClientRects().length)return;
-     if(quiet&&readThrough.current.get(id)===newestInbound)return;
-     await api(`wecom/inbox/conversations/${id}/read`,{method:"POST"});
+     if(document.hidden||!stream.current?.getClientRects().length)return true;
+     if(quiet&&readThrough.current.get(id)===newestInbound){
+       historyRevision.current={id,value:revision};
+       return true;
+     }
+     await api(`wecom/inbox/conversations/${id}/read`,{method:"POST",signal});
      if(latest())readThrough.current.set(id,newestInbound);
-     if(current()){setThreads(t=>t.map(x=>String(x.id)===id?{...x,unread_count:0}:x));setThread(t=>t&&String(t.id)===id?{...t,unread_count:0}:t);}
+     if(current()){historyRevision.current={id,value:revision};setThreads(t=>t.map(x=>String(x.id)===id?{...x,unread_count:0}:x));setThread(t=>t&&String(t.id)===id?{...t,unread_count:0}:t);}
+     return true;
    }catch(e){
      if(latest()&&accessLost(e)){
        if(current())setError("此会话已不可访问，请刷新会话列表。");
        forgetThread(id);
      }else if(current()&&!quiet)setError((e as Error).message);
+     return false;
    }
    finally{if(current())setThreadLoading(false);}
  }
@@ -229,6 +244,7 @@ export default function Messages(){
    const id=String(row.id),version=selection.current.version+1;
    if(selection.current.id!==id){
      followLatest.current=true;
+     historyRevision.current={id:"",value:""};
      setThreadReady(false);setMessages(Array.from(unlistedReplies.current.get(id)?.values()??[]).sort(messageOrder));
      setRelated([]);setDetailsOpen(false);
    }
@@ -242,16 +258,36 @@ export default function Messages(){
  const activeId=thread?String(thread.id):"";
  useEffect(()=>{
    if(tab!=="inbox"||!threadReady||!activeId)return;
-   let stopped=false;
-   let timer:ReturnType<typeof setTimeout>;
-   async function poll(){
-     if(!document.hidden&&selection.current.id===activeId&&(mobileThread||!window.matchMedia("(max-width: 620px)").matches)){
-       await loadHistory(activeId,true);
-     }
-     if(!stopped)timer=setTimeout(poll,5000);
+   let stopped=false,delay=5000;
+   let inFlight:AbortController|undefined;
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   const mobileViewport=window.matchMedia("(max-width: 620px)");
+   const visible=()=>!document.hidden&&selection.current.id===activeId&&(mobileThread||!mobileViewport.matches);
+   function schedule(){
+     if(!stopped&&!inFlight&&visible())timer=setTimeout(poll,delay);
    }
-   timer=setTimeout(poll,5000);
-   return ()=>{stopped=true;clearTimeout(timer);};
+   async function poll(){
+     if(stopped||inFlight||!visible())return;
+     const controller=inFlight=new AbortController();
+     const timeout=setTimeout(()=>controller.abort(),10000);
+     try{
+       const changed=await loadHistory(activeId,true,controller.signal);
+       delay=changed?5000:Math.min(delay*2,30000);
+     }finally{clearTimeout(timeout);inFlight=undefined;schedule();}
+   }
+   function visibility(){
+     clearTimeout(timer);
+     if(visible()){delay=5000;void poll();}
+     else inFlight?.abort();
+   }
+   schedule();
+   document.addEventListener("visibilitychange",visibility);
+   mobileViewport.addEventListener("change",visibility);
+   return ()=>{
+     stopped=true;clearTimeout(timer);inFlight?.abort();
+     document.removeEventListener("visibilitychange",visibility);
+     mobileViewport.removeEventListener("change",visibility);
+   };
  },[activeId,tab,threadReady,mobileThread]);
  async function refresh(){
    if(tab==="outbox"){await outbox.reload();return;}

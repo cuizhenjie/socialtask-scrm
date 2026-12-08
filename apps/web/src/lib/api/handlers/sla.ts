@@ -588,126 +588,16 @@ export async function markSlaResolved(taskId: number): Promise<void> {
   );
 }
 
-function nextEscalation(row: Row, unit: Unit, level: number): string | null {
-  const steps = escalationSteps(str(row.escalation_minutes));
-  if (level >= steps.length) return null;
-  const due = at(row[`${unit}_due_at`]);
-  return stamp(new Date(due.getTime() + steps[level] * 60_000));
-}
-
-async function workbenchNotification(key: string, taskId: number, eventType: string, details: string, assigneeId: number | null = null): Promise<void> {
-  const recipient=process.env.WECOM_SLA_REMINDERS_ENABLED === "true"?assigneeId:null;
-  await execute(
-    "INSERT INTO notifications(event_key,task_id,person_id,event_type,state,details) " +
-      "SELECT ?,id,?,?,?,? FROM tasks WHERE id=? FOR KEY SHARE ON CONFLICT (event_key) DO NOTHING",
-    key, recipient, eventType, recipient===null?"WORKBENCH":"PENDING", details, taskId,
-  );
-}
-
-async function escalate(): Promise<number> {
-  let count = 0;
-  const now = new Date();
-  const rows = await list(
-    "SELECT s.* FROM task_sla s JOIN tasks t ON t.id=s.task_id WHERE s.paused_at IS NULL AND t.status NOT IN ('CANCELLED','STOPPED','COMPLETED') AND ((s.first_response_at IS NULL AND s.next_response_escalation_at<=now()) OR (s.resolved_at IS NULL AND s.next_resolution_escalation_at<=now())) ORDER BY s.task_id LIMIT 200 FOR UPDATE SKIP LOCKED",
-  );
-  for (const row of rows) {
-    const taskId = num(row.task_id);
-    for (const unit of UNITS) {
-      const finished = unit === "response" ? "first_response_at" : "resolved_at";
-      const next = `next_${unit}_escalation_at`;
-      const levelKey = `${unit}_escalation_level`;
-      const nextAt = instant(row[next]);
-      if ((row[finished] !== null && row[finished] !== undefined) || nextAt === null || nextAt.getTime() > now.getTime()) continue;
-      const level = num(row[levelKey]) + 1;
-      const updated = await execute(`UPDATE task_sla SET ${levelKey}=?,${next}=? WHERE task_id=?`, level, nextEscalation(row, unit, level), taskId);
-      if (!updated) continue;
-      const stage = unit.toUpperCase();
-      await workbenchNotification(
-        `TASK:${taskId}:SLA:${stage}:LEVEL:${level}`,
-        taskId,
-        `SLA_${stage}_ESCALATION`,
-        `${unit === "response" ? "首次响应" : "解决"} SLA 第 ${level} 级升级，请管理人员人工处理`,
-      );
-      count++;
-    }
-  }
-  return count;
-}
-
-/**
- * 对应 SlaService.tick()：Java 由 @Scheduled 每 60 秒调用；Next 侧暴露为可被外部定时任务调用的函数，
- * 未注册 HTTP 路由（Java 也没有对应接口）。
- */
+/** Write SLA state and workbench outbox events atomically. */
 export async function runSlaTick(): Promise<{ response_breaches: number; resolution_breaches: number; warnings: number; escalations: number }> {
-  let response = 0;
-  let resolution = 0;
-  let warnings = 0;
-  const rows = await list(
-    "SELECT s.*,t.status,t.assignee_id FROM task_sla s JOIN tasks t ON t.id=s.task_id WHERE s.paused_at IS NULL AND t.status NOT IN ('CANCELLED','STOPPED','COMPLETED') AND (" +
-      "(s.first_response_at IS NULL AND (s.response_breached_at IS NULL AND s.response_due_at<now() OR s.response_warned_at IS NULL AND s.response_warning_minutes>0 AND s.response_due_at BETWEEN now() AND (now() + (s.response_warning_minutes * INTERVAL '1 minute')))) OR " +
-      "(s.resolved_at IS NULL AND (s.resolution_breached_at IS NULL AND s.resolution_due_at<now() OR s.resolution_warned_at IS NULL AND s.resolution_warning_minutes>0 AND s.resolution_due_at BETWEEN now() AND (now() + (s.resolution_warning_minutes * INTERVAL '1 minute'))))) " +
-      "ORDER BY s.task_id LIMIT 200 FOR UPDATE SKIP LOCKED",
-  );
-  for (const row of rows) {
-    const taskId = num(row.task_id);
-    const now = new Date();
-    const responseDue = instant(row.response_due_at);
-    const resolutionDue = instant(row.resolution_due_at);
-    const responseWarning = num(row.response_warning_minutes);
-    const resolutionWarning = num(row.resolution_warning_minutes);
-    if (
-      (row.first_response_at === null || row.first_response_at === undefined) &&
-      (row.response_warned_at === null || row.response_warned_at === undefined) &&
-      responseWarning > 0 &&
-      responseDue !== null &&
-      responseDue.getTime() > now.getTime() &&
-      responseDue.getTime() <= now.getTime() + responseWarning * 60_000
-    ) {
-      await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE:WARN`, taskId, "SLA_RESPONSE_WARNING", "首次响应 SLA 即将到期，请关注执行进度", num(row.assignee_id));
-      warnings += await execute("UPDATE task_sla SET response_warned_at=now() WHERE task_id=?", taskId);
-    }
-    if (
-      (row.resolved_at === null || row.resolved_at === undefined) &&
-      (row.resolution_warned_at === null || row.resolution_warned_at === undefined) &&
-      resolutionWarning > 0 &&
-      resolutionDue !== null &&
-      resolutionDue.getTime() > now.getTime() &&
-      resolutionDue.getTime() <= now.getTime() + resolutionWarning * 60_000
-    ) {
-      await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION:WARN`, taskId, "SLA_RESOLUTION_WARNING", "解决 SLA 即将到期，请关注处理进度", num(row.assignee_id));
-      warnings += await execute("UPDATE task_sla SET resolution_warned_at=now() WHERE task_id=?", taskId);
-    }
-    if (
-      (row.first_response_at === null || row.first_response_at === undefined) &&
-      (row.response_breached_at === null || row.response_breached_at === undefined) &&
-      responseDue !== null &&
-      responseDue.getTime() < Date.now()
-    ) {
-      await workbenchNotification(`TASK:${taskId}:SLA:RESPONSE`, taskId, "SLA_RESPONSE_BREACH", "工单首次响应超过 SLA，请检查处理人及任务状态", num(row.assignee_id));
-      response += await execute("UPDATE task_sla SET response_breached_at=now(),next_response_escalation_at=? WHERE task_id=?", nextEscalation(row, "response", 0), taskId);
-    }
-    if (
-      (row.resolved_at === null || row.resolved_at === undefined) &&
-      (row.resolution_breached_at === null || row.resolution_breached_at === undefined) &&
-      resolutionDue !== null &&
-      resolutionDue.getTime() < Date.now()
-    ) {
-      await workbenchNotification(`TASK:${taskId}:SLA:RESOLUTION`, taskId, "SLA_RESOLUTION_BREACH", "工单解决时间超过 SLA，请管理员升级或转派", num(row.assignee_id));
-      resolution += await execute("UPDATE task_sla SET resolution_breached_at=now(),next_resolution_escalation_at=? WHERE task_id=?", nextEscalation(row, "resolution", 0), taskId);
-    }
-  }
-  const escalations = await escalate();
+  const row = await one("SELECT * FROM public.socialtask_sla_tick(?)", process.env.WECOM_SLA_REMINDERS_ENABLED === "true");
   return {
-    response_breaches: response,
-    resolution_breaches: resolution,
-    warnings,
-    escalations,
+    response_breaches: num(row.response_breaches),
+    resolution_breaches: num(row.resolution_breaches),
+    warnings: num(row.warnings),
+    escalations: num(row.escalations),
   };
 }
-
-/* ------------------------------------------------------------------ */
-/* HTTP handlers                                                       */
-/* ------------------------------------------------------------------ */
 
 export async function listPolicies(ctx: Ctx): Promise<Row[]> {
   requireAdmin(who(ctx));

@@ -1,3 +1,4 @@
+import { boundedForm } from "../bounded-form";
 import { appSetting, appSecretUsable, appProfileVersion, hasAppSettingsSchema, withWecomApp } from "../wecom-app-config";
 import { currentThreadSql,wecomMemberSql } from "../wecom-member";
 import { withBotIdentity, wecomCorpId } from "../wecom-client";
@@ -923,7 +924,16 @@ export async function wecomThreads(ctx: Ctx): Promise<Row[]> {
   );
 }
 
-export async function wecomMessages(ctx: Ctx): Promise<Row[]> {
+// This token describes the authorized projection, not just the newest ID:
+// ticket changes, retention redactions, and elapsed-time statuses matter too.
+function messageSnapshot(ctx: Ctx, messages: Row[]) {
+  const known = ctx.request.headers.get("x-socialtask-history-revision");
+  if (known === null) return messages;
+  const revision = createHash("sha256").update(JSON.stringify(messages)).digest("hex");
+  return { revision, messages: known === revision ? null : messages };
+}
+
+export async function wecomMessages(ctx: Ctx) {
   requireAdmin(caller(ctx));
   const threadId = longParam(ctx.params.id);
   const thread = await one("SELECT c.channel FROM wecom_conversations c WHERE c.id=? AND " + currentThreadSql(), threadId);
@@ -952,7 +962,7 @@ export async function wecomMessages(ctx: Ctx): Promise<Row[]> {
     card: inboxCardFromPayload(card_payload),
     linked_tickets: tickets ? JSON.parse(String(tickets)) : [],
   }));
-  if (thread.channel !== "WECOM_BOT") return messages;
+  if (thread.channel !== "WECOM_BOT") return messageSnapshot(ctx, messages);
   const attachments = new Map<number, Row[]>();
   for (const {message_id, slot, filename, media_bytes} of await listBotMedia(threadId)) {
     const id = Number(message_id);
@@ -960,7 +970,7 @@ export async function wecomMessages(ctx: Ctx): Promise<Row[]> {
     files.push({slot, filename, media_bytes});
     attachments.set(id, files);
   }
-  return messages.map(message => ({...message, bot_media: attachments.get(Number(message.id)) || []}));
+  return messageSnapshot(ctx, messages.map(message => ({...message, bot_media: attachments.get(Number(message.id)) || []})));
 }
 
 export async function wecomMarkRead(ctx: Ctx): Promise<Row> {
@@ -1069,7 +1079,7 @@ export async function wecomReply(ctx: Ctx): Promise<Row> {
 export async function wecomReplyMedia(ctx: Ctx): Promise<Row> {
   const user = requireAdmin(caller(ctx));
   const threadId = longParam(ctx.params.id);
-  const form = await ctx.request.formData();
+  const form = await boundedForm(ctx.request, MAX_MEDIA_BYTES);
   const rawRequest = form.get("requestId");
   const rawType = form.get("type");
   const file = form.get("file");

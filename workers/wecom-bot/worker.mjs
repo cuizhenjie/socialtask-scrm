@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { BridgeError } from './bridge.mjs';
 import { deliver, normalizeFrame, respond } from './transport.mjs';
 
-export function createWorker({ client, botId, bridge, log, media, pollMs = 5000, heartbeatMs = 0, now = performance.now.bind(performance) }) {
+export function createWorker({ client, botId, bridge, log, media, pollMs = 5000, heartbeatMs = 0, busyPollMs = 1000, now = performance.now.bind(performance) }) {
   let authenticated = false;
   let stopping = false;
   let pollTimer;
@@ -50,7 +50,7 @@ export function createWorker({ client, botId, bridge, log, media, pollMs = 5000,
     if (pendingAck) await submitAck();
     for (let i = 0; i < 10 && authenticated && !stopping; i++) {
       const { delivery } = await bridge('claim', {});
-      if (!delivery) return i > 0;
+      if (!delivery) return i > 0 ? "drained" : "idle";
       if (!delivery.id || !delivery.lease_token) throw new Error('Invalid lease');
       claimedSinceHeartbeat = true;
       const outcome = authenticated
@@ -59,14 +59,17 @@ export function createWorker({ client, botId, bridge, log, media, pollMs = 5000,
       pendingAck = { id: delivery.id, lease_token: delivery.lease_token, ...outcome };
       await submitAck();
     }
-    return true;
+    return "batch";
   }
 
   function poll() {
     if (!polling && !stopping) {
       clearTimeout(pollTimer);
       polling = pump()
-        .then(worked => { nextPollMs = worked ? pollMs : Math.min(nextPollMs * 2, 30000); })
+        .then(state => {
+          nextPollMs = state === "batch" ? busyPollMs : state === "drained"
+            ? pollMs : Math.min(Math.max(nextPollMs, pollMs) * 2, 30000);
+        })
         .catch((error) => {
           log('bridge_poll_failed');
           lastBridgeError = error instanceof BridgeError ? 'bridge_' + error.status : 'bridge_request_failed';
