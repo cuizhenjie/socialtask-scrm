@@ -2,16 +2,18 @@
 
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {MessageCircle, RefreshCcw, Send} from "lucide-react";
+import {ArrowLeft,ClipboardList,MessageCircle,RefreshCcw,Send,ShieldCheck,UserRound} from "lucide-react";
 import {api,formatDate,jsonPost,type RecordRow} from "@/lib/api";
 import {KfCustomerLink} from "./KfCustomerLink";
 import {PageFrame} from "@/components/DesignSystem";
-import {Empty,Feedback,Field,PageHeading,SubmitButton,Table} from "@/components/Ui";
+import {Empty,Feedback,Field,PageHeading,Status,SubmitButton} from "@/components/Ui";
 
 type Channel = {configured:boolean;retention_days:number;last_sync_at?:string;has_more:boolean};
-const delivery: Record<string,string> = {
-  SENDING:"正在提交", ACCEPTED:"平台已受理", FAILED:"发送失败", UNKNOWN:"结果待核实",
+const delivery:Record<string,string> = {
+  SENDING:"正在提交", ACCEPTED:"平台已受理", RECEIVED:"已送达客户", FAILED:"发送失败", UNKNOWN:"结果待核实",
 };
+const originLabel=(origin:unknown)=>Number(origin)===3?"微信客户":Number(origin)===5?"接待人员":"客服事件";
+const firstChar=(text:string)=>Array.from(text.trim())[0]??"?";
 
 export default function KfInbox() {
   const [channel,setChannel]=useState<Channel|null>(null);
@@ -63,6 +65,10 @@ export default function KfInbox() {
     setPeer(id);setMessages([]);setDraft("");setError("");setInfo("");replyKey.current="";
     void open(id);
   }
+  // 移动端从会话返回列表：丢弃当前会话的草稿与请求号，避免旧草稿被下一段会话复用。
+  function back(){
+    ++messageVersion.current;setPeer("");setMessages([]);setDraft("");setError("");setInfo("");replyKey.current="";
+  }
   useEffect(()=>{void load();return()=>{listVersion.current++;messageVersion.current++;};},[]);
   async function sync(){
     if(syncLock.current)return;
@@ -90,7 +96,17 @@ export default function KfInbox() {
     finally{sendLock.current=false;setSending(false);}
   }
   const current=rows.find(r=>r.peer_key===peer);
+  const customerId=current&&current.customer_id!=null?Number(current.customer_id):null;
+  const customerName=String(current?.customer_name??"");
+  const displayName=customerName||"客服客户 #"+String(peer).slice(0,10);
   const inWindow=Boolean(current?.last_customer_message_at&&Date.now()-Date.parse(String(current.last_customer_message_at))<48*3600_000);
+  const windowMs=current?.last_customer_message_at
+    ?Math.max(0,48*3600_000-(Date.now()-Date.parse(String(current.last_customer_message_at)))):0;
+  const windowText=current?.last_customer_message_at
+    ?(windowMs>0?"剩余 "+Math.floor(windowMs/3600_000)+" 小时 "+Math.floor(windowMs%3600_000/60_000)+" 分钟":"回复窗口已结束"):"";
+  // 回复条数只有在整页消息都在窗口内时才是准确值，否则只显示规则说明。
+  const replied=messages.filter(m=>m.reply_state).length;
+  const quotaKnown=Boolean(peer)&&!older&&messages.length<messagePageSize;
   return <PageFrame kind="workbench" label="微信客服渠道">
     <PageHeading title="微信客服会话" description="同步已授权客服账号的来信，在当前会话中回复客户。" actions={
       <div className="inline-actions">
@@ -102,40 +118,110 @@ export default function KfInbox() {
       <div className="panel panel-body"><p>连接企业已授权的微信客服账号后，可在此收发消息。</p><Link className="link-blue" href="/admin/settings">查看客服配置</Link></div>:
       <>
         {filter&&<p>当前查看客户 #{filter} 的客服会话。 <a className="link-blue" href="/admin/kf">查看全部客服会话</a></p>}
-        <p className="muted small">最近同步 {formatDate(channel.last_sync_at)} · 消息保留 {channel.retention_days} 天</p>
-        <div className="data-grid kf-grid">
-          <section className="panel"><div className="panel-head"><h2 className="panel-title">客户会话</h2></div>
-            <div className="panel-body">{rows.length===0?<Empty message={filter?"该客户尚未关联已同步的客服会话":"暂无已同步的客户来信"}/>:rows.map(r=>
-              <button key={String(r.peer_key)} className={"inbox-item "+(peer===r.peer_key?"active":"")} aria-pressed={peer===r.peer_key}
-                disabled={sending||syncing} onClick={()=>select(String(r.peer_key))}>
-                <MessageCircle size={18}/><span className="inbox-meta"><strong>{r.customer_name?String(r.customer_name):"客服客户 #"+String(r.peer_key).slice(0,10)}</strong>
-                <small>{String(r.message_count)} 条记录 · {formatDate(r.last_message_at)}</small></span>
-              </button>)}
+        <div className="channel-strip">
+          <div className="channel-summary"><MessageCircle size={17}/><div><b>微信客服 · 只读增量同步</b>
+            <small>最近同步 {formatDate(channel.last_sync_at)} · 消息保留 {channel.retention_days} 天{channel.has_more?" · 还有下一页":""}</small></div></div>
+          <div className="channel-states">
+            <span className="channel-state configured"><i/>渠道已授权</span>
+            <span className="channel-state"><i/>回复窗口 48 小时</span>
+            <span className="channel-state"><i/>单轮最多 5 条</span>
+          </div>
+        </div>
+        <div className={"inbox-grid inbox-redesign kf-workbench"+(peer?" is-thread-open":"")}>
+          <section className="inbox-list" aria-label="客户会话列表">
+            <div className="inbox-list-head">
+              <div className="between"><h2>客户会话 <span className="count-label">{rows.length}</span></h2>
+                <span className="small muted">{loading?"正在读取…":"只读同步"}</span></div>
+              <p className="inbox-list-summary"><span>第 {page} 页 · 每页 {listPageSize} 条</span><span>{rows.length} 个会话</span></p>
+            </div>
+            <div className="inbox-list-scroll">
+              {rows.length===0?<Empty message={filter?"该客户尚未关联已同步的客服会话":"暂无已同步的客户来信"}/>:rows.map(r=>
+                <button key={String(r.peer_key)} className={"inbox-item "+(peer===r.peer_key?"active":"")} aria-pressed={peer===r.peer_key}
+                  disabled={sending||syncing} onClick={()=>select(String(r.peer_key))}>
+                  <span className="inbox-avatar">{firstChar(String(r.customer_name||r.peer_key))}</span>
+                  <span className="inbox-meta"><span className="inbox-item-heading">
+                    <strong>{r.customer_name?String(r.customer_name):"客服客户 #"+String(r.peer_key).slice(0,10)}</strong>
+                    <small>{formatDate(r.last_message_at)}</small></span>
+                    <span className="inbox-item-preview"><small>{String(r.message_count)} 条记录</small></span>
+                  </span>
+                </button>)}
               {(page>1||rows.length===listPageSize)&&<div className="inline-actions">
                 <button className="btn btn-sm" disabled={loading||sending||page===1} onClick={()=>void load(page-1)}>上一页</button>
-                <span>第 {page} 页</span><button className="btn btn-sm" disabled={loading||sending||rows.length<listPageSize} onClick={()=>void load(page+1)}>下一页</button>
-              </div>}</div>
+                <span className="small muted">第 {page} 页</span><button className="btn btn-sm" disabled={loading||sending||rows.length<listPageSize} onClick={()=>void load(page+1)}>下一页</button>
+              </div>}
+            </div>
           </section>
-          <section className="panel"><div className="panel-head"><h2 className="panel-title">会话记录</h2></div>
-            <div className="panel-body">{!peer?<Empty message="选择客户会话查看来信"/>:reading?<p role="status">正在读取消息…</p>:
-              <Table head={["来源","内容","时间","状态"]} rows={messages.map(m=>[
-                m.reply_state?"客服工作台":Number(m.origin)===3?"微信客户":Number(m.origin)===5?"接待人员":"客服事件",
-                String(m.recalled?"（已撤回）":m.content||"（无正文）"),formatDate(m.message_at),
-                delivery[String(m.reply_state)]??"已同步",
-              ])}/>}
-              {peer&&older&&messages.length>0&&<button className="btn btn-sm" disabled={reading||sending}
-                onClick={()=>void open(peer,String(messages[0].id))}>加载更早记录</button>}
-              {peer&&current&&<KfCustomerLink key={peer} peer={peer} customerId={current.customer_id==null?null:Number(current.customer_id)}
-                name={String(current.customer_name??"")} onChange={load}/>}
-              {peer&&<form onSubmit={send}>
+          <section className="inbox-conversation" aria-label="会话内容">
+            {!peer?<div className="inbox-placeholder"><span className="empty-illustration"><MessageCircle size={32}/></span><b>选择一个客户会话</b><p>从左侧列表打开来信，并按 48 小时窗口回复。</p></div>:<>
+              <header className="inbox-convo-header">
+                <div className="inbox-member-heading">
+                  <button type="button" className="icon-btn inbox-back" onClick={back} aria-label="返回会话列表"><ArrowLeft size={20}/></button>
+                  <span className="inbox-avatar">{firstChar(displayName)}</span>
+                  <div><b>{displayName}</b><div className="muted small">微信客服 · 会话 {String(peer).slice(0,10)}</div></div>
+                </div>
+                <div className="inbox-header-actions">
+                  <span className={"channel-state "+(inWindow?"configured":"")}><i/>{windowText||"等待客户来信"}</span>
+                  <button type="button" className="icon-btn" onClick={()=>void open(peer)} disabled={reading||sending} aria-label="刷新当前会话" title="刷新当前会话"><RefreshCcw size={16} className={reading?"spin":""}/></button>
+                </div>
+              </header>
+              <div className="inbox-stream" aria-label="消息记录" tabIndex={0}>
+                {reading&&messages.length===0?<p className="inbox-list-note" role="status">正在读取消息…</p>:null}
+                {!reading&&messages.length===0?<Empty message="当前会话暂无消息记录"/>:messages.map(m=>{
+                  const state=String(m.reply_state??"");
+                  const outbound=Boolean(state);
+                  const label=state?"客服工作台":originLabel(m.origin);
+                  if(Number(m.origin)===4)return <p key={String(m.id)} className="inbox-timeline-caption">{String(m.content||"客服事件")}</p>;
+                  return <div key={String(m.id)} className={"chat-line "+(outbound?"outbound":"inbound")}>
+                    {!outbound&&<span className="chat-avatar">{firstChar(label)}</span>}
+                    <div className="chat-message">
+                      <small className="chat-source">{label} · {formatDate(m.message_at)}</small>
+                      <div className="chat-bubble"><p>{String(m.recalled?"（已撤回）":m.content||"（无正文）")}</p></div>
+                      {state&&<small className="chat-time"><Status value={state} label={delivery[state]??state}/>
+                        {m.reply_error?<span className="muted"> · 失败代码 {String(m.reply_error)}</span>:null}</small>}
+                    </div>
+                    {outbound&&<span className="chat-avatar outbound-avatar">客服</span>}
+                  </div>;
+                })}
+                {peer&&older&&messages.length>0&&<button className="btn btn-sm" disabled={reading||sending}
+                  onClick={()=>void open(peer,String(messages[0].id))}>加载更早记录</button>}
+              </div>
+              <form className="inbox-reply" onSubmit={send}>
+                <div className="reply-heading"><b>回复窗口</b>
+                  <span className="small muted">{inWindow?windowText:"等待客户在当前客服账号发来新消息"}</span></div>
                 <Field label="回复客户"><textarea rows={3} disabled={sending||!inWindow} value={draft}
                   placeholder={inWindow?"输入回复内容":"等待客户在当前客服账号发来新消息"}
                   onChange={e=>{replyKey.current="";setDraft(e.target.value);}}/></Field>
-                <p className="muted small">客户来信后 48 小时内最多回复 5 条。是否可发由企微按当前接待状态判定。</p>
-                <SubmitButton busy={sending} disabled={!inWindow||!draft.trim()||syncing}><Send size={15}/>发送回复</SubmitButton>
-              </form>}
-            </div>
+                <div className="reply-actions">
+                  <span className="small muted">客户来信后 48 小时内最多回复 5 条{quotaKnown?"，本轮已回复 "+replied+" 条":""}。是否可发由企微按当前接待状态判定。</span>
+                  <SubmitButton busy={sending} disabled={!inWindow||!draft.trim()||syncing}><Send size={15}/>发送回复</SubmitButton>
+                </div>
+              </form>
+            </>}
           </section>
+          <aside className="inbox-context" aria-label="会话上下文">
+            <section className="context-card">
+              <h2><UserRound size={17}/> 客户信息</h2>
+              <div className="context-member"><span className="inbox-avatar">{firstChar(displayName)}</span>
+                <div><b>{peer?displayName:"尚未选择会话"}</b><span className={"context-binding "+(customerId?"bound":"")}>{customerId?"已关联客户档案":"未关联客户档案"}</span></div>
+              </div>
+              <dl className="context-details">
+                <div><dt>会话标识</dt><dd>{peer?String(peer).slice(0,16):"—"}</dd></div>
+                <div><dt>消息条数</dt><dd>{current?String(current.message_count):"—"}</dd></div>
+                <div><dt>最近消息</dt><dd>{formatDate(current?.last_message_at)}</dd></div>
+                <div><dt>最近来信</dt><dd>{formatDate(current?.last_customer_message_at)}</dd></div>
+              </dl>
+              {customerId&&<Link className="btn context-link" href={"/admin/tasks?customerId="+customerId}>为该客户建单</Link>}
+            </section>
+            <section className="context-card">
+              <h2><ClipboardList size={17}/> 关联客户档案</h2>
+              {peer&&current?<KfCustomerLink key={peer} peer={peer} customerId={customerId} name={customerName} onChange={load}/>:
+                <p>选择客户会话后可关联客户档案，回复与工单都会带上同一份上下文。</p>}
+            </section>
+            <section className="context-card context-notice">
+              <h2><ShieldCheck size={17}/> 回复规则</h2>
+              <p>客户在当前客服账号发来消息后开启 48 小时回复窗口，窗口内最多回复 5 条；超出上限需等客户再次发来消息。发送状态以企微回执为准。</p>
+            </section>
+          </aside>
         </div>
       </>}
   </PageFrame>;

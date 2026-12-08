@@ -2,13 +2,13 @@
 import {Children,cloneElement,isValidElement,useEffect,useId,useRef,useState,type ReactElement,type ReactNode} from "react";
 import {X,Inbox,LoaderCircle} from "lucide-react";
 import {display,formatDate,stateMap,typeMap} from "@/lib/api";
-export function Status({value,type=false}:{value:unknown,type?:boolean}){
+export function Status({value,type=false,label}:{value:unknown,type?:boolean,label?:string}){
   const key=String(value??"");
-  const cls=["COMPLETED","APPROVED","VERIFIED","ACTIVE","SENT","MET","ON_TRACK"].includes(key)?"pill-green":
+  const cls=["COMPLETED","APPROVED","VERIFIED","ACTIVE","SENT","ACCEPTED","MET","ON_TRACK"].includes(key)?"pill-green":
     ["CANCELLED","STOPPED","REFUSED","FAILED","REJECTED","BREACHED","INACTIVE"].includes(key)?"pill-red":
     ["SUBMITTED","FOLLOWUP_PENDING","REWORK","RETRY","AT_RISK","UNKNOWN"].includes(key)?"pill-orange":
     ["PAUSED","SKIPPED","NOT_CONFIGURED","CLOCK_PAUSED"].includes(key)?"pill-gray":"pill-blue";
-  return <span className={`pill ${cls}`}>{display(value,type?typeMap:stateMap)}</span>;
+  return <span className={`pill ${cls}`}>{label??display(value,type?typeMap:stateMap)}</span>;
 }
 export function PageHeading({eyebrow,title,description,actions}:{eyebrow?:string,title:string,description?:string,actions?:ReactNode}){
   return <header className="page-heading"><div className="heading-copy"><div className="page-eyebrow">{eyebrow||"SOCIALTASK / 工作管理"}</div><h1>{title}</h1>{description&&<p>{description}</p>}</div>{actions&&<div className="heading-actions">{actions}</div>}</header>;

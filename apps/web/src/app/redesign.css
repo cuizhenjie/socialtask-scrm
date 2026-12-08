@@ -280,7 +280,13 @@ button:disabled { opacity:.62; }
 
 .inbox-reply select,.inbox-reply input[type=file]{min-width:0;max-width:100%;width:100%;font-size:12px}.chat-bubble .btn{margin-top:6px}
 
-.kf-grid{grid-template-columns:minmax(235px,.7fr) minmax(0,1.8fr)}.kf-grid .panel{min-width:0}.kf-grid .inbox-item{border-radius:8px}.kf-grid .wrap-cell{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:920px){.kf-grid{grid-template-columns:1fr}}
+/* 05 微信客服：会话列表 / 会话内容 / 上下文三栏，复用 .inbox-grid.inbox-redesign 的
+   DS 断点（>1180 三栏、768-1180 双栏且上下文落到列表下方、<620 分离视图加返回键）。 */
+.kf-workbench .inbox-item{border-radius:8px;}
+.kf-workbench .wrap-cell{white-space:pre-wrap;overflow-wrap:anywhere;}
+@media(min-width:1181px) {
+  .kf-workbench .inbox-list,.kf-workbench .inbox-conversation,.kf-workbench .inbox-context { height:clamp(440px,calc(100dvh - 300px),720px); }
+}
 
 /* SocialTask operations desk: a connected work surface, not three unrelated cards. */
 .channel-entry { text-decoration:none; color:#2956a5; background:#eef4ff; }
