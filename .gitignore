@@ -24,3 +24,7 @@ qa-evidence-socialtask/
 # 本地验收截图与误建的嵌套工作树
 .screenshots/
 /socialtask-scrm/
+
+# 本地备份与离线布局验收产物
+out/
+ui-layout-evidence/
