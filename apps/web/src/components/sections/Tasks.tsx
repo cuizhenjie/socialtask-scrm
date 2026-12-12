@@ -6,6 +6,7 @@ import {TicketFields,DispatchSnapshot,resultNotesLabel,type TicketTemplate,type 
 import {DirectoryPages} from "@/components/WecomDirectoryControls";
 import {CustomerDispatch} from "./CustomerDispatch";
 import {customerDeliveryLabel,customerStopLabels} from "@/lib/customer-delivery-labels";
+import styles from "@/components/Directory.module.css";
 import {PageFrame} from "@/components/DesignSystem";
 import {useRows,useAction} from "@/lib/hooks";
 import {PageHeading,Modal,Field,Feedback,Status,Table,DateCell,SubmitButton,Empty} from "@/components/Ui";
@@ -40,6 +41,9 @@ function clearTaskLink(id:number){
  url.searchParams.delete("task");
  window.history.replaceState(window.history.state,"",url);
 }
+function blankTicket(){
+ return {title:"",description:"",assigneeId:"",deadline:dateInputFuture(24),priority:"NORMAL"};
+}
 export default function Tasks(){
  const[q,setQ]=useState(""),[state,setState]=useState(""),[type,setType]=useState(""),[group,setGroup]=useState(""),[tag,setTag]=useState(""),[priority,setPriority]=useState(""),[slaState,setSlaState]=useState("");
  const [dispatch,setDispatch]=useState<{ids:number[];commentId:number|null}|null>(null);
@@ -47,38 +51,84 @@ export default function Tasks(){
  const [page,setPage]=useState(1);
  const pageSize=50;
  const [customerScope,setCustomerScope]=useState(false);
+ const [filtersReady,setFiltersReady]=useState(false);
  const query=new URLSearchParams({page:String(page),pageSize:String(pageSize)});if(customerScope)query.set("scope","customers");if(dispatchBatch)query.set("dispatchBatch",dispatchBatch);if(q)query.set("q",q);if(state)query.set("status",state);if(type)query.set("type",type);if(group)query.set("group",group);if(tag)query.set("tagId",tag);if(priority)query.set("priority",priority);if(slaState)query.set("sla",slaState);
- const {rows,loading,error,reload}=useRows("tasks"+(query.size?"?"+query.toString():""));const[people,setPeople]=useState<RecordRow[]>([]),[groups,setGroups]=useState<RecordRow[]>([]),[tags,setTags]=useState<RecordRow[]>([]);const action=useAction();
+ const {rows,loading,error,reload}=useRows(filtersReady?"tasks?"+query.toString():null,q);const[people,setPeople]=useState<RecordRow[]>([]),[groups,setGroups]=useState<RecordRow[]>([]),[tags,setTags]=useState<RecordRow[]>([]);const action=useAction();
  const[detail,setDetail]=useState<RecordRow|null>(null),[reason,setReason]=useState(""),[transferTo,setTransferTo]=useState(""),[newTicket,setNewTicket]=useState(false),[chosenPriority,setChosenPriority]=useState("NORMAL");
  const detailRequest=useRef(0);
- const[ticket,setTicket]=useState({title:"",description:"",assigneeId:"",deadline:dateInputFuture(24),priority:"NORMAL"});
- const [templates,setTemplates]=useState<TicketTemplate[]>([]),[packages,setPackages]=useState<RecordRow[]>([]),[templateKey,setTemplateKey]=useState(""),[templateError,setTemplateError]=useState("");
+ const [ticket,setTicket]=useState(blankTicket);
+ const [templateKey,setTemplateKey]=useState("");
+ const [options,setOptions]=useState<{templates:TicketTemplate[];packages:RecordRow[]}|null>(null);
+ const [templateError,setTemplateError]=useState("");
+ const [plainTicket,setPlainTicket]=useState(false);
+ const [attempt,setAttempt]=useState(0);
  const [fieldValues,setFieldValues]=useState<Record<string,string|number|boolean>>({});
  const [batchOpen,setBatchOpen]=useState(false);
  const [batchForm,setBatchForm]=useState({title:"",description:"",deadline:dateInputFuture(24),priority:"NORMAL",groupName:"",tagId:""});
  const [batchSelected,setBatchSelected]=useState<number[]>([]);
- const template=templates.find(t=>t.key===templateKey);
- async function loadTicketOptions(){
-  try{const [t,p]=await Promise.all([api<TicketTemplate[]>("ticket-templates"),api<RecordRow[]>("content-packages")]);setTemplates(t);setPackages(p.filter(x=>x.review_status==="APPROVED"));}
-  catch(e){setTemplateError((e as Error).message);setTemplates([]);setPackages([]);}
+ const template=options?.templates.find(t=>t.key===templateKey);
+ const [uploading,setUploading]=useState(false);
+ const readyToSend=!uploading&&(plainTicket?!templateKey:Boolean(options&&(!templateKey||template)));
+ useEffect(()=>{
+  if(!newTicket&&!batchOpen)return;
+  const request=new AbortController();
+  const {signal}=request;
+  Promise.all([api<TicketTemplate[]>("ticket-templates",{signal}),api<RecordRow[]>("content-packages",{signal})])
+   .then(([templates,packages])=>{
+    if(!signal.aborted)setOptions({templates,packages:packages.filter(x=>x.review_status==="APPROVED")});
+   })
+   .catch((error:Error)=>{if(!signal.aborted)setTemplateError(error.message||"请求失败");});
+  return ()=>request.abort();
+ },[newTicket,batchOpen,attempt]);
+ function resetDraft(){
+  action.reset();setUploading(false);setOptions(null);setTemplateKey("");setFieldValues({});setTemplateError("");setPlainTicket(false);
  }
- async function openCreate(){
-  action.reset();setTemplateKey("");setFieldValues({});setTemplateError("");setBatchOpen(false);setNewTicket(true);
-  await loadTicketOptions();
+ function continueWithoutTemplate(){
+  if(!templateError||action.busy)return;
+  setTemplateKey("");setFieldValues({});setPlainTicket(true);
  }
- async function openBatch(){
-  action.reset();setTemplateKey("");setFieldValues({});setTemplateError("");setNewTicket(false);
+ function retryOptions(){
+  setPlainTicket(false);setTemplateError("");setAttempt(n=>n+1);
+ }
+ function openCreate(){
+  resetDraft();setTicket(blankTicket());setBatchOpen(false);setNewTicket(true);
+ }
+ function openBatch(){
+  resetDraft();setNewTicket(false);
   setBatchForm({title:"",description:"",deadline:dateInputFuture(24),priority:"NORMAL",groupName:"",tagId:""});
   setBatchSelected([]);setBatchOpen(true);
-  await loadTicketOptions();
  }
+ function closeDraft(){
+  if(action.busy)return;
+  setNewTicket(false);setBatchOpen(false);action.reset();
+ }
+ const templatePicker=<>
+  <Field label="工单模板"><select value={templateKey} disabled={!options||action.busy} onChange={e=>{setTemplateKey(e.target.value);setFieldValues({});}}>
+   <option value="">{options||plainTicket?"普通工单（不使用模板）":templateError?"读取失败":"正在读取工单模板…"}</option>
+   {options?.templates.map(t=><option key={t.key} value={t.key}>{t.title} · v{t.version}</option>)}
+  </select></Field>
+  {template&&options&&<TicketFields key={`${template.key}:${template.version}`}
+   fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={fieldValues}
+   onChange={setFieldValues} packages={options.packages} onUploadingChange={setUploading}/>}
+  {uploading&&<p className="muted small" role="status">附件上传中，请等待上传完成后再派单。</p>}
+  {templateError&&<>
+   {plainTicket?<p className="muted small" role="status">已选择普通工单，本次不使用模板。</p>:<Feedback error={`模板或素材读取失败（${templateError}）。请重试，或选择创建普通工单。`}/>}
+   <div className="inline-actions">
+    <button className="btn btn-sm" type="button" disabled={action.busy} onClick={retryOptions}>重新加载模板与素材</button>
+    {!plainTicket&&<button className="btn btn-sm" type="button" onClick={continueWithoutTemplate}>不使用模板，继续创建普通工单</button>}
+   </div>
+  </>}
+ </>;
  const supportStaff=people.filter(p=>["support","assistant"].includes(String(p.person_type)));
  const filteredBatchStaff=supportStaff.filter(p=>(!batchForm.groupName||String(p.group_name??"")===batchForm.groupName)&&(!batchForm.tagId||String(p.tag_ids??"").split(",").filter(Boolean).includes(batchForm.tagId)));
+ const outsideFilter=supportStaff.filter(person=>batchSelected.includes(Number(person.id))&&!filteredBatchStaff.includes(person));
+ const invalidBatch=batchSelected.length===0||batchSelected.length>100;
  function toggleBatchPerson(id:number){setBatchSelected(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);}
  function selectAllBatchFiltered(){const ids=filteredBatchStaff.map(p=>Number(p.id));setBatchSelected(s=>Array.from(new Set([...s,...ids])));}
  useEffect(()=>{api<RecordRow[]>("people/assignees").then(setPeople).catch(()=>{});api<RecordRow[]>("people/groups").then(setGroups).catch(()=>{});api<RecordRow[]>("people/tags").then(setTags).catch(()=>{});},[]);
  useEffect(()=>{
   const params=new URLSearchParams(window.location.search);
+  setFiltersReady(true);
   setCustomerScope(params.get("scope")==="customers");
   const linkedPage=Number(params.get("page")||1);
   if(Number.isSafeInteger(linkedPage)&&linkedPage>0)setPage(linkedPage);
@@ -141,9 +191,10 @@ export default function Tasks(){
   action.reset();
   setDetail(null);
  }
- async function create(e:FormEvent){e.preventDefault();const created=await action.run(()=>jsonPost<RecordRow>("tickets",{title:ticket.title,description:ticket.description,assigneeId:Number(ticket.assigneeId),deadline:new Date(ticket.deadline).toISOString(),priority:ticket.priority,...(template?{templateKey:template.key,templateVersion:template.version,fieldValues}:{})}),"服务工单已创建");if(created){setNewTicket(false);reload();setDetail(created);setChosenPriority(String(created.priority));}}
+ async function create(e:FormEvent){e.preventDefault();if(!readyToSend||action.busy)return;const created=await action.run(()=>jsonPost<RecordRow>("tickets",{title:ticket.title,description:ticket.description,assigneeId:Number(ticket.assigneeId),deadline:new Date(ticket.deadline).toISOString(),priority:ticket.priority,...(template?{templateKey:template.key,templateVersion:template.version,fieldValues}:{})}),"服务工单已创建");if(created){setNewTicket(false);reload();setDetail(created);setChosenPriority(String(created.priority));}}
  async function createBatchTickets(e:FormEvent){
   e.preventDefault();
+  if(action.busy||invalidBatch||!readyToSend)return;
   const res=await action.run(()=>jsonPost<{created_count:number}>("tickets/batch",{
    title:batchForm.title,
    description:batchForm.description,
@@ -172,24 +223,23 @@ export default function Tasks(){
   const url=new URL(window.location.href);url.searchParams.set("dispatchBatch",batch);["page","q","type","group","tagId","priority","sla","status"].forEach(key=>url.searchParams.delete(key));
   if(taskId!==null){url.searchParams.set("task",String(taskId));void open(taskId);}
   window.history.replaceState(window.history.state,"",url);
-  void reload();
  }
  const [pauseReason,setPauseReason]=useState("");
  const [advanced,setAdvanced]=useState(false);
  function changeFilter(key:string,value:string,update:(value:string)=>void){
-  setPage(1);update(value);
+  detailRequest.current++;setPage(1);update(value);
   const url=new URL(window.location.href);url.searchParams.delete("page");
   if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
   window.history.replaceState(window.history.state,"",url);
  }
  function choosePage(next:number) {
-  setPage(next);const url=new URL(window.location.href);
+  detailRequest.current++;setPage(next);const url=new URL(window.location.href);
   if(next===1)url.searchParams.delete("page");else url.searchParams.set("page",String(next));
   window.history.replaceState(window.history.state,"",url);
  }
  const isFiltered=Boolean(customerScope||q||state||type||group||tag||priority||slaState||dispatchBatch);
- const clearFilters=()=>{setPage(1);setDispatchBatch("");setCustomerScope(false);const url=new URL(window.location.href);["scope","dispatchBatch","page","q","type","group","tagId","priority","sla","status"].forEach(key=>url.searchParams.delete(key));window.history.replaceState(window.history.state,"",url);setQ("");setState("");setType("");setGroup("");setTag("");setPriority("");setSlaState("");};
- return <div className="st-ticket-workspace"><PageHeading eyebrow="3COOL / 工单队列" title="工单中心" description="在同一队列跟进任务、服务工单与 SLA。业务截止时间和 SLA 分开记录。" actions={<div className="inline-actions" style={{margin:0}}><button className="btn" onClick={reload} disabled={loading}><RefreshCcw size={15}/> 刷新</button><a className="btn btn-primary" href="/admin/customers">向客户派单</a><button type="button" className="btn" onClick={openBatch} disabled={action.busy}><Send size={15}/> 内部批量派单</button><button className="btn btn-primary" onClick={openCreate} disabled={action.busy}><Plus size={15}/> 新建服务工单</button></div>}/>
+ const clearFilters=()=>{detailRequest.current++;setPage(1);setDispatchBatch("");setCustomerScope(false);const url=new URL(window.location.href);["scope","dispatchBatch","page","q","type","group","tagId","priority","sla","status"].forEach(key=>url.searchParams.delete(key));window.history.replaceState(window.history.state,"",url);setQ("");setState("");setType("");setGroup("");setTag("");setPriority("");setSlaState("");};
+ return <div className={`st-ticket-workspace ${styles.tasks}`}><PageHeading eyebrow="3COOL / 工单队列" title="工单中心" description="在同一队列跟进任务、服务工单与 SLA。业务截止时间和 SLA 分开记录。" actions={<div className={`inline-actions ${styles.headingActions}`}><button className="btn" onClick={reload} disabled={loading}><RefreshCcw size={15}/> 刷新</button><a className="btn" href="/admin/customers">向客户派单</a><button type="button" className="btn" onClick={openBatch} disabled={action.busy}><Send size={15}/> 内部批量派单</button><button className="btn btn-primary" onClick={openCreate} disabled={action.busy}><Plus size={15}/> 新建服务工单</button></div>}/>
  {dispatch&&<CustomerDispatch ids={dispatch.ids} commentId={dispatch.commentId} onClose={closeDispatch} onCreated={showDispatch}/>}
  {dispatchBatch&&<p className="info-note" role="status">正在查看同一批次的客户工单 <button type="button" className="btn btn-link" onClick={clearFilters}>查看全部工单</button></p>}
  {!detail&&!newTicket&&!batchOpen&&!dispatch&&<Feedback error={action.error} message={action.message}/>}
@@ -224,19 +274,17 @@ export default function Tasks(){
  </>}
  {!loading&&!error&&<DirectoryPages page={page} size={pageSize} rows={rows} onPage={choosePage}/>}
  </div></div></PageFrame>
- {newTicket&&<Modal title="新建服务工单" onClose={()=>setNewTicket(false)}><form onSubmit={create}>
+ {newTicket&&<Modal title="新建服务工单" onClose={closeDraft}><form onSubmit={create}>
  <Field label="工单标题"><input required maxLength={240} value={ticket.title} onChange={e=>setTicket(v=>({...v,title:e.target.value}))}/></Field>
  <Field label="详细内容"><textarea required maxLength={3000} rows={4} value={ticket.description} onChange={e=>setTicket(v=>({...v,description:e.target.value}))}/></Field>
  <div className="form-grid"><Field label="工单负责人（客服或官方助理）"><select required value={ticket.assigneeId} onChange={e=>setTicket(v=>({...v,assigneeId:e.target.value}))}><option value="">选择人员</option>{people.filter(p=>["support","assistant"].includes(String(p.person_type))).map(p=><option key={String(p.id)} value={String(p.id)}>{String(p.name)} · {String(p.group_name)}</option>)}</select></Field>
  <Field label="优先级"><select value={ticket.priority} onChange={e=>setTicket(v=>({...v,priority:e.target.value}))}><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select></Field>
  <Field label="工单业务截止时间"><input required type="datetime-local" value={ticket.deadline} onChange={e=>setTicket(v=>({...v,deadline:e.target.value}))}/></Field></div>
- <Field label="工单模板"><select value={templateKey} onChange={e=>{setTemplateKey(e.target.value);setFieldValues({});}}><option value="">普通工单（不使用模板）</option>{templates.map(t=><option key={t.key} value={t.key}>{t.title} · v{t.version}</option>)}</select></Field>
- {template&&<TicketFields fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={fieldValues} onChange={setFieldValues} packages={packages}/>}
- <Feedback error={templateError}/>
+ {templatePicker}
  <div className="info-note">创建时将按工单类型和优先级快照 SLA，业务截止时间与 SLA 解决时限分别记录。</div>
- <Feedback error={action.error} message={action.message}/><div className="form-actions"><button type="button" className="btn" onClick={()=>setNewTicket(false)}>取消</button><SubmitButton busy={action.busy}>创建并下发</SubmitButton></div>
+ <Feedback error={action.error} message={action.message}/><div className="form-actions"><button type="button" className="btn" onClick={closeDraft} disabled={action.busy}>取消</button><SubmitButton busy={action.busy} disabled={!readyToSend}>创建并下发</SubmitButton></div>
  </form></Modal>}
- {batchOpen&&<Modal title="批量派发服务工单" onClose={()=>setBatchOpen(false)}><form onSubmit={createBatchTickets}>
+ {batchOpen&&<Modal title="批量派发服务工单" onClose={closeDraft}><form onSubmit={createBatchTickets}>
  <Field label="工单标题"><input required maxLength={240} value={batchForm.title} onChange={e=>setBatchForm(v=>({...v,title:e.target.value}))} placeholder="例如 本周客诉巡检工单"/></Field>
  <Field label="详细内容"><textarea required maxLength={3000} rows={3} value={batchForm.description} onChange={e=>setBatchForm(v=>({...v,description:e.target.value}))}/></Field>
  <div className="form-grid">
@@ -252,13 +300,17 @@ export default function Tasks(){
    <button type="button" className="btn btn-sm" onClick={selectAllBatchFiltered} disabled={filteredBatchStaff.length===0}>全选当前筛选 ({filteredBatchStaff.length})</button>
    <button type="button" className="btn btn-sm" onClick={()=>setBatchSelected([])} disabled={batchSelected.length===0}>清空已选</button>
   </div>
+  {outsideFilter.length>0&&<div className={styles.outside} role="status">
+   <span>以下 {outsideFilter.length} 人不在当前筛选内，仍会收到工单</span>
+   <button className="btn-link" type="button" onClick={()=>setBatchSelected(old=>old.filter(id=>filteredBatchStaff.some(p=>Number(p.id)===id)))}>仅保留当前筛选</button>
+   <p>{outsideFilter.map(p=>String(p.name)).join("、")}</p>
+  </div>}
   <div className="multi-picker">{filteredBatchStaff.map(p=><label key={String(p.id)} className="person-choice"><input type="checkbox" checked={batchSelected.includes(Number(p.id))} onChange={()=>toggleBatchPerson(Number(p.id))}/><span>{String(p.person_no)} · {String(p.name)} <small>{String(p.group_name??"未分组")}{p.tag_names?` · ${String(p.tag_names)}`:""}</small></span></label>)}{filteredBatchStaff.length===0&&<p className="muted small">当前分组/标签下无可用客服或官方助理。</p>}</div>
  </Field>
- <Field label="工单模板"><select value={templateKey} onChange={e=>{setTemplateKey(e.target.value);setFieldValues({});}}><option value="">普通工单（不使用模板）</option>{templates.map(t=><option key={t.key} value={t.key}>{t.title} · v{t.version}</option>)}</select></Field>
- {template&&<TicketFields fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={fieldValues} onChange={setFieldValues} packages={packages}/>}
- <Feedback error={templateError}/>
+ {templatePicker}
  <div className="info-note">将为每位已选执行人生成独立工单及 SLA 计时，并自动进入通知投递队列（单次最多 100 人）。</div>
- <Feedback error={action.error} message={action.message}/><div className="form-actions"><button type="button" className="btn" onClick={()=>setBatchOpen(false)}>取消</button><SubmitButton busy={action.busy} disabled={batchSelected.length===0}><Send size={15}/> 批量派发 {batchSelected.length} 条工单</SubmitButton></div>
+ {batchSelected.length>100&&<Feedback error={`已选 ${batchSelected.length} 人，单次最多派发 100 人，请减少选择。`}/>}
+ <Feedback error={action.error} message={action.message}/><div className="form-actions"><button type="button" className="btn" onClick={closeDraft} disabled={action.busy}>取消</button><SubmitButton busy={action.busy} disabled={invalidBatch||!readyToSend}><Send size={15}/> 批量派发 {batchSelected.length} 条工单</SubmitButton></div>
  </form></Modal>}
  {detail&&<Modal title={`工单详情 · ${String(detail.task_no)}`} onClose={closeDetail}>
  <div className="detail-list">{[["工单名称",detail.title],["工单类型",display(detail.type,typeMap)],["状态",display(detail.status)],["执行人员",detail.assignee_name],["优先级",display(detail.priority)],["业务截止时间",formatDate(detail.due_at)]].map(([k,v])=><div className="detail-field" key={String(k)}><label>{String(k)}</label><strong>{String(v)}</strong></div>)}</div>

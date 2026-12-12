@@ -52,12 +52,29 @@ export async function verifyWeComBusiness({api,post,auth,admin,workerToken,passw
   assert.ok(idList(await get("me/tasks",firstToken)).includes(Number(loop.id)));
   assert.ok(!idList(await get("me/tasks",secondToken)).includes(Number(loop.id)));
 
+  const viewerId = (await get("me",firstToken)).id;
+  const mobile = (options={},token=firstToken,expected=200) =>
+    get(query("me/tasks",{includeSummary:1,viewerId,page:1,pageSize:1,...options}),token,expected);
+  await mobile({},secondToken,409);
+  const staleHeaders = {"x-socialtask-viewer-id":String((await get("me",secondToken)).id)};
+  await api(url,{token:firstToken,headers:staleHeaders,expected:409});
+  await api(url+"/submissions",{method:"POST",token:firstToken,headers:staleHeaders,body:{payload:{notes:"其他账号的草稿"}},expected:409});
+  await api("attachments?purpose=TICKET_MEDIA",{method:"POST",token:firstToken,headers:staleHeaders,expected:409});
+  assert.equal((await get(url,firstToken)).status,"PENDING");
+  const beforeSubmit = await mobile();
+  assert.match(beforeSubmit.revision,/^[0-9a-f]{32}$/);
+  await mobile({status:"INVALID"},firstToken,400);
+  assert.equal((await mobile({q:"隔离分组"})).total,0);
   const submit = (t, note) => post(`tasks/${t.id}/submissions`,firstToken,{payload:{notes:note}});
   assert.equal((await submit(loop,"首次提交")).status,"SUBMITTED");
   await post(url+"/transfer",admin,{assigneeId:second.id,reason:"提交态拒绝转派"},409);
   await post(url+"/review",firstToken,{decision:"APPROVE"},403);
   await post(url+"/review",admin,{decision:"REJECT"},400);
   assert.equal((await post(url+"/review",admin,{decision:"REJECT",reason:"合成缺项"})).status,"REWORK");
+  const rework = await mobile({status:"PENDING"});
+  assert.equal(rework.rows[0].status,"REWORK");
+  assert.equal(rework.summary.PENDING,1);
+  assert.notEqual(rework.revision,beforeSubmit.revision);
   assert.equal((await submit(loop,"补齐并再次提交")).status,"SUBMITTED");
   assert.equal((await post(url+"/review",admin,{decision:"APPROVE"})).status,"COMPLETED");
   await post(url+"/transfer",admin,{assigneeId:second.id,reason:"终态拒绝转派"},409);
@@ -73,6 +90,22 @@ export async function verifyWeComBusiness({api,post,auth,admin,workerToken,passw
   const other=await create("验收工单 - 隔离分组",second);
   assert.equal((await submit(waiting,"待审证据")).status,"SUBMITTED");
   assert.equal((await post(`tasks/${cancelled.id}/cancel`,admin,{})).status,"CANCELLED");
+
+  const page = await mobile({q:"验收工单",page:2});
+  assert.equal(page.rows.length,1);
+  assert.equal(page.rows[0].id,waiting.id);
+  assert.equal(page.total,4);
+  assert.deepEqual(page.summary,{PENDING:1,SUBMITTED:1,COMPLETED:1});
+  const empty = await mobile({q:"验收工单",status:"COMPLETED",page:2});
+  assert.deepEqual(empty.rows,[]);
+  assert.equal(empty.total,1);
+  assert.deepEqual(empty.summary,page.summary);
+  assert.equal(page.revision,(await mobile({q:"验收工单"})).revision);
+  assert.equal((await mobile({q:"转派复核",status:"COMPLETED"})).rows[0].id,loop.id);
+  assert.equal((await mobile({q:"隔离分组"})).total,0);
+  assert.equal((await mobile({q:"%"})).total,0);
+  assert.equal((await mobile({q:page.rows[0].task_no.toLowerCase()})).total,1);
+  console.log("PASS mobile queue: full search, paging, empty counts, rework, unchanged legacy shape, account switch isolation");
 
   const reportPath=query("reports/tickets",{group:mainGroup,tagId:String(label.id),type:"SERVICE_TICKET",priority:"HIGH"});
   await get(reportPath,firstToken,403);

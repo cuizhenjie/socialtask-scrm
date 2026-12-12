@@ -1,6 +1,6 @@
 "use client";
 
-import {useState} from "react";
+import {useLayoutEffect,useRef,useState,type Dispatch,type SetStateAction} from "react";
 import {UploadCloud} from "lucide-react";
 import {Field} from "@/components/Ui";
 import {uploadAttachment} from "@/lib/upload-attachment";
@@ -39,21 +39,56 @@ export function TicketResultNotes({value,onChange,label="处理结果（必填�
   onChange={event=>onChange(event.target.value)} placeholder="填写处理过程与解决结果"/></Field>;
 }
 
-export function TicketFields({fields,values,onChange,packages=[],preview=false}:{fields:TicketField[];values:Values;onChange:(next:Values)=>void;packages?:RecordRow[];preview?:boolean}){
+type TicketFieldProps={
+ fields:TicketField[];
+ values:Values;
+ onChange:Dispatch<SetStateAction<Values>>;
+ packages?:RecordRow[];
+ preview?:boolean;
+ viewerId?:string;
+ onUploadingChange?:(uploading:boolean)=>void;
+};
+
+export function TicketFields(props:TicketFieldProps){
+ // Callers may rebuild the filtered array on each render. Only a schema change resets the controls.
+ const schema=JSON.stringify(props.fields.map(({phase,key,kind})=>[phase,key,kind]));
+ return <FieldInputs key={schema} {...props}/>;
+}
+
+function FieldInputs({fields,values,onChange,packages=[],preview=false,viewerId,onUploadingChange}:TicketFieldProps){
  const read=(key:string)=>Object.hasOwn(values,key)?values[key]:"";
- const [busy,setBusy]=useState<string|null>(null);
+ const pending=useRef(new Set<string>());
+ const [busy,setBusy]=useState<ReadonlySet<string>>(()=>new Set());
+ const uploading=busy.size>0;
  const [errors,setErrors]=useState<Record<string,string>>({});
+ useLayoutEffect(()=>{
+  const current=pending.current;
+  return ()=>{current.clear();};
+ },[]);
+ useLayoutEffect(()=>{
+  if(!uploading||!onUploadingChange)return;
+  onUploadingChange(true);
+  return ()=>onUploadingChange(false);
+ },[uploading,onUploadingChange]);
  function update(key:string,value:string|number|boolean){
-  const next={...values};
-  if(value==="")delete next[key];else next[key]=value;
-  onChange(next);
+  onChange(current=>{
+   const next={...current};
+   if(value==="")delete next[key];else next[key]=value;
+   return next;
+  });
  }
  async function pick(key:string,file:File|undefined){
-  if(!file||preview)return;
-  setBusy(key);setErrors(x=>({...x,[key]:""}));
-  try{const out=await uploadAttachment(file,"TICKET_MEDIA");update(key,out.id);}
-  catch(error){setErrors(x=>({...x,[key]:(error as Error).message}));}
-  finally{setBusy(null);}
+  const active=pending.current;
+  if(!file||preview||active.has(key))return;
+  active.add(key);setBusy(new Set(active));setErrors(x=>({...x,[key]:""}));
+  try{
+   const out=await uploadAttachment(file,"TICKET_MEDIA",viewerId);
+   if(active.has(key))update(key,out.id);
+  }catch(error){
+   if(active.has(key))setErrors(x=>({...x,[key]:(error as Error).message}));
+  }finally{
+   if(active.delete(key))setBusy(new Set(active));
+  }
  }
  return <>{fields.map(field=><Field key={field.key} label={field.label+(field.required?"（必填）":"")}>
   {field.kind==="MATERIAL_PACKAGE"?<select required={field.required} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value?Number(e.target.value):"")}>
@@ -64,15 +99,15 @@ export function TicketFields({fields,values,onChange,packages=[],preview=false}:
   :field.kind==="IMAGE"||field.kind==="VIDEO"||field.kind==="AUDIO"?<div className="media-field">
    <label className="upload-box media-upload">
     <UploadCloud size={20}/>
-    <span>{busy===field.key?"正在上传…":`选择${field.kind==="IMAGE"?"图片":field.kind==="VIDEO"?"视频":"音频"}文件（不超过 50 MB）`}</span>
-    <input type="file" accept={MEDIA_ACCEPT[field.kind]} disabled={preview||busy===field.key} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void pick(field.key,file);}}/>
+    <span role="status">{busy.has(field.key)?"正在上传…":`选择${field.kind==="IMAGE"?"图片":field.kind==="VIDEO"?"视频":"音频"}文件（不超过 50 MB）`}</span>
+    <input type="file" aria-label={field.label} accept={MEDIA_ACCEPT[field.kind]} disabled={preview||busy.has(field.key)} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void pick(field.key,file);}}/>
    </label>
    {errors[field.key]?<small className="media-error" role="alert">{errors[field.key]}</small>:null}
    {Object.hasOwn(values,field.key)&&<div className="mobile-assets">
     {field.kind==="IMAGE"?<img src={mediaSrc(read(field.key))} alt={field.label} style={{maxWidth:"100%",maxHeight:180,borderRadius:8}}/>
      :field.kind==="VIDEO"?<video src={mediaSrc(read(field.key))} controls style={{maxWidth:"100%",maxHeight:180}}/>
      :<audio src={mediaSrc(read(field.key))} controls/>}
-    <button type="button" className="btn btn-sm" onClick={()=>update(field.key,"")}>移除</button>
+    <button type="button" className="btn btn-sm" disabled={busy.has(field.key)} onClick={()=>update(field.key,"")}>移除</button>
    </div>}
   </div>
   :<input type="url" required={field.required} maxLength={2000} value={String(read(field.key))} onChange={e=>update(field.key,e.target.value)} placeholder="https://"/>}

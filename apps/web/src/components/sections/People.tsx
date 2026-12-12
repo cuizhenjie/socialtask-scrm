@@ -34,11 +34,11 @@ function parseImportRows(text:string):ImportRowInput[]{
 export default function People(){
  const [q,setQ]=useState("");const [group,setGroup]=useState("");const [role,setRole]=useState("");const [tag,setTag]=useState("");
  const [dept,setDept]=useState("");const [page,setPage]=useState(1);const pageSize=50;
- const [linkedPerson,setLinkedPerson]=useState("");const openedPerson=useRef("");
- useEffect(()=>{const id=new URLSearchParams(window.location.search).get("personId")||"";if(/^[1-9][0-9]*$/.test(id))setLinkedPerson(id);},[]);
+ const [linkedPerson,setLinkedPerson]=useState<string|null>(null);const openedPerson=useRef("");
+ useEffect(()=>{const id=new URLSearchParams(window.location.search).get("personId")||"";setLinkedPerson(/^[1-9][0-9]*$/.test(id)?id:"");},[]);
  const departments=useRows("wecom/directory/departments");
  const qs=new URLSearchParams({page:String(page),pageSize:String(pageSize)});if(dept)qs.set("departmentId",dept);if(linkedPerson)qs.set("personId",linkedPerson);if(q)qs.set("q",q);if(group)qs.set("group",group);if(role)qs.set("role",role);if(tag)qs.set("tagId",tag);
- const {rows,loading,error,reload}=useRows("people"+(qs.size?"?"+qs.toString():""));const action=useAction();
+ const {rows,loading,error,reload}=useRows(linkedPerson===null?null:"people?"+qs.toString(),q);const action=useAction();
  const [groups,setGroups]=useState<RecordRow[]>([]),[tags,setTags]=useState<RecordRow[]>([]);
  const[mode,setMode]=useState<Mode>(null),[selected,setSelected]=useState<RecordRow|null>(null),[tagSelection,setTagSelection]=useState<number[]>([]);
  const[importText,setImportText]=useState(""),[importResult,setImportResult]=useState<ImportResult|null>(null);
@@ -61,6 +61,12 @@ export default function People(){
  function clearMember(){
    const url=new URL(window.location.href);url.searchParams.delete("personId");window.history.replaceState(window.history.state,"",url);
    setLinkedPerson("");openedPerson.current="";setPage(1);
+ }
+ const ready=!loading&&!error;
+ const isFiltered=Boolean(q||group||role||tag||dept||linkedPerson);
+ function clearFilters(){
+   if(linkedPerson)clearMember();
+   setQ("");setGroup("");setRole("");setTag("");setDept("");setPage(1);
  }
  function downloadTemplate(){
   const csv="\uFEFFpersonNo,name,personType,groupName,wecomUserId,identityType\nS101,素人示例01,creator,第一组,,合作账号\nK101,客服示例01,support,第三组,kf_demo_01,官方客服\n";
@@ -85,16 +91,26 @@ export default function People(){
   if(mode==="credentials")return jsonPost(`people/${id}/credentials`,{username:form.username,password:form.password});
   return jsonPatch(`people/${id}`,{name:form.name,groupName:form.groupName,wecomUserId:form.wecomUserId,status:form.status});
  },"保存成功");if(result){setMode(null);reload();loadLookups();}}
- return <div className={styles.controls}><PageFrame kind="table" label="企业微信组织通讯录"><PageHeading eyebrow="DIRECTORY" title="组织通讯录" description="按企微应用可见范围同步部门、成员和所属关系。选择部门可查看直属成员。" actions={<div className="inline-actions" style={{margin:0}}><WecomSync scope="organization" onComplete={()=>{void departments.reload();void reload();}}/><button className="btn" onClick={()=>open("groupNew")}><UsersRound size={14}/> 新建分组</button><button className="btn" onClick={()=>open("tagNew")}><Tags size={14}/> 新建标签</button><button className="btn" onClick={()=>open("import")}><Upload size={14}/> 批量导入</button><button className="btn btn-primary" onClick={()=>open("create")}><Plus size={15}/> 新增人员</button></div>}/>
-  {linkedPerson&&<div className="inline-actions"><span>已定位成员 #{linkedPerson}</span><button className="btn btn-sm" onClick={clearMember}>显示全部成员</button></div>}
+ return <div className={styles.controls}><PageFrame kind="table" label="企业微信组织通讯录"><PageHeading eyebrow="DIRECTORY" title="组织通讯录" description="按企微应用可见范围同步部门、成员和所属关系。选择部门可查看直属成员。" actions={<div className={`inline-actions ${styles.headingActions}`}><WecomSync scope="organization" onComplete={()=>{void departments.reload();void reload();}}/><button className="btn" onClick={()=>open("groupNew")}><UsersRound size={14}/> 新建分组</button><button className="btn" onClick={()=>open("tagNew")}><Tags size={14}/> 新建标签</button><button className="btn" onClick={()=>open("import")}><Upload size={14}/> 批量导入</button><button className="btn btn-primary" onClick={()=>open("create")}><Plus size={15}/> 新增人员</button></div>}/>
+  {linkedPerson&&<div className="inline-actions"><span>已定位成员 #{linkedPerson}</span><button className="btn btn-sm" onClick={clearFilters}>显示全部成员</button></div>}
   <DepartmentTree rows={departments.rows} selected={dept} onSelect={value=>{setDept(value);setPage(1);}}/><Feedback error={departments.error}/>
-  {!loading&&!error&&<SummaryBand items={[{label:"筛选结果",value:Number(rows[0]?.total_count??rows.length)},{label:"本页已绑定企微",value:rows.filter(p=>Boolean(p.wecom_userid)&&!p.pending_wecom_corp).length},{label:"本页可用成员",value:rows.filter(p=>p.status==="ACTIVE"&&p.wecom_directory_active!==false).length}]}/>}
-  <div className="table-toolbar"><div className="filters" role="group" aria-label="人员筛选"><div className="search-inline"><Search size={15}/><input aria-label="搜索编号、姓名、企微 UserID" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}} placeholder="搜索编号、姓名、企微 UserID"/></div>
+  <SummaryBand items={[
+   {label:"筛选结果",value:ready?Number(rows[0]?.total_count??rows.length):"—"},
+   {label:"本页已绑定企微",value:ready?rows.filter(p=>Boolean(p.wecom_userid)&&!p.pending_wecom_corp).length:"—"},
+   {label:"本页可用成员",value:ready?rows.filter(p=>p.status==="ACTIVE"&&p.wecom_directory_active!==false).length:"—"},
+  ]}/>
+  {!mode&&<Feedback message={action.message}/>}
+  <div className={styles.results}>
+  <div className={`table-toolbar ${styles.toolbar}`}><div className={`filters ${styles.filters}`} role="group" aria-label="人员筛选"><div className="search-inline"><Search size={15}/><input aria-label="搜索编号、姓名、企微 UserID" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}} placeholder="搜索编号、姓名、企微 UserID"/></div>
    <select className="filter-select" aria-label="人员分组" value={group} onChange={e=>{setGroup(e.target.value);setPage(1);}}><option value="">全部分组</option>{groups.map(g=><option key={String(g.id)} value={String(g.name)}>{String(g.name)} ({String(g.person_count||0)})</option>)}</select>
    <select className="filter-select" aria-label="人员角色" value={role} onChange={e=>{setRole(e.target.value);setPage(1);}}><option value="">全部角色</option>{["creator","author","assistant","support"].map(k=><option key={k} value={k}>{display(k,typeMap)}</option>)}</select>
    <select className="filter-select" aria-label="人员标签" value={tag} onChange={e=>{setTag(e.target.value);setPage(1);}}><option value="">全部标签</option>{tags.map(t=><option key={String(t.id)} value={String(t.id)}>{String(t.name)}</option>)}</select>
-  </div><button className="btn" onClick={reload}><RefreshCcw size={15}/> 刷新</button></div>
-  <Feedback error={error}/>{loading?<p className="muted" role="status">加载中…</p>:<Table head={["人员编号","姓名","所属部门","身份/分组","标签","企业微信","状态","操作"]} rows={rows.map(p=>[
+  </div>
+  <div className={styles.queryActions}>
+   {isFiltered&&<button type="button" className="btn-link" onClick={clearFilters}>清除筛选</button>}
+   <button className="btn" disabled={loading} onClick={reload}><RefreshCcw size={15}/> 刷新</button>
+  </div></div>
+  {loading?<p className={styles.pending} role="status">正在查询成员…</p>:error?<Feedback error={error}/>:<Table head={["人员编号","姓名","所属部门","身份/分组","标签","企业微信","状态","操作"]} rows={rows.map(p=>[
    <span className="code" key="id">{String(p.person_no)}</span>,<b key="name">{String(p.name)}</b>,String(p.department_names||(p.wecom_directory_active===false?"已移出可见范围":"—")),<div key="role">{display(p.person_type,typeMap)}<div className="muted small">{String(p.group_name)}</div></div>,
    <div key="tags" className="tag-list">{String(p.tag_names||"").split(",").filter(Boolean).map(x=><span className="tiny-tag" key={x}>{x}</span>)}{!p.tag_names&&<span className="muted small">无标签</span>}</div>,
    <span key="user" className={"small"+(p.wecom_userid?"":" muted")}>{String(p.wecom_userid||"未绑定")}{Boolean(p.pending_wecom_corp)&&<span className="muted small"> · 待核验企业</span>}</span>,
@@ -102,7 +118,8 @@ export default function People(){
    p.wecom_directory_active===false&&p.status==="ACTIVE"?<span key="state" className="pill pill-orange" title="最近一次通讯录同步中该成员不可用（不在应用可见范围或企微侧已停用），人员账号本身仍启用">已移出企微可见范围</span>:<Status key="state" value={p.wecom_directory_active===false?"INACTIVE":p.status}/>,
    <div key="actions" className="row-actions">{Boolean(p.pending_wecom_corp)&&Boolean(p.may_confirm_corp)&&<button type="button" className="btn-link" onClick={()=>open("confirmCorp",p)}>核验企业归属</button>}<button type="button" className="btn-link" title="分配标签" onClick={()=>open("tags",p)}><Tags size={13}/> 标签</button><button type="button" className="btn-link" disabled={Boolean(p.has_active_login)||p.status!=="ACTIVE"||p.wecom_directory_active===false} title="成员执行端登录账号" onClick={()=>open("credentials",p)}><KeyRound size={13}/> {p.has_active_login?"已开通登录":"开通登录"}</button><button type="button" className="btn-link" title="编辑人员资料" onClick={()=>open("edit",p)}>编辑</button></div>
   ])}/>}
-  <DirectoryPages page={page} size={pageSize} rows={rows} onPage={setPage}/>
+  </div>
+  {ready&&<DirectoryPages page={page} size={pageSize} rows={rows} onPage={setPage}/>}
   {mode&&<Modal title={({confirmCorp:"核验企业归属",create:"新增人员",import:"批量导入人员",credentials:"创建执行端登录",edit:"编辑人员",tags:"分配人员标签",groupNew:"新建业务分组",tagNew:"新建人员标签"} as Record<NonNullable<Mode>,string>)[mode]} onClose={()=>setMode(null)}><form onSubmit={submit}>
    {mode==="confirmCorp"&&<p>请对照企业微信管理后台，确认 {String(selected?.name)}（{String(selected?.person_no)}）的 UserID 为 <b>{String(selected?.wecom_userid)}</b>，并且属于企业 <b>{String(selected?.pending_wecom_corp)}</b>。保存后将沿用此人员档案的登录权限和工单。</p>}
    {mode==="import"&&<>

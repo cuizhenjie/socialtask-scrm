@@ -1,26 +1,23 @@
-/* SocialTask / 3COOL — Quiet Tech Enterprise tokens (Stitch DS assets/22c3c7d7).
-   令牌唯一维护点：本块用 html:root 提高特异性，覆盖后加载的 workspace-system.css 同名 :root，
-   让 DS 值真正落到界面上，类名与其他文件都不动。 */
+/* 统一品牌色和状态色。旧页面与工作台共享同一组值。 */
 html:root {
-  --ink:#14223a; --muted:#434654; --light:#e2e8f0; --bg:#f3f6fb;
-  --primary:#003db0; --primary-dark:#1a46b2; --primary-container:#2055d6;
-  --sidebar:#2d3135; --surface:#fff; --focus:#2055d6;
-  --radius:8px; --nav-width:226px;
-  --shadow:0 1px 2px rgba(20,34,58,.05),0 8px 20px rgba(20,34,58,.05);
-  /* 语义色按 DS 芯片规范落地：Pending #f1f5f9/#334155、Active #eff6ff/#1d4ed8、Failed #fef2f2/#b91c1c；
-     成功取 DS tertiary 家族（tertiary-fixed #b9eaff / on-tertiary-fixed-variant #004d62），
-     预警在 DS 无暖色定义，按同一语义族取 amber。tint 为低饱和底色，ink 为对比色。 */
-  --green:#004d62; --green-tint:#b9eaff; --green-ink:#004d62; --green-surface:#eef4f8;
-  --orange:#92400e; --orange-tint:#fef3c7; --orange-ink:#92400e; --orange-surface:#fff8ec;
-  --red:#b91c1c; --red-tint:#fef2f2; --red-ink:#b91c1c; --red-surface:#fff5f5;
-  --info-tint:#eff6ff; --info-ink:#1d4ed8; --info-surface:#f5f8ff;
+  color-scheme:light;
+  --ink:#152743; --muted:#53647d; --light:#dde5f0; --bg:#f3f6fb;
+  --primary:#2055d6; --primary-dark:#1743ae; --primary-container:var(--primary);
+  --sidebar:#13223c; --surface:#fff; --focus:#2862dd;
+  --radius:12px; --nav-width:226px;
+  --shadow:0 1px 2px #152d5808,0 4px 14px #203f7006;
+  --green:#116446; --green-tint:#d9f3e9; --green-ink:var(--green); --green-surface:#e5f6ee;
+  --orange:#924909; --orange-tint:#ffefc7; --orange-ink:var(--orange); --orange-surface:#fff2dc;
+  --red:#b32636; --red-tint:#ffe4e6; --red-ink:var(--red); --red-surface:#ffedef;
+  --info-tint:#eff5ff; --info-ink:#1d4ed8; --info-surface:#f5f8ff;
   --neutral-tint:#f1f5f9; --neutral-ink:#334155;
-  /* workspace-system.css 直接消费的同名变量：同步到 DS 值，避免两套令牌并存。 */
-  --st-canvas:#f3f6fb; --st-panel:#fff; --st-panel-subtle:#f8faff; --st-sidebar:#2d3135;
-  --st-border:#e2e8f0; --st-ink:#14223a; --st-subtle:#434654;
-  --st-accent:#2055d6; --st-accent-hover:#1a46b2; --st-accent-soft:#eff6ff; --st-accent-line:#bfdbfe; --st-focus:#2055d6;
-  --st-green:#004d62; --st-green-bg:#eef4f8; --st-amber:#92400e; --st-amber-bg:#fff8ec;
-  --st-red:#b91c1c; --st-red-bg:#fff5f5; --st-shadow:0 1px 2px rgba(20,34,58,.05),0 8px 20px rgba(20,34,58,.05);
+  --st-canvas:var(--bg); --st-panel:var(--surface); --st-panel-subtle:#f7f9fd; --st-sidebar:var(--sidebar);
+  --st-border:var(--light); --st-ink:var(--ink); --st-subtle:var(--muted);
+  --st-accent:var(--primary); --st-accent-hover:var(--primary-dark); --st-accent-soft:#eaf1ff;
+  --st-accent-line:#bfd2fa; --st-focus:var(--focus);
+  --st-green:var(--green); --st-green-bg:var(--green-surface);
+  --st-amber:var(--orange); --st-amber-bg:var(--orange-surface);
+  --st-red:var(--red); --st-red-bg:var(--red-surface); --st-shadow:var(--shadow);
 }
 body { font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-size:14px; line-height:1.55; }
 /* 字体分层：标题 Plus Jakarta Sans，正文 Inter；两者都保留中文系统栈回退，不加载远程字体。 */
@@ -34,52 +31,7 @@ button:disabled { opacity:.62; }
 .muted { color:var(--muted); }
 .code { color:#536580; font-variant-numeric:tabular-nums; }
 /* Workspace shell */
-.sidebar { width:var(--nav-width); background:linear-gradient(165deg,#1e2739 0%,#141b2b 70%); padding:22px 12px 14px; overflow-x:hidden; border-right:1px solid #2a3548; scrollbar-width:thin; scrollbar-color:#3e4c66 transparent; }
-.sidebar .brand { padding:0 8px 20px; gap:10px; border-bottom:1px solid #2f3a50; margin-bottom:6px; }
-html .brand-mark { background:#003db0; border-radius:8px; width:37px; height:37px; box-shadow:none; }
-/* 深色导航轨（DS inverse-surface #2d3135）：workspace-system.css 的浅色规则特异性相同且后加载，
-   这里用 html 前缀提升优先级，让导航轨与其文字、悬停、选中态保持 DS 语义。 */
-html .sidebar { border-color:#3a4046; scrollbar-color:#4a5462 transparent; }
-html .sidebar .brand { border-color:#3a4046; }
-html .sidebar .brand b { color:#eef1f6; }
-html .sidebar .brand b span { color:#b5c4ff; }
-html .sidebar .brand small { color:#9aa4b0; }
-html .side-label { color:#9aa4b0; }
-html .nav-link { color:#d3dff3; }
-html .nav-link:hover { background:#3a4046; color:#fff; }
-html .nav-link.active { background:#2f3742; box-shadow:inset 3px 0 var(--primary-container); color:#fff; }
-html .help-card { border-color:#414b57; background:#272d34; color:#b5c4ff; }
-html .help-card b { color:#eef1f6; }
-html .help-card p { color:#9aa4b0; }
-html .help-card .btn { background:#313943; color:#b5c4ff; border-color:#454f5b; }
-html .side-user .user-avatar { background:#313943; color:#b5c4ff; }
-html .side-user small { color:#9aa4b0; }
-html .side-user .icon-btn { color:#9aa4b0; }
-html .side-user .icon-btn:hover { background:#3a4046; color:#eef1f6; }
-html .nav-close { color:#9aa4b0; }
-html .sidebar :focus-visible { outline-color:#b5c4ff; }
-.brand-copy { min-width:0; }
-.brand b { font-size:16px; line-height:1.35; letter-spacing:-.3px; color:#fff; }
-.brand b span { font-size:12px; letter-spacing:0; color:#a4c1ff; font-weight:700; }
-.brand small { font-size:10px; letter-spacing:.15px; color:#b4c4df; text-transform:none; white-space:nowrap; }
-.side-label { padding:16px 10px 6px; color:#a0b0cc; letter-spacing:.7px; font-size:10px; }
-.nav-link { padding:10px 10px; margin:2px 0; min-height:39px; gap:10px; border-radius:7px; color:#d3dff3; font-size:13px; font-weight:550; white-space:nowrap; }
-.nav-link svg { opacity:.9; flex-shrink:0; }
-.nav-link:hover { background:#2a3750; color:#fff; }
-.nav-link.active { background:linear-gradient(90deg,#0b49cc,#2e6ae8); box-shadow:0 4px 14px #04255e50; color:#fff; font-weight:700; }
-.sidebar :focus-visible { outline-color:#a2c2ff; }
-.side-bottom { padding:15px 4px 0; }
-.help-card { padding:10px 8px; display:flex; align-items:center; gap:8px; border:1px solid #364764; background:#202f4a; border-radius:9px; color:#b8ceff; }
-.help-card>div { flex:1; min-width:0; }
-.help-card b { font-size:11px; color:#fff; }
-.help-card p { margin:2px 0 0; font-size:10px; color:#b7c5dc; line-height:1.45; }
-.help-card .btn { padding:5px; background:#2c4166; border-color:#435b82; color:white; box-shadow:none; }
-.side-user { padding:13px 1px 0; gap:9px; }
-.side-user .user-avatar { background:#304566; border-radius:50%; color:#e4edff; }
-.side-user .side-user-copy { flex:1; }
-.side-user small { color:#b3c3dc; }
-.side-user .icon-btn { color:#bac9e1; }
-.side-user .icon-btn:hover { background:#2b3c59; }
+html .brand-mark { background:var(--primary); color:white; border-radius:10px; width:37px; height:37px; box-shadow:none; }
 .shell-main { margin-left:var(--nav-width); min-width:0; }
 .topbar { height:62px; padding:0 26px; border-bottom:1px solid var(--light); box-shadow:0 2px 6px #182e5306; }
 .breadcrumb { min-width:0; gap:9px; color:#64748b; }
@@ -105,15 +57,15 @@ html .sidebar :focus-visible { outline-color:#b5c4ff; }
 .heading-copy { min-width:0; }
 .page-heading h1 { color:#12213c; font-size:26px; line-height:1.35; letter-spacing:-.55px; }
 .page-heading p { color:#5d6e86; max-width:76ch; font-size:13px; line-height:1.65; margin:5px 0 0; }
-.page-eyebrow { color:#486db2; font-size:10px; letter-spacing:1.6px; font-weight:750; margin-bottom:6px; }
+.page-eyebrow { color:#486db2; font-size:11px; letter-spacing:1px; font-weight:700; margin-bottom:6px; }
 .heading-actions { flex-shrink:0; }
-.btn { border-radius:7px; min-height:36px; border:1px solid #d9e2ef; padding:8px 12px; color:#344763; font-size:12px; font-weight:650; box-shadow:0 1px 2px #182b5208; }
+.btn { border-radius:7px; min-height:36px; border:1px solid #d9e2ef; padding:8px 13px; color:#344763; font-size:13px; font-weight:650; box-shadow:0 1px 2px #182b5208; }
 .btn:hover { color:var(--primary); border-color:#a9bfee; background:#f5f8ff; }
 .btn-primary { color:white; background:var(--primary); border-color:var(--primary); }
 .btn-primary:hover { color:white; background:var(--primary-dark); border-color:var(--primary-dark); }
 html .btn-danger { color:var(--red-ink); background:var(--red-surface); border-color:#fecaca; }
 .btn-link { min-height:auto; padding:0; color:var(--primary); border:0; box-shadow:none; }
-.btn-sm { min-height:30px; padding:5px 9px; font-size:11px; }
+.btn-sm { min-height:31px; padding:5px 9px; font-size:12px; }
 .btn:disabled:hover { cursor:not-allowed; }
 .pill { border-radius:6px; padding:3px 6px; font-size:11px; line-height:1.4; font-weight:650; }
 /* 状态 chip 双编码：低饱和 tint 底色 + 对比文字色，并保留 .pill:before 的圆点与文字标签，

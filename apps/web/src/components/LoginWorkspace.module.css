@@ -1,0 +1,66 @@
+.page :global(.login-hero) {
+  background: radial-gradient(ellipse at 90% 28%, #2055d6 0%, transparent 58%), linear-gradient(155deg, #112e66, #0c1e40 85%);
+  padding-block: clamp(32px, 6vh, 72px);
+  gap: 32px;
+}
+.page :global(.login-hero) > :global(.technology-art) {
+  inset: 4% -7% auto auto;
+  width: 90%;
+  height: 58%;
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
+.page :global(.login-hero) h1 { line-height: 1.26; letter-spacing: -.035em; margin: 0 0 18px; }
+.page :global(.login-hero) p { color: #d0dffc; max-width: 30em; text-wrap: pretty; font-size: 15px; line-height: 1.8; }
+.page :global(.hero-steps) { flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.page :global(.hero-steps) span { background: #ffffff0d; border-color: #ffffff38; color: #e6efff; }
+.page :global(.login-box) {
+  border-radius: 20px;
+  border: 1px solid #dfe6f3;
+  box-shadow: 0 18px 48px -18px #15346726, 0 2px 6px #17335706;
+  padding: clamp(24px, 3vw, 42px);
+}
+.page :global(.login-box) h2 { color: #102349; margin: 6px 0 28px; letter-spacing: -.03em; }
+.page :global(.login-box) :global(.eyebrow) { color: #2055d6; margin-bottom: 0; }
+.page :global(.login-box) :global(.form-group) { position: relative; margin-bottom: 20px; }
+.page :global(.login-box) :global(.form-group) input {
+  font-size: 16px;
+  height: 48px;
+  border-radius: 10px;
+  border-color: #c8d4e4;
+  background: #fbfcff;
+  color: #11294c;
+  padding-inline: 14px;
+}
+.page :global(.login-box) :global(.form-group) input:focus { border-color: #2055d6; background: #fff; box-shadow: 0 0 0 3px #2055d61c; }
+.page :global(.login-box) :global(.form-group) input[autocomplete="current-password"] { padding-right: 50px; }
+.toggle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #516888;
+  cursor: pointer;
+}
+.toggle:is(:hover, :focus-visible) { color: #2055d6; background: #edf3ff; }
+.page :global(.login-box) :global(.btn) { min-height: 48px; font-size: 15px; border-radius: 10px; }
+.page :global(.login-box) :global(.btn-primary) { background: #2055d6; border-color: #2055d6; }
+.page :global(.login-box) :global(.btn-primary):hover:not(:disabled) { background: #1644bb; }
+.page :global(.login-footer) { color: #536684; }
+@media (max-width: 850px) {
+  .page :global(.login-form-side) {
+    background: linear-gradient(160deg, #dce9ff, #f4f7fc 64%);
+    padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  }
+  .page :global(.login-box) { padding: 28px clamp(18px, 6vw, 30px); }
+  .page :global(.login-brand-mobile) { padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid #e3eaf4; }
+  .page :global(.login-box) h2 { font-size: 25px; margin-bottom: 22px; }
+}
+@media (max-height: 720px) {
+  .page :global(.login-hero) > :global(.technology-art) { height: 50%; opacity: .68; }
+}

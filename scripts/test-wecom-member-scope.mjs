@@ -37,7 +37,10 @@ const sql = async (statement, params = []) => (await db.query(statement, params)
 const first = async (statement, params = []) => (await sql(statement, params))[0];
 const who = (corp) => { process.env.WECOM_CORP_ID = corp; };
 const admin = {id: 1, username: "scope-admin", role: "admin", personId: null};
-const ctx = (params = {}, body = {}) => ({params, body, user: admin, query: new URLSearchParams()});
+const ctx = (params = {}, body = {}) => ({
+  params, body, user: admin, query: new URLSearchParams(),
+  request: new Request("http://scope-fixture.invalid/api/v1/wecom/conversations"),
+});
 const sent = [];
 let sharedListed = true;
 let loseStageReply = false;
@@ -338,7 +341,14 @@ try {
   const localBot = await first("INSERT INTO people(person_no,name,person_type,wecom_userid) VALUES('BOT-LOCAL','独立机器人账号','support','standalone') RETURNING *");
   await loginFor(localBot,"standalone-account");
   assert.equal((await resolveWecomUser("standalone")).person_id,localBot.id);
-  assert.equal((await wecomMessages(ctx({id:String(orphanBot.id)}))).length,0);
+  const visible = ctx({id:String(orphanBot.id)});
+  assert.deepEqual(await wecomMessages(visible), []);
+  visible.request.headers.set("x-socialtask-history-revision", "");
+  const snapshot = await wecomMessages(visible);
+  assert.deepEqual(snapshot.messages, []);
+  assert.match(snapshot.revision, /^[a-f0-9]{64}$/);
+  visible.request.headers.set("x-socialtask-history-revision", snapshot.revision);
+  assert.equal((await wecomMessages(visible)).messages, null);
   await assert.rejects(wecomMessages(ctx({id:String(orphan.id)})), err => err.status===404);
   who(corpB);
   await assert.rejects(resolveWecomUser("standalone"), err => err.status===403);

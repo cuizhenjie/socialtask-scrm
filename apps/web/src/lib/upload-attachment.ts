@@ -9,7 +9,7 @@ const LIMITS: Record<Purpose, number> = {
   TICKET_MEDIA: 50 * 1024 * 1024,
 };
 
-export function uploadAttachment(file: File, purpose: Purpose) {
+export function uploadAttachment(file: File, purpose: Purpose, viewerId?: string) {
   const limit = LIMITS[purpose];
   if (file.size === 0 || file.size > limit) {
     const mb = Math.floor(limit / 1024 / 1024);
@@ -21,5 +21,7 @@ export function uploadAttachment(file: File, purpose: Purpose) {
   const body = new FormData();
   body.set("purpose", purpose);
   body.set("file", file);
-  return api<{ id: number }>(`attachments?purpose=${purpose}`, { method: "POST", body, headers: { "Idempotency-Key": key } });
+  const headers = new Headers({ "Idempotency-Key": key });
+  if (viewerId !== undefined) headers.set("x-socialtask-viewer-id", viewerId);
+  return api<{ id: number }>(`attachments?purpose=${purpose}`, { method: "POST", body, headers });
 }

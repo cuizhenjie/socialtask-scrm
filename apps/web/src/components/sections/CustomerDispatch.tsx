@@ -17,6 +17,7 @@ export function CustomerDispatch({ ids, commentId, onClose, onCreated }:{
   const [preview,setPreview] = useState<Preview | null>(null);
   const [revision,setRevision] = useState(0);
   const [busy,setBusy] = useState(false);
+  const [uploading,setUploading] = useState(false);
   const [error,setError] = useState("");
   const [title,setTitle] = useState(commentId ? "评论回复" : "");
   const [description,setDescription] = useState("");
@@ -51,7 +52,7 @@ export function CustomerDispatch({ ids, commentId, onClose, onCreated }:{
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!preview || submitting.current) return;
+    if (!preview || uploading || submitting.current) return;
     submitting.current=true;setBusy(true);setError("");
     try {
       if (!request.current) request.current=crypto.randomUUID();
@@ -93,14 +94,14 @@ export function CustomerDispatch({ ids, commentId, onClose, onCreated }:{
           <Field label="工单模板"><select value={templateKey} onChange={e=>{setTemplateKey(e.target.value);setValues({});}}>
             <option value="">普通服务工单</option>{templates.map(t=><option key={t.key} value={t.key}>{t.title} · v{t.version}</option>)}
           </select></Field>
-          {template&&<TicketFields fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={values} onChange={setValues} packages={packages}/>}
+          {template&&<TicketFields key={template.key+":"+template.version} onUploadingChange={setUploading} fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={values} onChange={setValues} packages={packages}/>}
         </details>
         <p className="muted small">每位客户对应一张工单。跟进成员记录客户反馈并提交，管理员审核后计入完成。</p>
       </>}
       <Feedback error={error}/>
       <div className="form-actions"><button type="button" className="btn" disabled={busy} onClick={()=>setRevision(v=>v+1)}>重新核对客户</button>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>取消</button>
-        <SubmitButton busy={busy} disabled={!preview?.configured||Boolean(preview.source?.active_task_id)||preview.members.some(m=>m.issue)||bytes>4000}>
+        <SubmitButton busy={busy} disabled={uploading||!preview?.configured||Boolean(preview.source?.active_task_id)||preview.members.some(m=>m.issue)||bytes>4000}>
           创建 {ids.length} 张工单并提交企微
         </SubmitButton></div>
     </form>

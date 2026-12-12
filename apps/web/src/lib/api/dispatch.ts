@@ -52,6 +52,11 @@ export async function dispatch(
   try {
     const handle = async () => {
       const user = hit.route.open ? null : await requireUser(request, token);
+      // A draft belongs to the user who opened it. Reject a stale tab before reading its upload.
+      const viewer = request.headers.get("x-socialtask-viewer-id");
+      if (user && viewer !== null && viewer !== String(user.id)) {
+        throw new ApiError(409, "登录账号已切换，请重新打开任务。");
+      }
       let body: Record<string, unknown> = {};
       if (!hit.route.raw && method !== "GET" && method !== "HEAD" && method !== "DELETE") {
         const text = await request.text();

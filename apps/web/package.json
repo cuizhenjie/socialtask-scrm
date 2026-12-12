@@ -10,6 +10,9 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@douyinfe/semi-icons": "2.105.2",
+    "@douyinfe/semi-theme-default": "2.105.2",
+    "@douyinfe/semi-ui": "2.105.2",
     "bcryptjs": "^3.0.2",
     "benz-amr-recorder": "1.1.5",
     "clsx": "^2.1.1",

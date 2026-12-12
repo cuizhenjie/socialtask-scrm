@@ -88,7 +88,7 @@ export function ConversationComposer({draft, canCompose, mediaEnabled, unavailab
     if (canSend) {setAttachmentError(""); onSend(file ? {type: sendType, file: voice || file} : {type: "text", text});}
   }
   function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (event.key !== "Enter" || file || event.shiftKey || event.altKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     event.preventDefault();
     if (canSend && !event.repeat) event.currentTarget.form?.requestSubmit();
   }
@@ -114,7 +114,7 @@ export function ConversationComposer({draft, canCompose, mediaEnabled, unavailab
       <textarea ref={input} aria-label="回复内容" maxLength={1000} rows={2} value={draft.text} disabled={!canCompose}
         readOnly={draft.sending} aria-describedby="composer-hint" onChange={event => {setAttachmentError(""); onEdit({text:event.target.value});}}
         onKeyDown={handleKey} onPaste={event => {if (event.clipboardData.files.length) {event.preventDefault(); if (canAttach) attach(event.clipboardData.files); else setAttachmentError("当前通道无法添加附件。");}}}
-        placeholder={canCompose ? (group ? "输入发送至当前群聊的消息…" : "输入消息…") : unavailableReason}/>
+        placeholder={canCompose ? (group ? "输入发送至当前群聊的消息…" : "输入消息…") : "当前会话只读"}/>
       <div className="composer-tools">
         <Popover.Root open={emojiOpen && canEdit} onOpenChange={setEmojiOpen}>
           <Popover.Trigger asChild><button type="button" className="icon-btn" aria-label="插入表情" title="插入表情" disabled={!canEdit}><Smile size={19}/></button></Popover.Trigger>
@@ -130,9 +130,9 @@ export function ConversationComposer({draft, canCompose, mediaEnabled, unavailab
           <input ref={picker} hidden type="file" aria-label="选择媒体" disabled={!canAttach} onChange={event => {attach(event.currentTarget.files); event.currentTarget.value="";}}/>
           <button type="button" className="icon-btn composer-add" aria-label="添加附件" title="添加图片、音频、视频或文件" disabled={!canAttach} onClick={() => picker.current?.click()}><Paperclip size={18}/></button>
         </>}
-        <span className="composer-hint" id="composer-hint">{!canCompose ? unavailableReason : file && text ? "本次发送附件，文字保留在输入框中。" : file ? `${mediaLabels[media.display]}上限 ${limitMiB} MiB` : "Enter 发送 · Shift + Enter 换行"}</span>
+        <span className="composer-hint" id="composer-hint">{!canCompose ? unavailableReason : file && text ? "点击发送附件，文字保留在输入框中。" : file ? `点击发送附件 · 上限 ${limitMiB} MiB` : "Enter 发送 · Shift + Enter 换行"}</span>
         {!file && textBytes > 0 && <small className="composer-count">{textBytes}/2048 B</small>}
-        <button type="submit" className="btn btn-primary composer-send" aria-label={sendLabel} disabled={!canSend} aria-busy={Boolean(draft.sending)}><Send size={15}/>{group ? "发送至群聊" : "发送"}</button>
+        <button type="submit" className="btn btn-primary composer-send" aria-label={sendLabel} disabled={!canSend} aria-busy={Boolean(draft.sending)}><Send size={15}/>{file ? (group ? "发送附件至群聊" : "发送附件") : group ? "发送至群聊" : "发送"}</button>
       </div></div>
       {invalid || attachmentError ? <p className="composer-notice error" role="alert">{invalid || attachmentError}</p>
         : draft.notice && <p className={`composer-notice ${draft.notice.error ? "error" : ""}`} role={draft.notice.error ? "alert" : "status"}>{draft.notice.message}</p>}

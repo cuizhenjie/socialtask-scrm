@@ -51,7 +51,7 @@ with sync_playwright() as p:
     dialog.get_by_role("checkbox").check()
     confirm.click()
     expect(page.get_by_text("已确认 2 位成员的发送队列记录",exact=False)).to_be_visible()
-    expect(page.get_by_role("table").get_by_text("内部群发",exact=True).first).to_be_visible()
+    expect(page.get_by_role("grid").get_by_text("内部群发",exact=True).first).to_be_visible()
     page.screenshot(path=str(out/"群发入队记录.png"),animations="disabled")
     b.close()
 print("PASS Chromium: app image/voice/video playback after reload, broadcast preview, confirmation and queued outbox",flush=True)

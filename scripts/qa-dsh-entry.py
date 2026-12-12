@@ -99,7 +99,7 @@ def main():
                         expect(crm.get_by_role("heading", name=name)).to_be_visible()
                         crm.screenshot(path=str(out / f"{role.lower()}-default.png"), animations="disabled")
                         if role == "ADMIN":
-                            # Follow the workbench's own sidebar for all 15 admin modules.
+                            # Follow the workbench's own sidebar for all admin modules.
                             catalog = run_path(str(Path(__file__).with_name("qa-full-ui.py")))["ADMIN"]
                             nav = crm.get_by_role("navigation", name="后台模块")
                             for _, path, heading in catalog:
@@ -114,7 +114,7 @@ def main():
                             crm.get_by_role("button", name="退出登录").first.click()
                             expect(crm).to_have_url(base + "/login")
                         ctx.close()
-                    print("PASS official DSH Web plugin activation, workbench slot/link, admin, manager and worker landing, 15 sidebar modules, session reuse/logout", flush=True)
+                    print(f"PASS official DSH Web plugin activation, workbench slot/link, admin, manager and worker landing, {len(catalog)} sidebar modules, session reuse/logout", flush=True)
                 finally:
                     browser.close()
         finally:

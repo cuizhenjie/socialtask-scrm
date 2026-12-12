@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {ArrowLeft,ArrowUpRight,ChevronDown,RefreshCcw,Send,MessageCircle,ClipboardPlus,Search,UserRound,UsersRound,ShieldCheck,Info,Headphones} from "lucide-react";
+import {ArrowLeft,ArrowUpRight,ChevronDown,RefreshCcw,Send,MessageCircle,ClipboardPlus,Search,UserRound,UsersRound,ShieldCheck,Info,Headphones,X} from "lucide-react";
 import {api,ApiError,jsonPost,dateInputFuture,type RecordRow,formatDate,display} from "@/lib/api";
 import {useRows,useAction} from "@/lib/hooks";
 import {InternalBroadcast} from "./InternalBroadcast";
@@ -37,7 +37,8 @@ async function sameReply(previous:ReplyContent, next:ReplyContent) {
  const bytes=new Uint8Array(newBytes);
  return new Uint8Array(oldBytes).every((value,index)=>value===bytes[index]);
 }
-const accessLost=(error:unknown)=>error instanceof ApiError && [401,403,404].includes(error.status);
+const sessionLost=(error:unknown)=>error instanceof ApiError && (error.status===401||error.status===403);
+const accessLost=(error:unknown)=>sessionLost(error)||(error instanceof ApiError&&error.status===404);
 type InboxMessage = RecordRow & { card?: InboxCard | null; linked_tickets?: RecordRow[] };
 function ChatMessage({message,thread,mediaEnabled,localFile,onTicket}:{message:InboxMessage;thread:RecordRow;mediaEnabled:boolean;localFile?:File;onTicket:()=>void}){
  const outgoing=message.direction==="OUTBOUND",redacted=message.delivery_status==="REDACTED";
@@ -103,8 +104,13 @@ export default function Messages(){
  const sending=useRef(new Set<string>());
  const mediaReceipts=useRef(new Map<string,{threadId:string;file:File}>());
  const accessVersion=useRef(new Map<string,number>());
+ const inboxVersion=useRef(0);
  const requests=useRef(new Map<string,{content:ReplyContent;requestId:string}>());
  const[channel,setChannel]=useState("");
+ const[showLatest,setShowLatest]=useState(false);
+ const[ticketUploading,setTicketUploading]=useState(false);
+ const searchBox=useRef<HTMLInputElement>(null);
+ const foregroundHistory=useRef(new Map<string,number>());
  const bot=thread?.channel==="WECOM_BOT",group=Boolean(thread&&isGroup(thread));
  const canCompose=Boolean(threadReady&&(bot?config?.bot_configured&&thread?.current_bot&&(group||thread?.person_id):config?.outbound_enabled&&thread?.person_id));
  const mediaEnabled=Boolean(bot?config?.bot_configured:config?.media_enabled);
@@ -116,30 +122,33 @@ export default function Messages(){
    const current=()=>selection.current.id===id&&selection.current.version===version&&relatedRequest.current===request;
    try{const rows=await api<RecordRow[]>(`wecom/inbox/conversations/${id}/tickets`);if(current())setRelated(rows);}
    catch(e){if(current()){
-     if(accessLost(e)){forgetThread(id);setError("此会话已不可访问，请刷新会话列表。");}
+     if(accessLost(e)){forgetThread(id,e);setError("此会话已不可访问，请刷新会话列表。");}
      else setRelatedError((e as Error).message);
    }}
    finally{if(current())setRelatedBusy(false);}
  }
- async function loadInbox(filter=channel){
+ async function loadInbox(filter=channel,search=q){
    const request=++listRequest.current;setLoading(true);setError("");
+   const active=selection.current;
    try{
      const query=new URLSearchParams();
-     if(q.trim())query.set("q",q.trim());
+     if(search.trim())query.set("q",search.trim());
      if(filter)query.set("channel",filter);
      const [list,channelConfig]=await Promise.allSettled([
        api<RecordRow[]>("wecom/inbox/conversations?"+query),api<RecordRow>("wecom/config")
      ]);
      if(request!==listRequest.current)return;
+     // A simultaneous list failure must not mask a denied configuration request.
+     if(channelConfig.status==="rejected"&&sessionLost(channelConfig.reason))throw channelConfig.reason;
      if(list.status==="rejected")throw list.reason;
-     setThreads(list.value);
      if(channelConfig.status==="rejected")throw channelConfig.reason;
+     setThreads(list.value);
+     // A search or a limited page can hide a valid conversation. Keep its draft and retry receipt.
+     if(active.id&&active===selection.current&&!list.value.some(row=>String(row.id)===active.id))hideThread();
      setConfig(channelConfig.value);return list.value;
    }catch(e){if(request===listRequest.current){
-     if(accessLost(e)){
-       if(selection.current.id)forgetThread(selection.current.id);
-       setThreads([]);
-     }
+     if(sessionLost(e))forgetInbox();
+     else if(accessLost(e)){hideThread();setThreads([]);}
      setError((e as Error).message);
    }}
    finally{if(request===listRequest.current)setLoading(false);}
@@ -180,10 +189,32 @@ export default function Messages(){
    }
    return true;
  }
- function forgetThread(id:string){
+ function hideThread(){
+   selection.current={id:"",version:selection.current.version+1};
+   setThread(null);setMessages([]);setRelated([]);setThreadReady(false);setThreadLoading(false);
+   setMobileThread(false);setDetailsOpen(false);setCreateTicket(false);setTicketConversation("");setTicketUploading(false);
+ }
+ function forgetInbox(){
+   // Invalidate replies from hidden threads too, including uploads still awaiting a receipt.
+   ++inboxVersion.current;++listRequest.current;++relatedRequest.current;++templateRequest.current;
+   hideThread();setThreads([]);setLoading(false);setConfig(null);setDrafts({});
+   setTicket({title:"",description:"",assigneeId:"",priority:"NORMAL",deadline:"",sourceMessageId:null});
+   setFieldValues({});setPackages([]);setTemplates([]);
+   historyRevision.current={id:"",value:""};
+   historyRequests.current.clear();foregroundHistory.current.clear();readThrough.current.clear();
+   unlistedReplies.current.clear();requests.current.clear();sending.current.clear();
+   mediaReceipts.current.clear();accessVersion.current.clear();previousItem.current=null;
+ }
+ function captureAccess(id:string){
+   const inbox=inboxVersion.current,version=accessVersion.current.get(id);
+   return ()=>inboxVersion.current===inbox&&accessVersion.current.get(id)===version;
+ }
+ function forgetThread(id:string,error:unknown){
+   if(sessionLost(error)){forgetInbox();return;}
    ++listRequest.current;setLoading(false);
    accessVersion.current.set(id,(accessVersion.current.get(id)??0)+1);
    historyRequests.current.set(id,(historyRequests.current.get(id)??0)+1);
+   foregroundHistory.current.delete(id);
    if(historyRevision.current.id===id)historyRevision.current={id:"",value:""};
    unlistedReplies.current.delete(id);
    readThrough.current.delete(id);
@@ -192,16 +223,15 @@ export default function Messages(){
    for(const [message,entry] of mediaReceipts.current)if(entry.threadId===id)mediaReceipts.current.delete(message);
    setDrafts(current=>{const next={...current};delete next[id];return next;});
    setThreads(rows=>rows.filter(row=>String(row.id)!==id));
-   if(selection.current.id===id){
-     selection.current={id:"",version:selection.current.version+1};
-     setThread(null);setMessages([]);setRelated([]);setThreadReady(false);setThreadLoading(false);
-     setMobileThread(false);setDetailsOpen(false);setCreateTicket(false);setTicketConversation("");
-   }
+   if(selection.current.id===id)hideThread();
  }
  async function loadHistory(id:string,quiet=false,signal?:AbortSignal){
+   if(quiet&&foregroundHistory.current.has(id))return false;
+   const authorized=captureAccess(id);
    const request=(historyRequests.current.get(id)??0)+1;
    historyRequests.current.set(id,request);
-   const latest=()=>historyRequests.current.get(id)===request;
+   if(!quiet)foregroundHistory.current.set(id,request);
+   const latest=()=>authorized()&&historyRequests.current.get(id)===request;
    const current=()=>latest()&&selection.current.id===id;
    if(current()&&!quiet)setThreadLoading(true);
    try{
@@ -233,17 +263,20 @@ export default function Messages(){
      return true;
    }catch(e){
      if(latest()&&accessLost(e)){
-       if(current())setError("此会话已不可访问，请刷新会话列表。");
-       forgetThread(id);
+       if(current()||sessionLost(e))setError("此会话已不可访问，请刷新会话列表。");
+       forgetThread(id,e);
      }else if(current()&&!quiet)setError((e as Error).message);
      return false;
    }
-   finally{if(current())setThreadLoading(false);}
+   finally{
+     if(authorized()&&foregroundHistory.current.get(id)===request)foregroundHistory.current.delete(id);
+     if(current())setThreadLoading(false);
+   }
  }
  async function openThread(row:RecordRow,reveal=true){
    const id=String(row.id),version=selection.current.version+1;
    if(selection.current.id!==id){
-     followLatest.current=true;
+     followLatest.current=true;setShowLatest(false);
      historyRevision.current={id:"",value:""};
      setThreadReady(false);setMessages(Array.from(unlistedReplies.current.get(id)?.values()??[]).sort(messageOrder));
      setRelated([]);setDetailsOpen(false);
@@ -296,11 +329,9 @@ export default function Messages(){
    if(!rows||!thread||selection.current.version!==version)return;
    const selected=rows.find(row=>String(row.id)===String(thread.id));
    if(selected)await openThread(selected,false);
-   else forgetThread(String(thread.id));
  }
  function changeChannel(value:string){
-   setChannel(value);selection.current={id:"",version:selection.current.version+1};
-   setThread(null);setMessages([]);setThreadReady(false);setMobileThread(false);setDetailsOpen(false);setThreads([]);
+   setChannel(value);hideThread();setThreads([]);
    void loadInbox(value);
  }
  function updateDraft(id:string, change:Partial<ReplyDraft>){
@@ -310,8 +341,7 @@ export default function Messages(){
    if(!thread||!canCompose||content.type!=="text"&&!mediaEnabled)return;
    const id=String(thread.id);
    if(selection.current.id!==id||sending.current.has(id))return;
-   const version=accessVersion.current.get(id);
-   const authorized=()=>accessVersion.current.get(id)===version;
+   const authorized=captureAccess(id),target=selection.current;
    const path=`wecom/inbox/conversations/${id}`;
    sending.current.add(id);
    updateDraft(id,{sending:true,notice:undefined});
@@ -320,7 +350,7 @@ export default function Messages(){
      if(!request||!await sameReply(request.content,content)){
        request={content,requestId:newRequestId()};
      }
-     if(!authorized())return;
+     if(!authorized()||target!==selection.current)return;
      requests.current.set(id,request);
      const {requestId}=request;
      let result:RecordRow;
@@ -352,7 +382,7 @@ export default function Messages(){
      void loadHistory(id);
    }catch(e){
      if(authorized()){
-       if(accessLost(e)){forgetThread(id);setError((e as Error).message);}
+       if(accessLost(e)){forgetThread(id,e);setError((e as Error).message);}
        else updateDraft(id,{notice:{error:true,message:(e as Error).message}});
      }
    }finally{
@@ -367,16 +397,16 @@ export default function Messages(){
    if(!thread||!threadReady||!source||source.source_ticket_id!=null||ticketSubmitting.current)return;
    action.reset();const request=++templateRequest.current;
    setTicketConversation(String(thread.id));setTicket({title:("企业微信协助请求 · "+(source.sender_userid||memberName(thread))).slice(0,240),description:String(source.content||"请核实消息并联系成员").slice(0,3000),assigneeId:"",priority:"NORMAL",deadline:dateInputFuture(24),sourceMessageId:source.id});
-   setTemplateKey("");setFieldValues({});setTemplates([]);setPackages([]);setTemplateError("");setTemplateBusy(true);setCreateTicket(true);
+   setTemplateKey("");setFieldValues({});setTicketUploading(false);setTemplates([]);setPackages([]);setTemplateError("");setTemplateBusy(true);setCreateTicket(true);
    try{const [t,p]=await Promise.all([api<TicketTemplate[]>("ticket-templates"),api<RecordRow[]>("content-packages")]);if(request===templateRequest.current){setTemplates(t);setPackages(p.filter(x=>x.review_status==="APPROVED"));}}
    catch(e){if(request===templateRequest.current)setTemplateError((e as Error).message);}
    finally{if(request===templateRequest.current)setTemplateBusy(false);}
  }
- function closeTicket(){if(ticketSubmitting.current)return;++templateRequest.current;setCreateTicket(false);}
+ function closeTicket(){if(ticketSubmitting.current)return;++templateRequest.current;setCreateTicket(false);setTicketUploading(false);setFieldValues({});}
  async function saveTicket(e:FormEvent){
-   e.preventDefault();if(action.busy||ticketSubmitting.current||templateBusy||!ticketConversation||ticket.sourceMessageId==null||(templateKey&&!template))return;
+   e.preventDefault();if(action.busy||ticketSubmitting.current||templateBusy||ticketUploading||!ticketConversation||ticket.sourceMessageId==null||(templateKey&&!template))return;
    ticketSubmitting.current=true;
-   const version=accessVersion.current.get(ticketConversation);
+   const authorized=captureAccess(ticketConversation);
    try{
      const body={title:ticket.title,description:ticket.description,assigneeId:Number(ticket.assigneeId),
        deadline:new Date(ticket.deadline).toISOString(),priority:ticket.priority,sourceMessageId:ticket.sourceMessageId,
@@ -384,11 +414,11 @@ export default function Messages(){
      const result=await action.run(async()=>{
        try{return await jsonPost<RecordRow>(`wecom/inbox/conversations/${ticketConversation}/tickets`,body);}
        catch(error){
-         if(accessLost(error)&&accessVersion.current.get(ticketConversation)===version)forgetThread(ticketConversation);
+         if(accessLost(error)&&authorized())forgetThread(ticketConversation,error);
          throw error;
        }
      },"工单已创建");
-     if(result&&accessVersion.current.get(ticketConversation)===version){
+     if(result&&authorized()){
        ++templateRequest.current;setCreateTicket(false);
        if(selection.current.id===ticketConversation){
          setMessages(rows=>rows.map(row=>String(row.id)===String(ticket.sourceMessageId)?{
@@ -427,11 +457,15 @@ export default function Messages(){
  <PageFrame kind="workbench" label={tab==="inbox"?"企业微信会话":"任务通知记录"}>{tab==="inbox"?<div className={`inbox-grid inbox-redesign ${mobileThread&&thread?"is-thread-open":""}`}>
  <section className="inbox-list" aria-label="会话列表">
   <div className="inbox-list-head"><div className="between"><h2>会话列表 <span className="count-label">{threads.length}</span></h2><button type="button" className={`unread-toggle ${unreadOnly?"active":""}`} aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(v=>!v)}>仅未读</button></div>
-  <form className="inbox-search" onSubmit={e=>{e.preventDefault();loadInbox();}}><Search size={16}/><input aria-label="搜索企业微信成员" value={q} onChange={e=>setQ(e.target.value)} placeholder="姓名 / UserID / 群聊 ID"/><button className="btn btn-sm" type="submit" disabled={loading}>搜索</button></form>
+  <form className="inbox-search" onSubmit={e=>{e.preventDefault();void loadInbox();}}>
+    <Search size={16}/><input ref={searchBox} aria-label="搜索企业微信成员" value={q} onChange={e=>setQ(e.target.value)} placeholder="姓名 / UserID / 群聊 ID"/>
+    {q&&<button type="button" className="clear-search" aria-label="清空搜索" onClick={()=>{setQ("");void loadInbox(channel,"");searchBox.current?.focus();}}><X size={15}/></button>}
+    <button className="btn btn-sm" type="submit" disabled={loading}>搜索</button>
+  </form>
   <div className="inbox-list-summary"><select aria-label="筛选消息渠道" value={channel} onChange={e=>changeChannel(e.target.value)}><option value="">全部渠道</option><option value="WECOM_APP">自建应用</option><option value="WECOM_BOT">智能机器人</option></select><span>{unread} 个未读会话</span></div></div>
   <div className="inbox-list-scroll">{loading&&<p className="inbox-list-note" role="status">正在查询会话…</p>}
   {!loading&&shown.length===0&&<Empty message={error?"读取失败，请刷新重试":unreadOnly?"当前没有未读会话":"当前没有会话"}/>}
-  {shown.map(t=><button type="button" className={`inbox-item ${thread&&String(thread.id)===String(t.id)?"active":""}`} aria-pressed={Boolean(thread&&String(thread.id)===String(t.id))} key={String(t.id)} onClick={e=>{previousItem.current=e.currentTarget;void openThread(t);}}><span className="inbox-avatar">{initial(t)}</span><span className="inbox-meta"><span className="inbox-item-heading"><strong>{memberName(t)}</strong><small>{formatDate(t.last_message_at)}</small></span><span className="inbox-item-preview"><small>{String(t.last_message||"（仅事件）").slice(0,60)}</small>{Number(t.unread_count)>0&&<span className="inbox-unread">{Number(t.unread_count)}</span>}</span><small className="inbox-group">{channelLabel(t)}{t.group_name?` · ${t.group_name}`:""}</small></span></button>)}</div>
+  {shown.map(t=><button type="button" disabled={loading} className={`inbox-item ${thread&&String(thread.id)===String(t.id)?"active":""}`} aria-pressed={Boolean(thread&&String(thread.id)===String(t.id))} key={String(t.id)} onClick={e=>{previousItem.current=e.currentTarget;void openThread(t);}}><span className="inbox-avatar">{initial(t)}</span><span className="inbox-meta"><span className="inbox-item-heading"><strong>{memberName(t)}</strong><small>{formatDate(t.last_message_at)}</small></span><span className="inbox-item-preview"><small>{(drafts[String(t.id)]?.text.trim()||drafts[String(t.id)]?.file)&&<span className="draft-marker">草稿</span>}{String(t.last_message||"（仅事件）").slice(0,60)}</small>{Number(t.unread_count)>0&&<span className="inbox-unread">{Number(t.unread_count)}</span>}</span><small className="inbox-group">{channelLabel(t)}{t.group_name?` · ${t.group_name}`:""}</small></span></button>)}</div>
  </section>
  <section className="inbox-conversation" aria-label="会话内容">{!thread?<div className="inbox-placeholder"><span className="empty-illustration"><MessageCircle size={32}/></span><b>选择一个会话</b><p>从左侧列表打开成员或群聊消息。</p></div>:<>
  <header className="inbox-convo-header">
@@ -442,10 +476,15 @@ export default function Messages(){
      <button type="button" className="icon-btn" onClick={()=>setDetailsOpen(true)} aria-label="会话详情" aria-haspopup="dialog" title="会话详情"><Info size={18}/></button>
    </div>
  </header>
- <div className="inbox-stream" ref={stream} tabIndex={0} aria-label="消息记录" onScroll={e=>{
+ <div className="history-pane"><div className="inbox-stream" ref={stream} tabIndex={0} aria-label="消息记录" onScroll={e=>{
    const pane=e.currentTarget;followLatest.current=pane.scrollHeight-pane.scrollTop-pane.clientHeight<48;
+   setShowLatest(!followLatest.current);
  }}>{threadReady&&messages.length>0&&<div className="inbox-timeline-caption">最近 {messages.length} 条消息记录</div>}{messages.map(m=><ChatMessage key={String(m.id)} message={m} thread={thread} mediaEnabled={mediaEnabled} localFile={mediaReceipts.current.get(String(m.id))?.file} onTicket={()=>void startTicket(m)}/>)}
  {!threadReady?<p className="inbox-list-note" role="status">{threadLoading?"正在读取会话记录…":"会话记录读取失败，请刷新重试"}</p>:messages.length===0&&<Empty message="当前会话暂无消息记录"/>}</div>
+ {showLatest&&<button type="button" className="jump-latest" onClick={()=>{
+   const pane=stream.current;
+   if(pane){followLatest.current=true;pane.scrollTop=pane.scrollHeight;setShowLatest(false);pane.focus({preventScroll:true});}
+ }}><ChevronDown size={16}/>回到最新消息</button>}</div>
  <ConversationComposer key={String(thread.id)} draft={drafts[String(thread.id)]??emptyReplyDraft} canCompose={canCompose} mediaEnabled={mediaEnabled}
    unavailableReason={composeHint} bot={bot} group={group}
    onEdit={change=>updateDraft(String(thread.id),{...change,notice:undefined})} onSend={sendReply}/>
@@ -463,6 +502,9 @@ export default function Messages(){
    </div>
  </Modal>}
  {broadcast&&<InternalBroadcast bot={Boolean(config?.bot_enabled)} onClose={()=>setBroadcast(false)} onQueued={count=>{setBroadcast(false);setBroadcastResult(`已确认 ${count} 位成员的发送队列记录，实际状态请查通知记录。`);void outbox.reload();}}/>}
- {createTicket&&<Modal title={bot?"从机器人消息创建工单":"从企业微信应用消息创建工单"} onClose={closeTicket}><form onSubmit={saveTicket}><p className="muted small">来源消息 #{String(ticket.sourceMessageId)}</p><Field label="标题"><input required maxLength={240} value={ticket.title} onChange={e=>setTicket(v=>({...v,title:e.target.value}))}/></Field><Field label="工单说明"><textarea required maxLength={3000} value={ticket.description} onChange={e=>setTicket(v=>({...v,description:e.target.value}))}/></Field><div className="form-grid"><Field label="执行人员"><select required value={ticket.assigneeId} onChange={e=>setTicket(v=>({...v,assigneeId:e.target.value}))}><option value="">选择客服 / 官方助理</option>{people.filter(p=>["support","assistant"].includes(String(p.person_type))).map(p=><option value={String(p.id)} key={String(p.id)}>{String(p.name)}</option>)}</select></Field><Field label="优先级"><select value={ticket.priority} onChange={e=>setTicket(v=>({...v,priority:e.target.value}))}><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select></Field><Field label="业务截止时间"><input required type="datetime-local" value={ticket.deadline} onChange={e=>setTicket(v=>({...v,deadline:e.target.value}))}/></Field></div><Field label="工单模板"><select disabled={templateBusy||action.busy} value={templateKey} onChange={e=>{setTemplateKey(e.target.value);setFieldValues({});}}><option value="">普通工单（不使用模板）</option>{templates.map(t=><option key={t.key} value={t.key}>{t.title} · v{t.version}</option>)}</select></Field>{templateBusy&&<p className="muted small" role="status">正在加载模板与已审核素材…</p>}{templateError&&<Feedback error={"模板暂不可用，可创建普通工单："+templateError}/>} {template&&<TicketFields fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={fieldValues} onChange={setFieldValues} packages={packages}/>}<div className="info-note">建单时保留所选消息、模板版本及已审核素材快照；执行者仍通过鉴权 H5 回传。</div><Feedback error={action.error}/><div className="form-actions"><button type="button" className="btn" onClick={closeTicket} disabled={action.busy}>取消</button><SubmitButton busy={action.busy||templateBusy}>创建工单</SubmitButton></div></form></Modal>}
+ {createTicket&&<Modal title={bot?"从机器人消息创建工单":"从企业微信应用消息创建工单"} onClose={closeTicket}><form onSubmit={saveTicket}><p className="muted small">来源消息 #{String(ticket.sourceMessageId)}</p><Field label="标题"><input required maxLength={240} value={ticket.title} onChange={e=>setTicket(v=>({...v,title:e.target.value}))}/></Field><Field label="工单说明"><textarea required maxLength={3000} value={ticket.description} onChange={e=>setTicket(v=>({...v,description:e.target.value}))}/></Field><div className="form-grid"><Field label="执行人员"><select required value={ticket.assigneeId} onChange={e=>setTicket(v=>({...v,assigneeId:e.target.value}))}><option value="">选择客服 / 官方助理</option>{people.filter(p=>["support","assistant"].includes(String(p.person_type))).map(p=><option value={String(p.id)} key={String(p.id)}>{String(p.name)}</option>)}</select></Field><Field label="优先级"><select value={ticket.priority} onChange={e=>setTicket(v=>({...v,priority:e.target.value}))}><option value="NORMAL">普通</option><option value="HIGH">高</option><option value="URGENT">紧急</option></select></Field><Field label="业务截止时间"><input required type="datetime-local" value={ticket.deadline} onChange={e=>setTicket(v=>({...v,deadline:e.target.value}))}/></Field></div><Field label="工单模板"><select disabled={templateBusy||action.busy} value={templateKey} onChange={e=>{setTemplateKey(e.target.value);setFieldValues({});setTicketUploading(false);}}><option value="">普通工单（不使用模板）</option>{templates.map(t=><option key={t.key} value={t.key}>{t.title} · v{t.version}</option>)}</select></Field>{templateBusy&&<p className="muted small" role="status">正在加载模板与已审核素材…</p>}{templateError&&<Feedback error={"模板暂不可用，可创建普通工单："+templateError}/>} {template&&<TicketFields
+   key={JSON.stringify([template.key,template.version])}
+   fields={template.fields.filter(f=>f.phase==="DISPATCH")} values={fieldValues} onChange={setFieldValues}
+   packages={packages} onUploadingChange={setTicketUploading}/>}<div className="info-note">建单时保留所选消息、模板版本及已审核素材快照；执行者仍通过鉴权 H5 回传。</div><Feedback error={action.error}/><div className="form-actions"><button type="button" className="btn" onClick={closeTicket} disabled={action.busy}>取消</button><SubmitButton busy={action.busy||templateBusy} disabled={ticketUploading}>创建工单</SubmitButton></div></form></Modal>}
  </div>;
 }

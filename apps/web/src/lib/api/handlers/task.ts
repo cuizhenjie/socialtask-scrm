@@ -588,8 +588,58 @@ export async function listTasks(ctx: Ctx): Promise<Row[]> {
   return taskList(ctx, true);
 }
 
-export async function listMyTasks(ctx: Ctx): Promise<Row[]> {
-  return taskList(ctx, false);
+// The mobile queue opts in to filtered counts. Existing API consumers keep the array response.
+export async function listMyTasks(ctx: Ctx): Promise<Row[] | Row> {
+  if (ctx.query.get("includeSummary") !== "1") return taskList(ctx, false);
+  const actor = who(ctx);
+  if (String(actor.id) !== ctx.query.get("viewerId")) {
+    throw new ApiError(409, "登录账号已变更，请重新加载任务");
+  }
+  const [size, offset] = listPage(ctx.query);
+  const status = ctx.query.get("status") || "ALL";
+  if (!["ALL", "PENDING", "SUBMITTED", "COMPLETED"].includes(status)) {
+    throw new ApiError(400, "不支持的任务状态");
+  }
+  // viewerId detects a changed cookie. Only the authenticated principal determines visibility.
+  const where: string[] = [];
+  const args: unknown[] = [];
+  if (!isAdmin(actor)) {
+    where.push("t.assignee_id = ?");
+    args.push(actor.personId);
+  }
+  const keyword = ctx.query.get("q")?.trim();
+  if (keyword) {
+    where.push("strpos(lower(concat_ws(' ',t.title,t.task_no,p.name)), lower(?)) > 0");
+    args.push(keyword);
+  }
+  // Search and count the same snapshot, including when the selected page is empty.
+  // Only hydrate the card fields for the selected IDs, never full payloads or attachments.
+  const result = await one(`SELECT * FROM (
+    WITH visible AS (
+      SELECT t.id,t.version,t.status, CASE WHEN t.status='REWORK' THEN 'PENDING' ELSE t.status END AS queue
+      FROM tasks t JOIN people p ON p.id=t.assignee_id
+      ${where.length ? "WHERE " + where.join(" AND ") : ""}
+    ), selected AS (
+      SELECT id,version,status FROM visible WHERE ?='ALL' OR queue=?
+    ), cards AS (
+      SELECT t.id,t.title,t.task_no,t.status,t.type,t.priority,t.due_at,t.overdue_at,p.name AS assignee_name
+      FROM (SELECT id FROM selected ORDER BY id DESC LIMIT ? OFFSET ?) page
+      JOIN tasks t ON t.id=page.id JOIN people p ON p.id=t.assignee_id
+    )
+    SELECT (SELECT count(*) FROM selected) AS total,
+      (SELECT md5(coalesce(string_agg(concat_ws(':',id,version,status),',' ORDER BY id),'')) FROM selected) AS revision,
+      count(*) FILTER (WHERE queue='PENDING') AS pending,
+      count(*) FILTER (WHERE queue='SUBMITTED') AS submitted,
+      count(*) FILTER (WHERE queue='COMPLETED') AS completed,
+      (SELECT json_agg(cards ORDER BY id DESC) FROM cards) AS cards
+    FROM visible
+  ) AS mobile_queue`, ...args, status, status, size, offset);
+  return {
+    rows: result.cards ? JSON.parse(String(result.cards)) : [],
+    total: num(result.total),
+    revision: result.revision,
+    summary: {PENDING:num(result.pending), SUBMITTED:num(result.submitted), COMPLETED:num(result.completed)},
+  };
 }
 
 export async function prepareTicketSpec(body: Record<string, unknown>) {
